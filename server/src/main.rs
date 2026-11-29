@@ -9,6 +9,10 @@ mod name_tables;
 #[cfg(windows)]
 mod input;
 #[cfg(windows)]
+mod profiler;
+#[cfg(windows)]
+mod audio;
+#[cfg(windows)]
 mod shot;
 
 use bridge::{Bridge, Cmd, Timeouts};
@@ -24,6 +28,9 @@ Scripts are #version 2: the host has a server half and a client half with separa
 World changes (spawn, delete, moving bodies, player health) belong on the server; Ui* and local-player camera/input belong on the client. \
 run_lua runs in the bridge mod's own script, so it sees the engine API and the registry but not other scripts' Lua globals. \
 Lua runtime errors of other mods show as red text on screen: use screenshot to see them.";
+
+/// What profiler readings mean; shared by profiler_read and profiler_ab.
+const PROFILER_NOTE: &str = "Values are the panel's own numbers, read exactly from its pixel font (a digit that does not match is rejected, never guessed). n is how many readings had the row (a capture identical to the one before is skipped: unchanged_skipped). The panel shows the current frame's times, not an average: neighbouring readings 100 ms apart barely correlate, so sd / sqrt(n) is about the error of the mean. sd is the spread between frames. With the profiler open the game runs one update per frame and caps at 60 FPS. The panel must stay visible: a window or menu over it hides rows.";
 
 fn send(msg: &Value) {
     let mut out = std::io::stdout().lock();
@@ -109,7 +116,8 @@ fn tools() -> Value {
                    "players": {"type": "integer", "enum": [1, 2], "description": "2 (default): host and client windows. 1: the host window alone, still a multiplayer session (server and client halves, multiplayer rules), quicker to start and lighter."},
                    "restart": {"type": "boolean", "description": "Close a multiplayer test that is already running and start a new one (default false)."},
                    "wait_for_client": {"type": "boolean", "description": "Also wait until the client window's player is in the level (default true with 2 players)."},
-                   "timeout_secs": {"type": "number", "description": "Seconds to wait for the level to load (default 1800)."}}), &["mod"]),
+                   "timeout_secs": {"type": "number", "description": "Seconds to wait for the level to load (default 1800)."},
+                   "mute": {"type": "boolean", "description": "Mute the test windows through Windows' per-program mute switch, so they make no sound (default true, or the last choice made with this or game_audio). Pass false when the user needs to hear the game. The game's own volume settings are not touched."}}), &["mod"]),
         tool("wait_for_players", "Wait until at least `count` players are in the level with their game's scripts running (each client's game reports to the host once it is really in). Use this instead of guessing from logs or screenshots whether a client has finished joining. Returns the player list.",
             json!({"count": {"type": "integer", "description": "Players needed (default 2)."},
                    "timeout_secs": {"type": "number", "description": "Seconds to wait (default 300)."}}), &[]),
@@ -123,9 +131,35 @@ fn tools() -> Value {
                    "restore_focus": {"type": "boolean", "description": "Give focus back to the window that had it (default true)."}}), &["actions"]),
         tool("screenshot", "Capture a Teardown window (shows the scene and red script-error text). By default the multiplayer test's host window (\"TD - Host\") if there is one, else the normal game window (\"Teardown\").",
             json!({"max_width": {"type": "integer", "description": "Downscale to this width (default 1280)."},
-                   "window": {"type": "string", "description": "Exact window title, e.g. \"TD - Host\", \"TD - Client1\", \"Teardown\"."}}), &[]),
+                   "window": {"type": "string", "description": "Exact window title, e.g. \"TD - Host\", \"TD - Client1\", \"Teardown\"."},
+                   "region": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4,
+                              "description": "Only this part of the window: [x0, y0, x1, y1] as window fractions (0..1, same as send_input clicks), cut at full resolution before max_width applies. E.g. [0, 0, 0.3, 1] for the engine profiler panel on the left."}}), &[]),
+        tool("profiler_read", "Read the engine profiler panel (Shift+Alt+F3) from the screen for some seconds and return its numbers averaged: CPU total, CPU ms per engine system (Script, Script (server), Physics, Rendering...), CPU ms per Lua script in its top-ten list, and the entity/light/particle counts. Each row has mean, sd, min, max and n (readings it was in); a script that was in the top ten for only part of the time is marked partial. Reads pixels only (no bridge command, no game input unless open is true); the panel must be open and not covered.",
+            json!({"seconds": {"type": "number", "description": "How long to sample (default 4, up to 60)."},
+                   "interval_ms": {"type": "integer", "description": "Time between captures (default 100; a capture takes about 30 ms)."},
+                   "window": {"type": "string", "description": "Exact window title (default \"TD - Host\" if present, else \"Teardown\")."},
+"rows": {"type": "array", "items": {"type": "string"}, "description": "Only these rows, by name as the panel shows it (case-insensitive): \"CPU total\", engine systems (\"Script (server)\", \"Physics\"), script file names (\"goreai_main.lua\"), stats (\"Bodies\"). Names no reading had are listed in rows_not_read."},
+                   "compact": {"type": "boolean", "description": "One line per row (\"name: mean ±sd (n N)\"), counts reduced to Bodies and Simulated bodies, no note: about a fifth of the size."},
+                   "image": {"type": "boolean", "description": "Also return the panel of the last reading as an image, with that reading's numbers in last_reading, to check the reading against the pixels."},
+                   "scroll": {"type": "boolean", "description": "In a short window the panel shows only part of its content (scrollbar on its right): first scroll it so the CPU total line and the whole script list are on screen. Presses Esc (the panel takes the mouse only while paused), drags the scrollbar, presses Esc again: takes keyboard focus for a few seconds. Nothing is pressed when everything is already in view."},
+                   "open": {"type": "boolean", "description": "If the panel is not open, press Shift+Alt+F3 first (takes keyboard focus for a moment). Default false: fail and say so."}}), &[]),
+        tool("profiler_ab", "A/B comparison with the engine profiler: switch a registry key between two values, sample the profiler panel after each switch (as profiler_read), for several rounds in A B / B A order, and return the averages per value plus b - a per row. The mod under test must read the key (e.g. a level.* debug switch) and change its code path live. Sends one registry_set per switch through the bridge; restores the key's old value at the end.",
+            json!({"key": {"type": "string", "description": "Registry key, e.g. \"level.mymod.fastpath\"."},
+                   "a": {"description": "Value A."}, "b": {"description": "Value B."},
+                   "type": {"type": "string", "enum": ["string", "int", "float", "bool"], "description": "Registry type of the values (default: bool for true/false, float for numbers, else string)."},
+                   "side": {"type": "string", "enum": ["server", "client"], "description": "Where the key is written (default server)."},
+                   "rounds": {"type": "integer", "description": "A/B pairs (default 3, up to 10)."},
+                   "seconds": {"type": "number", "description": "Sampling time per window (default 3)."},
+                   "settle_seconds": {"type": "number", "description": "Wait after each switch before sampling (default 1.5)."},
+                   "window": {"type": "string", "description": "Exact window title (default as profiler_read)."},
+                   "scroll": {"type": "boolean", "description": "In a short window the panel shows only part of its content (scrollbar on its right): first scroll it so the CPU total line and the whole script list are on screen. Presses Esc (the panel takes the mouse only while paused), drags the scrollbar, presses Esc again: takes keyboard focus for a few seconds. Nothing is pressed when everything is already in view."},
+                   "rows": {"type": "array", "items": {"type": "string"}, "description": "Only these rows, by name as the panel shows it (case-insensitive): \"CPU total\", engine systems (\"Script (server)\", \"Physics\"), script file names (\"goreai_main.lua\"), stats (\"Bodies\"). Names no reading had are listed in rows_not_read."},
+                   "compact": {"type": "boolean", "description": "Only b_minus_a (one line per row: \"name: +d ±2se (a x, b y)\"), the CPU total of each round, and Bodies / Simulated bodies per value, to spot scene drift."}}), &["key", "a", "b"]),
         tool("game_health", "Check the game from outside, without its scripts: each game window's process (responding or hung, CPU, memory, threads, uptime), game processes that ended since the last check with their exit code (a crash shows as access violation etc.), the game's own recent crash reports, and GPU load. Works while the game is hung, paused, in a menu or gone.",
             json!({"window": {"type": "string", "description": "Only this window title (default: all of \"TD - Host\", \"TD - Client1\", \"Teardown\")."}}), &[]),
+        tool("game_audio", "Mute or unmute game windows through Windows' per-program mute switch (the Volume Mixer's), without touching the game's own settings. Without `window`: every multiplayer test window, now and the ones started later (the default for mp_test_start and mp_test_join). With `window`: only that window, e.g. \"TD - Client1\", or \"Teardown\" for the normal game.",
+            json!({"mute": {"type": "boolean", "description": "true: silent; false: sound on. Leave it out to only report each game window's state."},
+                   "window": {"type": "string", "description": "Only this window title (\"TD - Host\", \"TD - Client1\", \"Teardown\")."}}), &[]),
         tool("crash_report", "Read one of the game's own crash reports (written to %LOCALAPPDATA%/Teardown/crash/ when it crashes): message, Lua call stack, native call stack, memory use (registry, video memory, voxels), active mods, and the end of the game log up to the crash.",
             json!({"index": {"type": "integer", "description": "0 = newest (default)."}, "log_lines": {"type": "integer", "description": "Lines of the log to include (default 60)."}}), &[]),
         tool("dump_game", "For a hung or very slow game: the call stacks of its main thread and busiest other threads, read from outside (each thread is paused for a moment), and optionally a minidump file for a debugger. Use game_health first to see whether it is hung.",
@@ -219,6 +253,9 @@ struct Server {
     /// Process id of the multiplayer test client this server last started: a wait for it to
     /// join ends as soon as that process exits.
     client_pid: Option<u32>,
+    /// Whether test windows started by this server are muted (Windows' per-program mute switch).
+    /// Default on (TEARDOWN_MCP_MUTE=0 turns it off); mp_test_start's `mute` and game_audio change it.
+    mute: bool,
 }
 
 impl Server {
@@ -354,10 +391,17 @@ impl Server {
                     global_mods,
                     client,
                 };
+                if let Some(m) = a["mute"].as_bool() {
+                    self.mute = m;
+                }
                 self.client_pid = mptest::start(&launch, &self.game_dir, &self.log_dir)?;
                 #[cfg(windows)]
-                if let Some(pid) = self.client_pid {
-                    diag::watch(pid, "TD - Client1");
+                {
+                    if let Some(pid) = self.client_pid {
+                        diag::watch(pid, "TD - Client1");
+                    }
+                    // Mute (or unmute) each window as soon as it opens its audio.
+                    audio::hold(self.mute, 900);
                 }
                 // The windows take a few seconds to get their titles; the loop below checks.
                 self.bridge.set_alive(true);
@@ -399,8 +443,9 @@ impl Server {
                             } else {
                                 format!(" Game mode {}, layers \"{}\".", launch.game_mode, launch.layers)
                             };
+                            let sound = if self.mute { " Sound muted (game_audio to unmute)." } else { " Sound on." };
                             return Ok(text(format!(
-                                "Multiplayer test: host running after {host_secs:.0} s.{note} Mod {}, level {}, global mods {:?}.{mode}\n{}",
+                                "Multiplayer test: host running after {host_secs:.0} s.{note} Mod {}, level {}, global mods {:?}.{mode}{sound}\n{}",
                                 launch.mod_id, launch.level, launch.global_mods, pretty(&info)
                             )));
                         }
@@ -425,9 +470,11 @@ impl Server {
                 "No multiplayer test was running.".into()
             })),
             "mp_test_join" => self.mp_client_join(a, progress),
-            "game_health" | "crash_report" | "dump_game" | "perf_sample" | "save_game_code" => self.diag(name, a, progress),
+            "game_health" | "game_audio" | "crash_report" | "dump_game" | "perf_sample" | "save_game_code" => self.diag(name, a, progress),
             "send_input" => self.send_input(a, progress),
             "screenshot" => self.screenshot(a),
+            "profiler_read" => self.profiler_read(a, progress),
+            "profiler_ab" => self.profiler_ab(a, progress),
             "read_log" => self.read_log(a),
             _ => Err(format!("unknown tool: {name}")),
         }
@@ -498,6 +545,60 @@ impl Server {
     fn diag(&mut self, name: &str, a: &Value, progress: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
         match name {
             "game_health" => Ok(text(pretty(&diag::health(&self.log_dir, a["window"].as_str())))),
+            "game_audio" => {
+                let Some(mute) = a["mute"].as_bool() else {
+                    // No `mute`: report each game window's switch.
+                    let rows: Vec<String> = audio::list()?
+                        .into_iter()
+                        .filter(|(_, _, id)| id.to_lowercase().contains("teardown"))
+                        .map(|(_, pid, id)| {
+                            let title = diag::games(None).into_iter().find(|g| g.pid == pid).map(|g| g.title).unwrap_or_else(|| "?".into());
+                            let state = id.rsplit_once('[').map(|(_, s)| s.trim_end_matches(']')).unwrap_or("?");
+                            format!("{title} (pid {pid}): {state}")
+                        })
+                        .collect();
+                    return Ok(text(format!(
+                        "{}
+Default for test windows started by this server: {}.",
+                        if rows.is_empty() { "No game window has an audio session.".to_string() } else { rows.join("
+") },
+                        if self.mute { "muted" } else { "sound on" }
+                    )));
+                };
+                let state = if mute { "muted" } else { "unmuted" };
+                match a["window"].as_str() {
+                    // One window by title, the normal game included; the default for new test windows stays.
+                    Some(title) => {
+                        let pids: Vec<u32> = diag::games(Some(title)).iter().map(|g| g.pid).collect();
+                        if pids.is_empty() {
+                            return Err(format!("no window titled \"{title}\" is open"));
+                        }
+                        let n = audio::set_mute(&audio::Target::Pids(&pids), mute)?;
+                        Ok(text(if n > 0 {
+                            format!("\"{title}\" {state} ({n} audio session(s)). Test windows started later follow the default ({}).", if self.mute { "muted" } else { "sound on" })
+                        } else {
+                            format!("\"{title}\" has no audio session yet (it opens one a few seconds after it starts); try again shortly.")
+                        }))
+                    }
+                    // Every multiplayer test window, now and the ones started later.
+                    None => {
+                        self.mute = mute;
+                        let n = audio::set_mute(&audio::Target::Exe(audio::TEST_EXE), mute)?;
+                        audio::hold(mute, 60);
+                        let mut msg = format!(
+                            "Multiplayer test windows {state} ({n} audio session(s) now); test windows started from now on start {state}."
+                        );
+                        if n == 0 {
+                            // Show what Windows does list, to tell "no sound yet" from a lookup problem.
+                            let seen: Vec<String> = audio::list()?.iter().map(|(d, pid, id)| format!("device {d} pid {pid}: {id}")).collect();
+                            msg += &format!("
+Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { seen.join("
+") });
+                        }
+                        Ok(text(msg))
+                    }
+                }
+            }
             "crash_report" => {
                 let index = a["index"].as_u64().unwrap_or(0) as usize;
                 let lines = a["log_lines"].as_u64().unwrap_or(60).clamp(0, 2000) as usize;
@@ -568,6 +669,10 @@ impl Server {
         }
         Ok(text(pretty(&json!({
             "window": g.title,
+            // Real frame time from the clock: dt is capped at 1/30 s, so slow frames look faster
+            // in dt than they were.
+            "frame_ms_wall": if frames > 0.0 { round(wall_s * 1000.0 / frames, 2) } else { 0.0 },
+            "fps_wall": if wall_s > 0.0 { round(frames / wall_s, 1) } else { 0.0 },
             "fps_avg": if sum > 0.0 { round(frames / sum, 1) } else { 0.0 },
             "frame_times": ft,
             "game_seconds": round(r1["time"].as_f64().unwrap_or(0.0) - r0["time"].as_f64().unwrap_or(0.0), 2),
@@ -580,7 +685,7 @@ impl Server {
             },
             "scene": scene,
             "gpu": diag::gpu(),
-            "note": "Frame times are dt as client.tick sees it, one per rendered frame. game_seconds < wall_seconds means the game ran slower than real time. With the engine profiler open the frame rate is capped at 60. A single-player pause stops the count."
+            "note": "frame_ms_wall / fps_wall: real time per frame, from the clock (use these to compare). frame_times and fps_avg are dt as client.tick sees it, one per rendered frame; the engine caps dt at 33.33 ms, so they understate frames slower than 30 FPS. game_seconds < wall_seconds means the game ran slower than real time. With the engine profiler open the frame rate is capped at 60. A single-player pause stops the count."
         }))))
     }
 
@@ -604,6 +709,7 @@ impl Server {
             .unwrap_or_default();
         let pid = mptest::start_client(&self.game_dir, &self.log_dir)?;
         diag::watch(pid, "TD - Client1");
+        audio::hold(self.mute, 900);
         self.client_pid = Some(pid);
         let started = std::time::Instant::now();
         let secs = a["timeout_secs"].as_f64().unwrap_or(300.0).clamp(10.0, 7200.0);
@@ -743,17 +849,321 @@ impl Server {
     fn screenshot(&self, a: &Value) -> Result<Vec<Value>, String> {
         use base64::Engine;
         let max = a["max_width"].as_u64().unwrap_or(1280).clamp(160, 4096) as u32;
-        let s = shot::capture(max, a["window"].as_str())?;
+        let region = match &a["region"] {
+            Value::Null => None,
+            Value::Array(v) if v.len() == 4 && v.iter().all(|x| x.is_number()) => {
+                let f: Vec<f64> = v.iter().map(|x| x.as_f64().unwrap_or(0.0)).collect();
+                Some([f[0], f[1], f[2], f[3]])
+            }
+            _ => return Err("region must be [x0, y0, x1, y1], window fractions 0..1".into()),
+        };
+        let s = shot::capture(max, a["window"].as_str(), region)?;
+        let what = if region.is_some() { "region" } else { "window" };
         Ok(vec![
             json!({"type": "image", "mimeType": "image/jpeg",
                    "data": base64::engine::general_purpose::STANDARD.encode(&s.jpeg)}),
-            json!({"type": "text", "text": format!("{}x{}, captured from the {}", s.width, s.height, s.method)}),
+            json!({"type": "text", "text": format!("{}x{} ({what}), captured from the {}", s.width, s.height, s.method)}),
         ])
     }
 
     #[cfg(not(windows))]
     fn screenshot(&self, _a: &Value) -> Result<Vec<Value>, String> {
         Err("screenshot is only available on Windows".into())
+    }
+
+    /// Check the profiler panel is on screen; with `open`, press Shift+Alt+F3 when it is not.
+    /// Scroll the profiler panel so that the CPU total line and the whole script list are on
+    /// screen (a short window shows only part of it): Esc (the panel takes the mouse only while
+    /// the game is paused), drag the scrollbar thumb, check, Esc. Returns a note of what it did.
+    #[cfg(windows)]
+    fn fit_profiler(&self, window: Option<&str>) -> Result<String, String> {
+        let read = || -> Result<(profiler::Layout, shot::Raw), String> {
+            let raw = shot::grab_raw(window)?;
+            let f = profiler::read_frame(&raw.bgra, raw.width, raw.height).ok_or_else(|| profiler::not_open(&raw.title))?;
+            Ok((f.layout, raw))
+        };
+        let (layout, raw) = read()?;
+        if layout.fits() {
+            return Ok(String::new());
+        }
+        layout.drag()?; // too short, or no scrollbar: say so before pressing anything
+        let title = raw.title.clone();
+        let (w, h) = (raw.width as f64, raw.height as f64);
+        // Already paused (the panel's times stand still): leave the pause menu as it is.
+        let first = profiler::read_frame(&raw.bgra, raw.width, raw.height).map(|f| f.timings()).unwrap_or_default();
+        let mut frozen = !first.is_empty();
+        for _ in 0..4 {
+            std::thread::sleep(Duration::from_millis(120));
+            let r = shot::grab_raw(window)?;
+            if profiler::read_frame(&r.bgra, r.width, r.height).map(|f| f.timings()) != Some(first.clone()) {
+                frozen = false;
+                break;
+            }
+        }
+        if !frozen {
+            input::send(&[json!({"key": "esc"})], Some(&title), false)?;
+            std::thread::sleep(Duration::from_millis(400));
+        }
+        let mut drags = 0;
+        let result = (|| -> Result<(), String> {
+            for _ in 0..5 {
+                let (layout, _) = read()?;
+                if layout.fits() {
+                    return Ok(());
+                }
+                let dy = layout.drag()?;
+                let (x, top, bottom) = layout.thumb().ok_or("the panel has no scrollbar")?;
+                let mid = (top + bottom) as f64 / 2.0;
+                // At least one pixel, so a small correction still moves it.
+                let to = mid + if dy.abs() < 1.0 { dy.signum() } else { dy.round() };
+                let f = |px: f64, size: f64| (px + 0.5) / size;
+                input::send(
+                    &[json!({"drag": [f(x as f64, w), f(mid, h)], "to": [f(x as f64, w), f(to, h)], "hold_ms": 300})],
+                    Some(&title),
+                    false,
+                )?;
+                drags += 1;
+                std::thread::sleep(Duration::from_millis(300));
+            }
+            let (layout, _) = read()?;
+            if layout.fits() {
+                Ok(())
+            } else {
+                Err("the panel still does not show the CPU total line and the whole script list after 5 drags of its scrollbar".into())
+            }
+        })();
+        // Resume the game, unless it was paused before.
+        let resumed = if frozen {
+            input::send(&[json!({"move": [0, 0]})], Some(&title), true).map(|_| ())
+        } else {
+            let r = input::send(&[json!({"key": "esc"})], Some(&title), true).map(|_| ());
+            std::thread::sleep(Duration::from_millis(400));
+            r
+        };
+        result?;
+        resumed?;
+        let how = if frozen {
+            format!("the game was already paused (left so), {drags} drag(s) of its scrollbar")
+        } else {
+            format!("Esc, {drags} drag(s) of its scrollbar, Esc")
+        };
+        Ok(format!(
+            "Scrolled the profiler panel so the CPU total line and the whole script list are on screen: {how} (keyboard focus went to the game for a few seconds)."
+        ))
+    }
+
+    /// Check the profiler panel is on screen; with `open`, press Shift+Alt+F3 when it is not.
+    /// Returns a note when it had to be opened.
+    #[cfg(windows)]
+    fn ensure_profiler(&self, window: Option<&str>, open: bool) -> Result<String, String> {
+        let raw = shot::grab_raw(window)?;
+        if profiler::read_frame(&raw.bgra, raw.width, raw.height).is_some() {
+            return Ok(String::new());
+        }
+        if !open {
+            return Err(profiler::not_open(&raw.title));
+        }
+        input::send(&[json!({"key": "shift+alt+f3"})], Some(&raw.title), true)?;
+        for _ in 0..30 {
+            std::thread::sleep(Duration::from_millis(100));
+            let r = shot::grab_raw(Some(&raw.title))?;
+            if profiler::read_frame(&r.bgra, r.width, r.height).is_some() {
+                return Ok("Opened the profiler with Shift+Alt+F3 (keyboard focus went to the game for a moment). F3 closes it.".into());
+            }
+        }
+        Err(format!("pressed Shift+Alt+F3 in \"{}\" but no profiler panel appeared within 3 s; take a screenshot to see what is on screen", raw.title))
+    }
+
+    #[cfg(windows)]
+    fn profiler_read(&mut self, a: &Value, progress: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
+        let secs = a["seconds"].as_f64().unwrap_or(4.0).clamp(0.2, 60.0);
+        let interval = Duration::from_millis(a["interval_ms"].as_u64().unwrap_or(100).clamp(20, 5000));
+        let window = a["window"].as_str();
+        let rows = profiler::parse_rows(a)?;
+        let compact = a["compact"].as_bool().unwrap_or(false);
+        let mut opened = self.ensure_profiler(window, a["open"].as_bool().unwrap_or(false))?;
+        if a["scroll"].as_bool().unwrap_or(false) {
+            opened = format!("{opened} {}", self.fit_profiler(window)?).trim().to_string();
+        }
+        let s = profiler::sample(window, secs, interval, progress)?;
+        let mut out = profiler::report(&s);
+        let scene = profiler::scene(&out);
+        let missing = rows.as_ref().map(|r| profiler::keep_rows(&mut out, r)).unwrap_or_default();
+        if compact {
+            out = profiler::compact_report(&out);
+            out["scene"] = scene;
+        }
+        if !missing.is_empty() {
+            out["rows_not_read"] = json!(missing);
+        }
+        if !compact {
+            out["note"] = json!(PROFILER_NOTE);
+        }
+        if !opened.is_empty() {
+            out["opened"] = json!(opened);
+        }
+        if !a["image"].as_bool().unwrap_or(false) {
+            return Ok(text(pretty(&out)));
+        }
+        use base64::Engine;
+        out["last_reading"] = profiler::last_reading(&s);
+        let raw = s.last.as_ref().ok_or("no reading to show")?;
+        let fx = profiler::panel_fraction(raw).unwrap_or(0.2);
+        let shot = shot::encode(raw, 4096, Some([0.0, 0.0, fx, 1.0]))?;
+        Ok(vec![
+            json!({"type": "image", "mimeType": "image/jpeg", "data": base64::engine::general_purpose::STANDARD.encode(&shot.jpeg)}),
+            json!({"type": "text", "text": pretty(&out)}),
+        ])
+    }
+
+    #[cfg(windows)]
+    fn profiler_ab(&mut self, a: &Value, progress: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
+        let key = a["key"].as_str().ok_or("key is required")?.to_string();
+        let (va, vb) = (a["a"].clone(), a["b"].clone());
+        if va.is_null() || vb.is_null() {
+            return Err("a and b are required".into());
+        }
+        let ty = match a["type"].as_str() {
+            Some(t) => t.to_string(),
+            None if va.is_boolean() && vb.is_boolean() => "bool".into(),
+            None if va.is_i64() && vb.is_i64() => "int".into(),
+            None if va.is_number() && vb.is_number() => "float".into(),
+            None => "string".into(),
+        };
+        let side = if a["side"].as_str() == Some("client") { "client" } else { "server" };
+        let rounds = a["rounds"].as_u64().unwrap_or(3).clamp(1, 10) as usize;
+        let secs = a["seconds"].as_f64().unwrap_or(3.0).clamp(0.5, 30.0);
+        let settle = Duration::from_secs_f64(a["settle_seconds"].as_f64().unwrap_or(1.5).clamp(0.0, 30.0));
+        let window = a["window"].as_str();
+        let rows = profiler::parse_rows(a)?;
+        let compact = a["compact"].as_bool().unwrap_or(false);
+        self.ensure_profiler(window, false)?;
+        let scrolled = if a["scroll"].as_bool().unwrap_or(false) { self.fit_profiler(window)? } else { String::new() };
+
+        let t = Timeouts { response: self.response, scene: self.response };
+        let set = |me: &mut Self, v: &Value, ty: &str, progress: &mut dyn FnMut(&str)| -> Result<(), String> {
+            let out = me.bridge.send(
+                vec![make_cmd("registry_set", &json!({"key": key, "value": v, "type": ty, "side": side}), false)],
+                &t,
+                progress,
+            )?;
+            unwrap_result("registry_set", &out.results[0]).map(|_| ())
+        };
+        let out = self.bridge.send(vec![make_cmd("registry_get", &json!({"key": key, "depth": 0, "side": side}), false)], &t, progress)?;
+        let old = unwrap_result("registry_get", &out.results[0])?;
+        let old_exists = old["exists"].as_bool().unwrap_or(false);
+        let old_value = old["value"].as_str().unwrap_or("").to_string();
+
+        let mut runs: [Vec<profiler::Sampling>; 2] = [Vec::new(), Vec::new()];
+        let mut per_round = Vec::new();
+        let mut result = Ok(());
+        'outer: for r in 0..rounds {
+            let order = if r % 2 == 0 { [0, 1] } else { [1, 0] };
+            for i in order {
+                let v = if i == 0 { &va } else { &vb };
+                if let Err(e) = set(self, v, &ty, progress) {
+                    result = Err(e);
+                    break 'outer;
+                }
+                progress(&format!("profiler_ab: round {} of {rounds}, {} = {v}", r + 1, key));
+                std::thread::sleep(settle);
+                match profiler::sample(window, secs, Duration::from_millis(100), progress) {
+                    Ok(s) => {
+                        let sum = profiler::report(&s);
+                        per_round.push(json!({"round": r + 1, "value": if i == 0 { "a" } else { "b" },
+                                              "cpu_total_ms": sum["cpu_total_ms"]["mean"], "readings": s.frames.len()}));
+                        runs[i].push(s);
+                    }
+                    Err(e) => {
+                        result = Err(e);
+                        break 'outer;
+                    }
+                }
+            }
+        }
+        // Put the key back as it was, also after a failure.
+        let restore = if old_exists {
+            let v = match ty.as_str() {
+                "bool" => json!(old_value == "1" || old_value == "true"),
+                _ => json!(old_value),
+            };
+            set(self, &v, &ty, progress)
+        } else {
+            self.bridge
+                .send(vec![make_cmd("registry_clear", &json!({"key": key, "side": side}), false)], &t, progress)
+                .and_then(|o| unwrap_result("registry_clear", &o.results[0]).map(|_| ()))
+        };
+        let restored = match &restore {
+            Ok(()) if old_exists => format!("set back to \"{old_value}\""),
+            Ok(()) => "cleared (it did not exist before)".to_string(),
+            Err(e) => format!("NOT restored: {e}"),
+        };
+        result.map_err(|e| format!("{e} (the key was {restored})"))?;
+
+        let merge = |v: &mut Vec<profiler::Sampling>| profiler::Sampling::merge(std::mem::take(v));
+        let (sa, sb) = (merge(&mut runs[0]), merge(&mut runs[1]));
+        let (mut ra, mut rb) = (profiler::report(&sa), profiler::report(&sb));
+        let mut diff = profiler::diff(&ra, &rb);
+        let scene = json!({"a": profiler::scene(&ra), "b": profiler::scene(&rb)});
+        let mut missing = Vec::new();
+        if let Some(r) = &rows {
+            missing = profiler::keep_rows(&mut diff, r);
+            profiler::keep_rows(&mut ra, r);
+            profiler::keep_rows(&mut rb, r);
+        }
+        if compact {
+            let rounds: Vec<String> = per_round
+                .iter()
+                .map(|x| format!("round {} {}: {} ms ({} readings)", x["round"], x["value"].as_str().unwrap_or("?"), x["cpu_total_ms"], x["readings"]))
+                .collect();
+            let mut out = json!({
+                "key": key,
+                "a": va,
+                "b": vb,
+                "b_minus_a": profiler::compact_diff(&diff),
+                "rounds_cpu_total": rounds,
+                "scene": scene,
+                "readings": {"a": sa.frames.len(), "b": sb.frames.len()},
+                "key_afterwards": restored,
+            "scrolled": if scrolled.is_empty() { Value::Null } else { json!(scrolled) },
+                "scrolled": if scrolled.is_empty() { Value::Null } else { json!(scrolled) },
+                "note": "b_minus_a: b - a ± two standard errors; a difference inside ± is noise (a lower bound when the scene drifts: compare the rounds of one value, and scene Bodies / Simulated bodies under a and b)."
+            });
+            if !missing.is_empty() {
+                out["rows_not_read"] = json!(missing);
+            }
+            for (k, r) in [("a", &ra), ("b", &rb)] {
+                for w in ["names_cut", "cpu_total_missing", "timings_frozen", "rejected_lines", "unknown_glyphs"] {
+                    if let Some(x) = r.get(w) {
+                        out[format!("{w}_under_{k}")] = x.clone();
+                    }
+                }
+            }
+            return Ok(text(pretty(&out)));
+        }
+        Ok(text(pretty(&json!({
+            "key": key,
+            "a": va,
+            "b": vb,
+            "b_minus_a": diff,
+            "rows_not_read": if missing.is_empty() { Value::Null } else { json!(missing) },
+            "rounds": per_round,
+            "scene": scene,
+            "under_a": ra,
+            "under_b": rb,
+            "key_afterwards": restored,
+            "note": format!("Rounds alternate A B, B A, ... so a slow drift (NPCs spreading out, debris settling) cancels out. plus_minus is two standard errors of the difference: a b_minus_a inside it is noise. It assumes independent readings, so it is a lower bound when the scene drifts: also look at how much the per-round cpu_total_ms moves between rounds of one value. {PROFILER_NOTE}")
+        }))))
+    }
+
+    #[cfg(not(windows))]
+    fn profiler_read(&mut self, _a: &Value, _p: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
+        Err("profiler_read is only available on Windows".into())
+    }
+
+    #[cfg(not(windows))]
+    fn profiler_ab(&mut self, _a: &Value, _p: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
+        Err("profiler_ab is only available on Windows".into())
     }
 
     fn read_log(&self, a: &Value) -> Result<Vec<Value>, String> {
@@ -818,6 +1228,7 @@ fn main() {
         game_dir,
         response: Duration::from_secs_f64(response),
         client_pid: None,
+        mute: !matches!(std::env::var("TEARDOWN_MCP_MUTE").as_deref(), Ok("0") | Ok("false") | Ok("off")),
     };
     // Where results come back: "save" (savegame.xml), "log" (the game's log file), or by
     // default the log whenever the multiplayer test's host window is open.

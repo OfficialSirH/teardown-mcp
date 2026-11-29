@@ -122,7 +122,17 @@ pub struct Shot {
 /// Window titles tried when none is given: the multiplayer test's host window, then the game.
 const DEFAULT_TITLES: [&str; 2] = ["TD - Host", "Teardown"];
 
-pub fn capture(max_width: u32, window: Option<&str>) -> Result<Shot, String> {
+/// A capture of a window's client area, top-down BGRA.
+pub struct Raw {
+    pub bgra: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+    pub method: &'static str,
+    pub title: String,
+}
+
+/// Capture the client area of the window `window` (default: "TD - Host", then "Teardown").
+pub fn grab_raw(window: Option<&str>) -> Result<Raw, String> {
     unsafe {
         // Real pixels, not DPI-scaled ones (-4 = per-monitor aware v2).
         SetProcessDpiAwarenessContext(-4);
@@ -131,10 +141,12 @@ pub fn capture(max_width: u32, window: Option<&str>) -> Result<Shot, String> {
             None => DEFAULT_TITLES.to_vec(),
         };
         let mut hwnd: HANDLE = std::ptr::null_mut();
+        let mut title = "";
         for t in &titles {
             let wide: Vec<u16> = t.encode_utf16().chain(std::iter::once(0)).collect();
             hwnd = FindWindowW(std::ptr::null(), wide.as_ptr());
             if !hwnd.is_null() {
+                title = t;
                 break;
             }
         }
@@ -156,21 +168,42 @@ pub fn capture(max_width: u32, window: Option<&str>) -> Result<Shot, String> {
             method = "screen (window must not be covered)";
             px = grab(hwnd, w, h, true);
         }
-        let px = px.ok_or("capturing the window failed")?;
-
-        let mut rgb = Vec::with_capacity((w * h * 3) as usize);
-        for p in px.chunks_exact(4) {
-            rgb.extend_from_slice(&[p[2], p[1], p[0]]);
-        }
-        let mut img = image::RgbImage::from_raw(w as u32, h as u32, rgb).ok_or("bad image buffer")?;
-        if img.width() > max_width {
-            let nh = (img.height() as u64 * max_width as u64 / img.width() as u64).max(1) as u32;
-            img = image::imageops::resize(&img, max_width, nh, image::imageops::FilterType::Triangle);
-        }
-        let mut jpeg = Vec::new();
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 82)
-            .encode_image(&img)
-            .map_err(|e| e.to_string())?;
-        Ok(Shot { jpeg, width: img.width(), height: img.height(), method })
+        let bgra = px.ok_or("capturing the window failed")?;
+        Ok(Raw { bgra, width: w as u32, height: h as u32, method, title: title.to_string() })
     }
+}
+
+/// `region`: [x0, y0, x1, y1] as fractions of the window (0..1), cropped at full resolution
+/// before any downscaling.
+pub fn capture(max_width: u32, window: Option<&str>, region: Option<[f64; 4]>) -> Result<Shot, String> {
+    encode(&grab_raw(window)?, max_width, region)
+}
+
+/// JPEG of a capture, optionally cropped to `region` (window fractions) first.
+pub fn encode(raw: &Raw, max_width: u32, region: Option<[f64; 4]>) -> Result<Shot, String> {
+    let (px, w, h, method) = (&raw.bgra, raw.width, raw.height, raw.method);
+    let mut rgb = Vec::with_capacity((w * h * 3) as usize);
+    for p in px.chunks_exact(4) {
+        rgb.extend_from_slice(&[p[2], p[1], p[0]]);
+    }
+    let mut img = image::RgbImage::from_raw(w, h, rgb).ok_or("bad image buffer")?;
+    if let Some([x0, y0, x1, y1]) = region {
+        let (fw, fh) = (img.width() as f64, img.height() as f64);
+        let px = |f: f64, size: f64| (f.clamp(0.0, 1.0) * size).round() as u32;
+        let (ax, bx) = (px(x0.min(x1), fw), px(x0.max(x1), fw));
+        let (ay, by) = (px(y0.min(y1), fh), px(y0.max(y1), fh));
+        if bx <= ax || by <= ay {
+            return Err(format!("region {region:?} is empty: give [x0, y0, x1, y1] as window fractions with x0 < x1, y0 < y1"));
+        }
+        img = image::imageops::crop_imm(&img, ax, ay, bx - ax, by - ay).to_image();
+    }
+    if img.width() > max_width {
+        let nh = (img.height() as u64 * max_width as u64 / img.width() as u64).max(1) as u32;
+        img = image::imageops::resize(&img, max_width, nh, image::imageops::FilterType::Triangle);
+    }
+    let mut jpeg = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 82)
+        .encode_image(&img)
+        .map_err(|e| e.to_string())?;
+    Ok(Shot { jpeg, width: img.width(), height: img.height(), method })
 }

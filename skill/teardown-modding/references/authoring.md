@@ -167,6 +167,27 @@ only player p. So:
   tells the other players. Section 10 has the pattern. The local multiplayer test has almost
   no latency, so it does not show the lag.
 
+**A particle burst** (the old official tutorial, part 9, moved to a client function). The
+`Particle*` calls set up a state that every following `SpawnParticle` uses; two values animate
+from the first to the second over the particle's life:
+
+```lua
+local function rnd(a, b) return a + (b - a) * math.random() end
+
+function client.hit(x, y, z)                -- called with ClientCall(0, "client.hit", x, y, z)
+	local pos = Vec(x, y, z)
+	ParticleReset()                         -- default state: the smoke particle
+	ParticleRadius(0.3, 1.0)                -- grows from 0.3 m to 1 m
+	ParticleColor(0.5, 0.35, 0.2, 1, 1, 1)  -- brown fading to white
+	ParticleGravity(-2)                     -- falls
+	for i = 1, 100 do
+		local vel = Vec(rnd(-3, 3), rnd(1, 6), rnd(-3, 3))
+		SpawnParticle(pos, vel, rnd(1, 3))  -- position, velocity, lifetime in seconds
+	end
+	PlaySound(boomSound, pos)               -- loaded in client.init
+end
+```
+
 ## 5. HUD and world-space UI
 
 - The canvas is 1920 wide whatever the window: the multiplayer test's half-screen window is
@@ -368,6 +389,15 @@ Built and run by the skill-test session (2026-11-28, multiplayer test, both play
   `tags=` cannot hold a space (spaces separate tags). For a text with spaces set it from
   the script: `SetTag(lever, "interact", "Pull lever")` in `server.init`. (The game's own
   XML uses `interact=loc@KEY`, a key in its translation tables, which mods cannot add to.)
+- Change the prompt to match the state (`"Turn on"` / `"Turn off"`) with `SetTag` again, and
+  `RemoveTag(h, "interact")` makes it no longer pressable (official tutorial, part 3; do it
+  from the server).
+- Check input by its action name (`"interact"`, `"jump"`, `"usetool"`), not by the physical
+  key, so it follows the player's key bindings and gamepads.
+- For things that turn or slide (a spinning disc, a door), drive the joint with
+  `SetJointMotor(joint, speed, strength)` rather than setting the body's velocity every
+  frame: the physics solver then controls the force and players can still push against it
+  (official tutorial, part 5). `SetJointMotor(joint, 0, 0)` stops it.
 - Read the press on the server, per player:
 
 ```lua
@@ -554,6 +584,13 @@ typing = active          -- in client.tick: ignore key bindings while typing is 
    with `FindBodies(tag, true)`, voxel counts, `IsBodyBroken`, positions) rather than
    trusting the mod's own counters. Sampling the same reader a few times a second showed the
    cause of a wrong score within one run.
+5. Build the mod for testing (Mors Longa project): give every dev switch a test needs a
+   `level.*` twin next to its `savegame.mod.*` key, so `registry_set` can flip it without
+   touching the player's save, and write debug readouts to `level.debug.*` strings that
+   `registry_get` reads.
+6. For performance work: `profiler_ab` alternates two registry values and averages the engine
+   profiler's rows (quirks.md "The engine profiler" has the A/B method and its pitfalls;
+   section 11b "Lua cost" what to cut).
 
 ## 13. Game modes
 
@@ -858,7 +895,8 @@ time, is not measured; `SetProperty` lists a water `depth`.
 
 - Sounds: the game's own load by name, `LoadSound("alarm1.ogg")` (from `data/snd/`, list the
   folder for names; the files end in `.ogg.tde`, leave that off). Your own go in the mod:
-  `LoadSound("MOD/snd/beep.ogg")`, Ogg Vorbis. A wrong path still returns a handle and only
+  `LoadSound("MOD/snd/beep.ogg")`, Ogg Vorbis. A bare name finds files beside the script
+  only, never at the mod root: use `MOD/` for anything elsewhere. A wrong path still returns a handle and only
   logs `Couldn't find sound bank <path>` (`LoadLoop`: `Couldn't find sound loop: <path>`), so
   check the log after adding sounds: `read_log` with `contains: "Couldn't find sound"`. `LoadLoop` for
   looping sounds, played with `PlayLoop` every frame you want to hear them. Play them on the

@@ -4,8 +4,10 @@
     python tools/mcp_call.py --out result.json run_lua '{"code":"return dofile(\"C:/x.lua\")"}'
 
 Arguments come in pairs: tool name, JSON arguments. Prints each result; with --out, writes the
-list of results (text parsed as JSON where possible) to a file instead.
+list of results (text parsed as JSON where possible) to a file instead, and each image (screenshot)
+to <out>.<call index>.<n>.jpg.
 """
+import base64
 import json
 import os
 import subprocess
@@ -39,7 +41,8 @@ def call(calls, exe=EXE, env=None):
             data = json.loads(text)
         except ValueError:
             data = None
-        out.append({"ok": not res.get("isError", False), "text": text, "data": data})
+        images = [c["data"] for c in res.get("content", []) if c.get("type") == "image"]
+        out.append({"ok": not res.get("isError", False), "text": text, "data": data, "images": images})
     return out
 
 
@@ -51,6 +54,15 @@ def main():
     calls = [(argv[i], json.loads(argv[i + 1])) for i in range(0, len(argv), 2)]
     results = call(calls)
     if out_path:
+        # Images (screenshot) go to files next to the results: <out>.<call>.<n>.jpg
+        for k, r in enumerate(results):
+            paths = []
+            for n, b64 in enumerate(r.pop("images")):
+                path = f"{out_path}.{k}.{n}.jpg"
+                with open(path, "wb") as f:
+                    f.write(base64.b64decode(b64))
+                paths.append(path)
+            r["image_files"] = paths
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(results, f, indent=1)
         print(f"{len(results)} results -> {out_path}; ok: {[r['ok'] for r in results]}")

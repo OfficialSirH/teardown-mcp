@@ -58,8 +58,9 @@ Environment variables: `TEARDOWN_DIR` (game folder), `TEARDOWN_MCP_MOD_DIR`, `TE
 `batch`, `registry_get`, `registry_set`, `registry_clear`, `player_get`, `player_set`, `look_at`,
 `spawn`,
 `delete_entities`, `find_entities`, `describe_entity`, `raycast`, `debug_print`, `screenshot`,
-`read_log`, `send_input`, `mp_test_start`, `mp_test_stop`, `wait_for_players`, `game_health`,
-`crash_report`, `dump_game`, `perf_sample`. Each is described in
+`read_log`, `send_input`, `mp_test_start`, `mp_test_stop`, `mp_test_join`, `wait_for_players`,
+`game_health`, `game_audio`,
+`crash_report`, `dump_game`, `perf_sample`, `profiler_read`, `profiler_ab`. Each is described in
 `skill/teardown-modding/references/bridge.md`.
 
 Most take `side`, where the command runs:
@@ -84,6 +85,13 @@ bridge fails cleanly.
 the level. `mod` is a mod id or a folder name under `Documents\Teardown\mods`; `level` picks a
 level XML other than the mod's `main.xml`. `players: 1` starts the host window alone: still a
 multiplayer session (`IsMultiplayer()`, server and client halves), in a normal-size window.
+
+The test windows start **muted**: the server sets Windows' own per-program mute switch (the one
+in the Volume Mixer) on their audio sessions, so the game's volume settings stay untouched.
+`mute: false` on `mp_test_start` starts them with sound; `game_audio { "mute": false }` turns
+sound on for running test windows and for later starts, `game_audio {}` reports each window's
+state, and `window` picks one window (the normal game too). `TEARDOWN_MCP_MUTE=0` in the
+server's environment makes sound the default.
 
 ## Diagnostics
 

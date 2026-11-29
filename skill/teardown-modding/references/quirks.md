@@ -20,12 +20,12 @@ items are listed at the end. Re-measure after a game update: the probes are in
    .vox files, destruction and debris, bodies moved by script, client-side entities and
    animation, light and environment
 6. Players
-7. Lua sandbox and files
+7. Lua sandbox and files: engine vector and quaternion functions
 8. Savegame
 9. Logs and errors
 10. Local multiplayer test
 11. Level loading, pause, menus
-11b. Crashes, hangs, performance
+11b. Crashes, hangs, performance: Lua allocation and the collector, physics of constraint-held ragdolls
 12. Not verified
 13. Extending this knowledge
 
@@ -47,6 +47,21 @@ items are listed at the end. Re-measure after a game update: the probes are in
 - **`server.update` runs once per 1/60 s physics step**, so 2 or 3 times in one slow frame;
   `tick` runs once per frame. The engine profiler runs one physics update per frame, so its
   per-update numbers differ from normal play.
+- **The old official scripting tutorials** (ten videos from before multiplayer, version 1
+  scripts; transcripts read 2026-11-29) still explain the ideas well: handles and `Find*`,
+  input, vectors, bodies and joints, UI, registry, queries, sounds and particles, `tick`
+  versus `update`. Where they differ from version 2 or from measurements here:
+
+  | Tutorial (version 1) | Now |
+  |---|---|
+  | Plain globals `init`, `tick`, `update`, `draw` | `server.*` / `client.*` halves (above); `draw` is `client.draw`; `update` is `server.update` |
+  | Never read input in `update` (a press can fall between two updates) | Still true. Read a player's input in `server.tick` with the player id (`InputPressed("interact", p)`), or the local player's in `client.tick` |
+  | `update` runs at most twice per frame; below 30 FPS the game runs in slow motion (time step capped at 1/30 s) | Measured here: 2 or 3 times in a slow frame. The dt cap at 1/30 s is measured (section 11b) |
+  | The registry is shared by all scripts | Within one machine. Between machines only synced keys travel, server to clients (section 4) |
+  | `savegame.mod` is persistent mod data | Per machine; a joined client has its own (section 8) |
+  | Call `DrawSprite` from `tick`, not from `draw` | Measured: works from `client.tick`, `client.render` and `client.draw`; `client.render` for sprites on moving bodies (section 5) |
+  | Only the `math`, `string` and `table` libraries | Also `coroutine`, `loadstring` and more (section 7) |
+  | Change an `interact` prompt with `SetTag` from any script | From the server only: clients cannot change server entities (section 5) |
 - **`server.postUpdate(dt)` and `client.postUpdate(dt)` exist** (undocumented in
   `script_defs.lua`; the game's own `script/playerbody.lua` uses `client.postUpdate`). Counted
   per second (2026-11-21, 2.2.0, multiplayer test host): tick 118, update 60, postUpdate 60
@@ -56,6 +71,32 @@ items are listed at the end. Re-measure after a game update: the probes are in
   things on a moving body sees its current position there. A callback assigned later from
   another chunk (`server.postUpdate = f` from the bridge's `run_lua`, after init) was never
   called: define it when the script loads.
+- **Callbacks that existed at load are looked up again every frame, so they can be swapped**
+  (measured by the Mors Longa project, 2026-11-29, 2.2.0, multiplayer test): replacing
+  `client.draw`, `client.render`, `client.update`, `client.postUpdate` or `server.tick` with
+  another function takes effect the next frame, and putting the old one back works (a gun's
+  HUD returned when it was picked up again; a `server.tick` came back from a `ServerCall`).
+  With the note above: the engine notes at load which callbacks a script has, then calls
+  whatever value they hold.
+- **Every per-frame callback costs a few microseconds per call, even if it returns at once**
+  (same project, `profiler_ab`, 6 to 8 rounds of 3 s): about 4 to 8 µs per entry, against
+  about 0.02 µs for a plain engine call (20,000 `GetTime()` a frame: +0.4 ±0.5 ms) and about
+  0.36 µs for a registry read (20,000 `GetString(key)` a frame: +7.1 ±0.5 ms). A mod with 36
+  gun scripts, each with `server.tick`, `client.tick`, `client.draw` and `client.render`
+  running while idle: making the idle work cheaper changed nothing (+0.00 ±0.20 ms), removing
+  the callbacks saved 2.3 ±0.4 ms of "Script" and 3.4 ±0.7 ms of CPU total per frame. **Define
+  only the callbacks a script needs**; designs with many script instances pay per callback per
+  instance.
+- **Never set a defined callback to `nil` at run time:** the engine then logs a `WARNING` line
+  holding only the script's path (`WARNING ... [NoTag|LocalMod] C:/.../AK74.lua`) for every
+  call it would have made: thousands a second, 87,000 in a few minutes (seen for
+  `server.tick`, `client.draw`, `client.render`, `client.update`). The same line is what a Lua
+  runtime error logs (section 9), so read it as "error or removed callback". To switch a
+  callback off, assign an engine function instead: `client.draw = GetTime` logs nothing and
+  costs about as little as nothing (GetTime ignores its arguments). Pattern: an idle callback
+  sets itself to `GetTime`, and whatever gives it work again (a `ServerCall` / `ClientCall`
+  handler, another callback of the same script that keeps watching) puts the Lua function
+  back. A callback that is the only watcher for a rare change has to stay a Lua function.
 - **Order within a frame: `server.tick` first, then `server.update` and `server.postUpdate`
   for each physics step** (measured by the Mors Longa project, 2026-11-26, 2.2.0,
   single-player, about 30 FPS with 2 steps a frame; a probe recording each call:
@@ -494,6 +535,11 @@ metal cars spawned from XML:
   built-in mod's prefab (`builtin-drivetosurvive:prefab/designer_lamp.xml`, 6 entities) spawned
   though that mod was not active. `Spawn("MOD/<missing>.xml")` raised nothing and returned an
   empty table.
+- **A mod in the session spawns by its id** (Mors Longa project, 2026-11-29): from the bridge,
+  `Spawn("local-mors-longa-revival:items/Loots/gun-akm.xml", t)` spawned that mod's prefab, the
+  way to test another mod's prefabs with `spawn` / `run_lua`. An absolute path is refused in
+  multiplayer with the same error, the drive letter taken as the mod id
+  (`mod 'C' is not listed in mods.available`).
 - `GetRopePointPosition` returns nil in the frame the rope was spawned; shape bounds work.
 - **A rope from an XML string** (measured 2026-11-21, 2.2.0, multiplayer test):
   `<rope slack="..." color="r g b"><location pos="a"/><location pos="b"/></rope>`, the two
@@ -670,6 +716,12 @@ Probe: `playground/voxscript/probe.lua`, placed twice in the playground's `main.
   reads"); both report `IsBodyBroken` true. It appears on the next physics
   step, not within the call that cut it. Same handle on joined clients, and a server `Delete`
   removes it there too.
+- Shapes split when they break. The engine tries to keep the largest piece as the original
+  shape (same handle) and makes the smaller pieces new shapes, with no guarantee; it removes
+  small shapes and bodies by itself to save resources. Shapes and bodies that existed when the
+  level started stay for the whole session unless deleted (old official tutorial, part 5; the
+  "no guarantee" is theirs). So keep handles of what you placed, and treat debris handles as
+  temporary. `IsShapeBroken(shape)` tells whether a shape lost voxels.
 - **Handle numbers are reused** after bodies are deleted: a piece broken off after many
   deletions got a handle lower than bodies created earlier. To find "bodies created since X",
   keep the set of handles that existed at X; "handle greater than the last one" misses some.
@@ -914,6 +966,22 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   `LoadLoop` (seen by the skill-test session), with `data/snd/<name>` for bare names: check
   `read_log` with `contains: "Couldn't find sound"` or your mod's folder name
   after adding sounds.
+- **Where asset functions look for a bare file name** (measured 2026-11-29, 2.2.0,
+  multiplayer test host; a script in `<mod>/tmp_assets/` with `near.ogg` / `near.png` beside
+  it, `rootonly.ogg` at the mod root):
+  - **The script's own folder first:** `LoadSound("near.ogg")` loaded (no log line) and
+    `LoadSprite("near.png")` drew the picture.
+  - **Then the game's folder, not the mod root:** `LoadSound("rootonly.ogg")` logged
+    `Couldn't find sound bank data/snd/rootonly.ogg`; the file at the mod root was not tried.
+  - `MOD/` (capitals) is always the mod root: `MOD/rootonly.ogg` loaded, `MOD/near.ogg`
+    failed. So for files outside the script's folder write the full `MOD/...` path.
+  - **A missing sprite logs nothing:** `LoadSprite` of a missing file returned a normal handle
+    and drew the grey-and-white checkerboard placeholder. Loading the same path twice returned
+    the same handle.
+  - Encrypted game files (`.ogg.tde`) are loaded by their name without `.tde` (old official
+    tutorial, part 10; `alarm1.ogg` loaded here).
+- `UiSound(path)` plays a sound that is not placed in the world (no position, no echo): for
+  menus and HUD clicks. Like every `Ui*` function it exists only in `client.draw`. `PlaySound` sounds are positioned and go through the acoustics.
 - Numbered series (official docs, `LoadSound` entry): load `name0.ogg` and each `PlaySound`
   picks one of `name0`, `name1`, ... at random. The game's own sounds use this
   (`bullet-hit0..2`).
@@ -983,6 +1051,9 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   reach `InputPressed`: typing "mom" counted two `InputPressed("m")`, so a key binding must
   be ignored while `active` is true or typing will trigger it. The function draws no frame:
   draw one yourself at the same corner.
+- *Observed* by the Mors Longa project (2026-11-29, not measured on its own): a full-screen
+  `UiImageBox` drawn at alpha 0 still costs script time and GPU fill. Skip the call when the
+  alpha is 0 or less.
 - **`UiImageAlpha` / `UiImageOverlayAlpha`** (undocumented beyond their names; measured
   2026-11-21, 2.2.0, `playground/script/probeuialpha.lua`): the game's own menus call
   `UiImageAlpha(image, mask, x0, y0, x1, y1, mx0, my0, mx1, my1)`: a source rectangle of the
@@ -1003,6 +1074,12 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
 - `game.levelpath` is an absolute path on the host and a relative one
   (`mods/villagordon/main.xml`) on the joined client.
 
+- **`SetPlayerParam("godMode", true)` makes the engine's player health invulnerable**
+  (measured by the Mors Longa project, 2026-11-29, 2.2.0, multiplayer test host, server side):
+  `ApplyPlayerDamage(1, 0.3)` left health at 1 (`GetPlayerParam("godMode")` read true); with
+  `godMode` false the same call took it from 1 to 0.7. Useful for automated tests. It covers
+  only the engine's health: a mod with its own health system (per-limb health in Lua, say)
+  can still hurt or kill the player through its own code.
 - **Depth limit:** a player below about y = -30 is put back at the spawn point with full
   health (platform at -25 held, -33 and lower reset; +70 held). A static slab at y = -101 in
   the level XML did not lower the limit. Build underground areas above -30, or move the whole
@@ -1090,6 +1167,32 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   characters survive). `LoadSound` called by the **server** half is replicated: every joined
   client loads the same sound, also players who join later.
 
+### Engine vector and quaternion functions
+
+Measured by the Mors Longa project (2026-11-29, 2.2.0, `run_lua` server side, engine results
+compared with Lua versions over 200 to 1500 random cases):
+
+- **They never raise on bad arguments.** A missing component counts as 0
+  (`VecSub({1,2}, {0,0,0})` gives (1, 2, 0)), and a non-table counts as the zero vector
+  (`VecSub({1,2,3}, nil)` gives (1, 2, 3); `VecSub(nil, ...)` and `VecSub(5, ...)` give the
+  negated vector). So old mod code can pass `nil` for years without an error, and a plain-Lua
+  rewrite (`v1[1] - v2[1]`) then fails at once with "attempt to perform arithmetic on a nil
+  value". Before replacing engine helpers with Lua for speed, guard or fix the callers.
+- `VecNormalize` of a zero vector, or of `nil`, returns (0, 0, 1), not (0, 0, 0).
+- A `nil` quaternion counts as all zeros: `QuatRotateVec(nil, Vec(0, 0, -50))` gave
+  (0, 0, 50); `Transform(pos, nil)` rotates like the identity.
+- **Transform functions normalize the quaternion; `QuatRotateVec` does not.**
+  `TransformToParentPoint(Transform(Vec(), q), v)` with a non-unit `q` matched "normalize, then
+  rotate" to 3e-7. `QuatRotateVec({0.2, 0.4, 0.1, 2}, Vec(0, 0, -50))` returned (-82, 36, -351),
+  the unnormalized rotation-matrix form. Normalize hand-made quaternions (`QuatSlerp`, sums)
+  before `QuatRotateVec`.
+- The engine computes in 32-bit floats. Lua (double) versions of `VecDist`, `DirLookAt`,
+  `TransformToParentPoint` / `TransformToParentVec` with unit quaternions matched within float
+  precision (axes 6e-7, points 6e-5 m at 200 m, angles 0.00025°). The axes of a unit
+  quaternion (x, y, z, w), as `TransformToParentVec(t, Vec(1,0,0))` etc. return them:
+  x = (1-2(y²+z²), 2(xy+wz), 2(xz-wy)); y = (2(xy-wz), 1-2(x²+z²), 2(yz+wx));
+  z = (2(xz+wy), 2(yz-wx), 1-2(x²+y²)). Forward (-z) is the negated z column.
+
 ## 8. Savegame
 
 - `savegame.mod.*` keys of a local mod are stored under `<mod><local-<folder>>` in
@@ -1113,6 +1216,9 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   the crash (with line numbers, session time, level and tags such as `[NoTag|Network]`).
 - Logged with script path and line: wrong-side calls, missing prefabs / sounds / vox files,
   disabled scripts.
+- A flood of `WARNING ... <script path>` lines with no message has two causes: a Lua runtime
+  error every frame (below), or a callback set to `nil` at run time (section 1). A screenshot
+  tells them apart (an error shows red text).
 - **Lua runtime errors: message on screen, path only in the log** (measured 2026-11-28, 2.2.0,
   multiplayer test host, a spawned script erring in `server.tick` and `client.tick`). On
   screen, red text per error: `[string ".../tmp_err.lua"]:5: attempt to index local 'missing'
@@ -1272,6 +1378,92 @@ driven with `send_input`.
 - The full script list ("...") scrolls further than it looks; selecting a script and reading
   "Instances N" is the only way to see how many copies of a script are loaded.
 
+Reading the panel (measured 2026-11-28, 2.2.0, the multiplayer test host at 2560 × 1600, Mors
+Longa level with gore NPCs; `profiler_read` / `profiler_ab`):
+
+- It is a Dear ImGui window at the top left, 466 px wide, title bar blue (41, 74, 122). The text
+  is a pixel font drawn 1:1: pure white, 7 px per character, 12 px cells (9 above the baseline,
+  3 below), labels from x = 8 and the number column from x = 315. Every character looks the same
+  wherever it is, so `profiler_read` matches 7 × 12 cells exactly (`server/src/profiler_glyphs.txt`,
+  61 characters learned from the panel's own text). The font is the same size in a 1280 px
+  window (2026-11-29); not verified: UI scales.
+- **A narrow or short window changes the panel** (measured 2026-11-29, the 2-player test host,
+  1280 × 1520): the panel is 233 px wide instead of 466, and its height stops at about 718 px,
+  with a scrollbar.
+  - The name column shows 8 characters ("Script (", "inventor"), the last one partly drawn,
+    and the numbers start 4 px after it (x = 68 instead of 315). `profiler_read` splits each
+    row at the x of the header's "Count" / "CPU (ms)" and drops the half-drawn letter.
+  - Engine and Stat rows are always in the same order, so a cut name is matched to its full
+    name by position ("Script (" -> "Script (server)", the five "Visible" rows). Script names
+    stay cut and end in "…" (`names_cut` says so); `rows` matches them by prefix. A name ending
+    in ".lua" is whole.
+  - The content is taller than the panel: scrolled to the top, the list ends near the 9th
+    script (its descenders cut by the edge; that row is skipped); scrolled to the bottom, the
+    "CPU total" line is under the title bar (`cpu_total_missing`). In between there is room:
+    with the content about 44 px down (CPU total line just under the title bar) everything
+    from "CPU total" to "..." is in view (the user's capture, 2026-11-29). The mouse wheel
+    jumps too far; dragging the scrollbar thumb works (with the game paused, Esc).
+    `scroll: true` does that: it locates the CPU total line and the "..." line (from the table
+    headers when off screen: CPU total → Stat / Engine / Lua headers 57 / 268 / 471 px,
+    Lua header → bottom of "..." 207 px, the same at 2560 and 1280 px), drags the thumb by
+    shift × thumb length / view height, checks, and corrects. Live test (2026-11-29, the
+    2-player host, Mors Longa level, panel freshly opened with `open: true`): one drag put
+    "CPU total" under the title bar and all ten scripts plus "..." in view; the game was
+    running again afterwards (times changing, no pause menu). Called again with everything
+    in view it pressed nothing.
+  - With the pause menu open on the multiplayer test host, every time on the panel stayed the
+    same for minutes (CPU total 17.17 in 30 readings over several calls) while Bodies and
+    Simulated bodies kept changing: the panel stops updating its timings. `timings_frozen`
+    flags this. Not verified: whether closing the menu alone restarts them.
+  - Below the panel's bottom edge the game's own UI is not read (the edge is where the
+    panel's left border column ends).
+  The panel is found by its blue title bar ("Profiler" in it) or its "CPU total" line, else
+  by its right border; ImGui draws an unfocused window's title bar dark (not verified for this
+  panel, e.g. with its Log window focused).
+- Windows' own OCR (Windows.Media.Ocr) misreads this font: "5.7B" for 5.78, "1.1B" for 1.18,
+  numbers dropped. Do not use it for the panel.
+- The numbers are the current frame's, not an average: at captures 100 ms apart no two
+  readings in a row were equal, and neighbouring readings barely correlated (lag-1
+  autocorrelation 0.25 over 50 readings). Frame to frame they swing a lot: CPU total sd 4 to
+  6 ms on a mean of 21 to 28 ms, goreai_main.lua sd 1.0 on a mean of 2.0 ms. One screenshot says
+  little; 40 readings (4 s) give a mean to about ±15 % (two standard errors).
+- The top-ten list is not sorted by the shown ms (2.95 above 1.26, 0.97, 0.88, 0.10, 0.35...);
+  what it is sorted by is not verified.
+  Scripts come and go from it within seconds: in 4 s, 7 scripts stayed and 5 were in it part
+  of the time.
+- Capturing does not slow the game measurably: CPU total averaged 21.6 ms with captures every
+  100 ms and 22.5 ms with one a second (4 interleaved windows each; the scene itself moved
+  between 19.8 and 25.1). A capture (PrintWindow) takes 50 to 75 ms, mostly waiting for the
+  game's next frame; reading it takes about 6 ms.
+- Between windows of a few seconds the scene drifts (NPCs move, particles): the same setting
+  read 13.2 and 14.6 ms CPU total in two 3 s windows. Alternate A and B and repeat;
+  `profiler_ab` does this. Null test (a key nothing reads, 2 rounds of 3 s each): CPU total
+  b - a = +0.50 ms, goreai_main.lua +0.13 ms. A second one (2026-11-29, compact output):
+  CPU total -0.43 ±2.39, goreai_main.lua +0.28 ±0.65, every row inside its ±; the per-round
+  CPU totals of one value differed by up to 5.4 ms (17.7 and 23.1 under b), and Simulated
+  bodies averaged 108 under a and 117 under b with nothing changed: NPC activity alone moves
+  these numbers that much over a few seconds.
+- Output size: a full `profiler_ab` answer is about 8k tokens (every row twice, with min / max);
+  `compact: true` with four `rows` was under 1 kB. `profiler_read` `compact: true`: 1 kB
+  instead of about 6.
+- **A script's own row understates its cost; read "Script (server)" (or "Script") with it**
+  (Mors Longa project, 2026-11-29, 10 gore NPCs): switching off one script's `server.update`
+  work cut "Script (server)" by 4.6 ms but that script's row by only 1.6 ms.
+- Engine work a script asks for is billed to that script: 100 extra raycasts per tick raised
+  its row by +0.60 ±0.27 ms ("Script (server)" +0.55 ±0.42). One short `QueryRaycast` (2 m,
+  radius 0.1, `QueryRequire("physical large")`, about 150 rejected bodies) costs about 6 µs.
+- **A/B method** (same project):
+  - A switch that turns a feature off measures everything the game stops doing because of it
+    (NPCs that cannot stand stop fighting and shooting), not the feature's own cost; such
+    per-part numbers did not add up.
+  - Cleaner probes: add N extra copies of the work (N extra raycasts) for a per-call cost, or
+    run the work at a lower rate while keeping its effects (half-rate updates that replayed
+    recorded constraints in between saved nothing measurable, so that Lua was below the noise).
+  - Fight scenes degrade fast: 8 of 10 NPCs died within 30 s, and a level fought in for 15
+    minutes went from 507 to 1670 bodies, with physics rising. Respawn fresh actors for each
+    A/B and restart the level when bodies pile up. CPU totals in fights varied 10 to 28 ms
+    between rounds, so ±1 ms differences need 4 to 6 alternated rounds.
+
 ## 11b. Crashes, hangs, performance (measured 2026-11-20, 2.2.0)
 
 - **The game writes its own crash report** to `%LOCALAPPDATA%\Teardown\crash\<date-time>_Steam_LOCAL-BUILD\`:
@@ -1320,10 +1512,58 @@ driven with `send_input`.
   report exactly 33.33, so hitches longer than that are invisible in dt (and
   `frames_over_50ms` from `perf_sample` is always 0). Count the frames at the cap instead.
   Below 30 FPS every frame reads 33.33 ms, so `perf_sample`'s frame times say nothing there:
-  use frames per wall-clock second, or a spawned probe that reads `GetFps()` each tick to time
-  single frames (Mors Longa project, 2026-11-26).
+  use frames per wall-clock second (`perf_sample` reports it as `frame_ms_wall` / `fps_wall`
+  since 2026-11-28), or a spawned probe that reads `GetFps()` each tick to time single frames
+  (Mors Longa project, 2026-11-26).
 - Within one `batch` of bridge actions everything runs in the same game tick: waiting
   between them with `run_lua` does not let physics or timers move (bridge.md).
+
+### Lua cost: allocation and the garbage collector
+
+Measured by the Mors Longa project (2026-11-29, 2.2.0, multiplayer test host, gore NPC AI):
+
+- **Every engine call that returns a vector, quaternion or transform makes new Lua tables.**
+  `GetBodyTransform` makes 3 (transform, pos, rot; about 360 bytes), `Vec`, `VecAdd` and
+  `QuatLookAt` one each (100 to 120 bytes). The collector's work for them is the cost: an NPC
+  manager allocating about 16 MB/s (40 kB per NPC per tick, 10 NPCs) spent 1.2 ms of server
+  script time in the collector (profiler A/B, collector stopped vs running). After allocation
+  was cut by 58 %, the same A/B read -0.1 ±0.4 ms, which is noise.
+- **What allocated most in that AI code:**
+  - helper libraries that chain engine calls (TDSU-style `QuatAngle`, about 12 tables a
+    call; `VecDist` as `VecLength(VecSub())`; `DirLookAt`; `QuatDiff`);
+  - the same body's transform read several times in one callback;
+  - constant vectors built inline (`Vec(0, 1, 0)` on every call);
+  - loops over NPC pairs that build vectors per pair;
+  - a 150-slot projectile pool scanned per NPC per tick;
+  - `util.structured_table` fields (UMF / compatibility layers) read in hot code: each read is
+    `HasKey` plus `Get` on the registry. A per-frame copy removes it.
+- **Fixes that worked:** reuse tables; write the arithmetic out instead of building temporary
+  vectors; read each body's transform once per callback; build constant vectors once.
+  Relied on, not measured on its own: engine calls do not modify their table arguments, so
+  shared constants are safe, and bodies do not move while one callback runs, so a
+  per-callback transform cache changed nothing in behaviour.
+- **Measuring allocation per function** (scripts have no clock):
+  1. `collectgarbage("stop")`.
+  2. Wrap each global function so it adds `collectgarbage("count")` after minus before to a
+     per-name total. Engine functions can be wrapped the same way.
+  3. Read the totals after 1 s, then restart the collector.
+  This gives exact inclusive kB/s per function. A wrapper must keep trailing `nil` results:
+  `local r = { f(...) }; return unpack(r)` drops them (it broke a recursive copy function).
+  Use `local function pack(...) return { n = select("#", ...), ... } end`, then
+  `local r = pack(f(...))` and `return unpack(r, 1, r.n)`.
+
+### Physics cost of constraint-held ragdolls
+
+Measured by the Mors Longa project (2026-11-29, profiler):
+
+- 10 standing gore NPCs (about 12 awake dynamic bodies and 15 hinges each, held up by
+  `Constrain*` every physics step): Physics 0.9 to 1.2 ms against 0.3 ms with them deleted,
+  about 0.08 ms per standing ragdoll.
+- Setting the collision mask to 0 on all 280 of their shapes changed physics by nothing
+  measurable: they are held by constraints, not contacts. Shape count and collisions are not
+  what to cut for such characters.
+- The 2 to 5 ms of physics during fights came from impacts, debris, small dynamic bodies (a few
+  hundred 2-voxel "blood drops" kept alive) and explosions, not from the ragdolls.
 
 ### From the Teardown-PhysX project (not verified here)
 
@@ -1360,6 +1600,15 @@ its own account. Facts it relies on that matter for mod work:
   achievement functions, `SetPlayerHidden`, `DisablePlayer*`, `RespawnPlayer*` were left out
   of the side probe (marked `untested` in the index).
 - Whether a wrong-side call inside a script's `init` behaves like one in `tick`.
+- *Observed* by the Mors Longa project in an animated-NPC prototype (2026-11-29, not isolated;
+  probe before relying on them):
+  - Shapes tagged `invisible` that were moved onto a visible bone body with `SetShapeBody`
+    were drawn. Separate invisible bodies that followed the bones stayed invisible.
+  - Two copies of the same voxel model spawned overlapping did not share a voxel grid: holes
+    copied between them by grid index landed in the wrong place; copying by position in the
+    bone's local frame worked.
+  - `invisible` shapes still carry other bodies: NPCs climbed each other's invisible hit
+    bodies (one reached 208 m) until their ground raycasts rejected those bodies.
 
 ## 13. Extending this knowledge
 

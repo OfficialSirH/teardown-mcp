@@ -18,7 +18,7 @@ Most tools take `side` (`server` default, `client`, `draw`, `remote`): see SKILL
 | Tool | What it does |
 |---|---|
 | `mp_test_join` / `mp_test_stop` `client_only` | A late join: start the client window alone to join a running host (e.g. one started with `players: 1`), waiting until its player is in (about 10 s); close only the client window, so its player leaves. A rejoining player gets a new id (3, 4, ...) |
-| `mp_test_start` | Start the two-window multiplayer test for `mod` (id or folder name), optional `level` (XML relative to the mod folder), `restart: true` to replace a running test, `players: 1` for the host window alone (still a multiplayer session: two script halves, multiplayer rules; normal-size window, starts in about 13 s), `game_mode` to start a game mode: a content mode (`"local-my-mod.my-mode"`; its `layers` are read from the mod's `gamemodes.txt` unless given), a global one with its mod in `extra_mods` (`"builtin-mpclassics.deathmatch"`, `["builtin-mpclassics"]`; the mod need not be enabled); authoring.md section 13. Returns when the players are in the level |
+| `mp_test_start` | Start the two-window multiplayer test for `mod` (id or folder name), optional `level` (XML relative to the mod folder), `restart: true` to replace a running test, `players: 1` for the host window alone (still a multiplayer session: two script halves, multiplayer rules; normal-size window, starts in about 13 s), `game_mode` to start a game mode: a content mode (`"local-my-mod.my-mode"`; its `layers` are read from the mod's `gamemodes.txt` unless given), a global one with its mod in `extra_mods` (`"builtin-mpclassics.deathmatch"`, `["builtin-mpclassics"]`; the mod need not be enabled); authoring.md section 13. The windows start muted (Windows' per-program mute; `mute: false` when the user needs to hear the game). Returns when the players are in the level |
 | `mp_test_stop` | Close the test windows |
 | `wait_for_players` | Wait until `count` players are in with their scripts running. Use it after anything that makes a client rejoin or reload, instead of reading logs |
 | `ping` | Is the game answering; level path, players (server side: `ready` per player), `state` ("PLAY"), `paused` (a pause menu is open), `paused_sp` (single-player pause: only `side: client` runs) |
@@ -36,13 +36,16 @@ Most tools take `side` (`server` default, `client`, `draw`, `remote`): see SKILL
 | `spawn` / `delete_entities` | Prefab path or XML string at a position; delete by handle |
 | `raycast` | From `origin` along `dir`, or from the player's camera |
 | `debug_print` | A line in the game's on-screen console |
-| `screenshot` | A game window: `window` is "TD - Host" (default when present), "TD - Client1" or "Teardown" |
+| `screenshot` | A game window: `window` is "TD - Host" (default when present), "TD - Client1" or "Teardown"; `region: [x0, y0, x1, y1]` (window fractions) cuts out a part at full resolution, e.g. `[0, 0, 0.35, 1]` for the engine profiler panel (readable numbers at 896 × 1600 on a 2560 × 1600 window) |
 | `read_log` | End of a log file; `file` is `log.txt` (normal game, complete only after a normal exit), `log_0.txt` (test host), `log_1.txt` (test client), `log_sentry.txt` (the last crashed session); `level: error`, `contains`; the bridge's own reply lines are hidden unless `bridge_lines: true` |
 | `game_health` | From outside the game: each game window's process (responding or hung, CPU, memory, threads), processes that ended since the last check with their exit code, the game's recent crash reports, GPU load. Works when the game is hung, paused, in a menu or gone |
+| `game_audio` | Mute (`mute: true`) or unmute (`false`) the test windows through Windows' per-program mute switch, now and for later starts; `window` for one window ("Teardown": the normal game); no arguments: report each window's state. The game's own volume settings are not touched. Unmute when the user asks to hear something, and say so |
 | `crash_report` | One of the game's own crash reports (`index` 0 = newest): message, Lua stack, native stack with function names where known, memory, the log up to the crash |
 | `dump_game` | Call stacks of a hung or slow game's main thread and busiest threads; `write_dump: true` adds a minidump file |
 | `save_game_code` | The running exe's decrypted code to `%LOCALAPPDATA%/Teardown/mcp_code/` (for `tools/port_names.py` and disassemblers; stays on this machine). Save one per build of each exe |
-| `perf_sample` | Over `seconds` (default 5): frame times from inside the game (avg, p50/p95/p99, frames over 33 / 50 ms), CPU and memory of the process, entity counts, GPU load |
+| `profiler_read` | The engine profiler panel's numbers averaged over `seconds` (default 4): `cpu_total_ms`, `engine_ms` (Script, Script (server), Physics, Rendering, ...), `lua_scripts_ms` (its top-ten list, sorted by mean; `partial: true` = in the list for only part of the time), `stats` (bodies, shapes, lights, particles), each with mean, sd, min, max, n. Reads the pixels about 10 times a second: no bridge command, no input. The panel must be open (`open: true` presses Shift+Alt+F3, taking focus); `image: true` adds the last capture and its numbers (`last_reading`) to check against. `rows: ["CPU total", "Script (server)", "goreai_main.lua"]` keeps only those rows (case-insensitive; names no reading had come back in `rows_not_read`); `compact: true` gives one line per row (`"name: mean ±sd (n N)"`) and only Bodies / Simulated bodies of the counts (`scene`): about 1 kB instead of 6. Warnings in the answer: `names_cut` (narrow window: script names cut to about 8 characters, ending in "…"; use a full-width window for full names), `cpu_total_missing` (panel scrolled down), `timings_frozen` (no time changed: seen with the pause menu open). `scroll: true`: in a short window (panel with a scrollbar) first scroll the panel so the CPU total line and the whole script list are in view: Esc, drag of the scrollbar, Esc (keyboard focus for a few seconds; no Esc when the game is already paused, nothing at all when everything is in view) |
+| `profiler_ab` | A/B with the profiler: switches registry `key` between `a` and `b` (`registry_set`, `side`, `type`) for `rounds` (default 3) in A B / B A order, samples `seconds` (default 3) after `settle_seconds` (default 1.5), returns `under_a`, `under_b` (as `profiler_read`), `b_minus_a` with `plus_minus` (2 standard errors) per row and per-round CPU totals; restores the key afterwards. Takes `rows` and `scroll` like `profiler_read`; `compact: true` returns only `b_minus_a` (one line per row: `"name: +d ±2se (a x, b y)"`), `rounds_cpu_total` and `scene` (mean Bodies / Simulated bodies under a and b, to spot drift): about 1 kB instead of 8k tokens |
+| `perf_sample` | Over `seconds` (default 5): `frame_ms_wall` / `fps_wall` (real time per frame, from the clock: compare with these), frame times from inside the game (avg, p50/p95/p99, frames over 33 / 50 ms; dt is capped at 33.33 ms, so these understate slow frames), CPU and memory of the process, entity counts, GPU load |
 | `game_command` | `Command(...)`, e.g. `game.quicksave` |
 | `start_level` | `StartLevel`. Risky: a path the engine cannot load drops to the main menu. Built-in levels take the file name alone: the campaign hub is mission `hub10`, file `hub.xml`, layers `part1 v10` (worked in the multiplayer test from `side: client`; the joined client follows; quirks.md section 11) |
 
@@ -153,6 +156,7 @@ send_input { "actions": [
   closes. Its mouse works only with the pause menu open (`esc` first, `esc` again to resume).
   An open Log or Registry window blocks all game input: close it by its x (while paused)
   before sending game input. Use `hold_ms: 200` for clicks when the frame rate is low.
+  `profiler_read` reads its numbers off the screen and averages them; it needs no clicks.
   Details in quirks.md, "The engine profiler".
 - `window: "TD - Client1"` drives the joined client instead of the host.
 - Text fields: click the field, then one `key` action per character (`backspace` deletes);
@@ -168,6 +172,7 @@ game_health  {}                         alive? responding? exit code? new crash 
 crash_report {}                         the newest crash: message, Lua stack, native stack, log tail
 dump_game    {}                         hung: where the main thread is stuck
 perf_sample  { "seconds": 5 }           slow: frame times, CPU, memory, entity counts
+profiler_read { "seconds": 5 }          which script / engine system costs it (profiler open)
 ```
 
 - A Lua error never crashes the game (it shows as red text). A crash with `lua_callstack`
@@ -179,8 +184,18 @@ perf_sample  { "seconds": 5 }           slow: frame times, CPU, memory, entity c
   starts, still enough to see whether two crashes of one build are the same. "name ported to
   changed code" means the function changed in that update: the name is likely, the offset in it
   is not comparable to other builds.
-- To find which script costs the frame time, open the engine profiler (below) and read the
-  per-script graphs; `perf_sample` before and after a change tells whether it helped.
+- To find which script costs the frame time, open the engine profiler (below) and run
+  `profiler_read`; the per-callback graphs (select a script, game paused) say which callback.
+  `perf_sample` before and after a change tells whether the frame got faster.
+- **Comparing two code paths:** one profiler screenshot is useless for this (a script's ms
+  swing by half from frame to frame). Give the mod a `level.*` debug switch read every tick
+  and run `profiler_ab { "key": "level.mymod.newpath", "a": false, "b": true, "compact": true,
+  "rows": ["CPU total", "Script (server)", "mymod_main.lua"] }`; a `b_minus_a` inside its ± is
+  noise. If `scene` shows different body counts under a and b, the scene changed, not only
+  the code path. Without a switch: `profiler_read` for 10 s or
+  more on each version, in the same spot, and compare means with sd / sqrt(n) in mind. A
+  null test (a key nothing reads) on a busy scene gave b - a = +0.5 ms CPU total and
+  +0.13 ms for the busiest script with 4 windows of 3 s: smaller differences need more rounds.
 - `dump_game` pauses each thread it reads for a moment. A main thread in the graphics driver
   is rendering; one waiting (`NtWaitFor...`) is waiting for worker threads; one in teardown.exe
   frames is computing (physics, scripts).

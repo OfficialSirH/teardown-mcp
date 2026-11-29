@@ -35,7 +35,9 @@ wrong guess often fails silently, and each look at the result can cost a level r
    presses keys and clicks in the game window like a player; it takes window focus from the
    user while it runs, so use it deliberately.
    For performance, `perf_sample` measures frame times, CPU and memory; the engine profiler
-   (opened with `send_input`, see bridge.md) shows what each script costs per callback.
+   (opened with `send_input`, see bridge.md) shows what each script costs per callback, and
+   `profiler_read` / `profiler_ab` read its numbers averaged over seconds (single readings
+   swing by 50 % from frame to frame: never compare two screenshots).
    When the game crashes, hangs or stops answering: `game_health`, then `crash_report` or
    `dump_game` (bridge.md, "It crashed, hung or got slow").
 5. Repeat. Batch what you can: one `batch` call with several actions costs one round trip.
@@ -112,6 +114,19 @@ too: a script that checks `GetBool("level.<mod>.<flag>")` can be driven with `re
 - **Two ways to crash the game outright:** a script deleting its own entity inside its own
   callback, and `Constrain*` called from `server.tick` instead of `server.update`.
 - **No API calls at a script's top level** (while the file loads): only inside callbacks.
+- **Vectors, quaternions and transforms are plain Lua tables** (`v[1]`, `v[2]`, `v[3]` for
+  x, y, z; `t.pos`, `t.rot`). `a = b` makes `a` the same table, so changing one changes
+  both: copy with `VecCopy`, `QuatCopy` or `TransformCopy` (official tutorial, part 4).
+- **Engine vector functions never fail on bad input:** `nil` or a short table counts as zeros,
+  `VecNormalize` of zero gives (0, 0, 1), and `QuatRotateVec` does not normalize its quaternion
+  (transform functions do). A Lua rewrite of a helper can fail where the engine version never
+  did (quirks.md section 7).
+- **Define only the callbacks a script needs, and never set one to `nil` at run time.** Each
+  per-frame callback costs a few µs per call even when empty (36 idle gun scripts cost
+  3.4 ms a frame); a callback set to `nil` floods the log with `WARNING <script path>` lines.
+  To switch one off, assign `GetTime` to it (quirks.md section 1).
+- **For speed, allocate less:** every returned vector or transform is a new table, and the
+  collector's time is billed to your script (quirks.md section 11b, "Lua cost").
 - **Multiplayer needs `version = 2` in `info.txt` and `#version 2` as the first line of every
   level script** (`<script file=...>`, `main.lua`, tools). A level script without it is
   switched off in multiplayer without any message; a mod without it is treated as
