@@ -737,18 +737,45 @@ pub fn panel_fraction(raw: &crate::shot::Raw) -> Option<f64> {
     panel_width(&raw.bgra, raw.width as usize, raw.height as usize).map(|w| w as f64 / raw.width as f64)
 }
 
-/// Per-row difference b - a of two summaries (cpu total, engine and Lua rows).
-pub fn diff(a: &Value, b: &Value) -> Value {
+/// The 95 % margin of the mean of paired differences (Student's t); None with fewer than two.
+fn paired_margin(d: &[f64]) -> Option<f64> {
+    const T: [f64; 10] = [12.71, 4.30, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26, 2.23];
+    let n = d.len();
+    if n < 2 {
+        return None;
+    }
+    let mean = d.iter().sum::<f64>() / n as f64;
+    let var = d.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1) as f64;
+    Some(T[(n - 2).min(T.len() - 1)] * (var / n as f64).sqrt())
+}
+
+/// Per-row difference b - a of two summaries (cpu total, engine and Lua rows). `rounds`: the
+/// summaries of each round under a and under b, in order.
+pub fn diff(a: &Value, b: &Value, rounds: &[Vec<Value>; 2]) -> Value {
     let mean = |v: &Value| v["mean"].as_f64();
     let r3 = |x: f64| (x * 1000.0).round() / 1000.0;
-    // Two standard errors of the difference: a b_minus_a inside it is noise.
-    let pm = |x: &Value, y: &Value| {
+    // A difference inside this is noise: two standard errors of the readings, or, if larger, what
+    // the differences of the single rounds allow (readings of one round are not independent).
+    let pm = |x: &Value, y: &Value, row: &dyn Fn(&Value) -> Option<f64>| {
         let v = |r: &Value| r["sd"].as_f64().unwrap_or(0.0).powi(2) / r["n"].as_f64().unwrap_or(1.0).max(1.0);
-        r3(2.0 * (v(x) + v(y)).sqrt())
+        let per_round: Option<Vec<f64>> =
+            rounds[0].iter().zip(&rounds[1]).map(|(p, q)| Some(row(q)? - row(p)?)).collect();
+        let by_round = per_round.and_then(|d| paired_margin(&d)).unwrap_or(0.0);
+        r3((2.0 * (v(x) + v(y)).sqrt()).max(by_round))
+    };
+    let entry = |mut base: Value, x: f64, y: f64, m: f64| {
+        base["a"] = json!(x);
+        base["b"] = json!(y);
+        base["b_minus_a"] = json!(r3(y - x));
+        base["plus_minus"] = json!(m);
+        if (y - x).abs() <= m {
+            base["noise"] = json!(true);
+        }
+        base
     };
     let mut out = serde_json::Map::new();
     if let (Some(x), Some(y)) = (mean(&a["cpu_total_ms"]), mean(&b["cpu_total_ms"])) {
-        out.insert("cpu_total_ms".into(), json!({"a": x, "b": y, "b_minus_a": r3(y - x), "plus_minus": pm(&a["cpu_total_ms"], &b["cpu_total_ms"])}));
+        out.insert("cpu_total_ms".into(), entry(json!({}), x, y, pm(&a["cpu_total_ms"], &b["cpu_total_ms"], &|r| mean(&r["cpu_total_ms"]))));
     }
     for sec in ["engine_ms", "lua_scripts_ms"] {
         let mut rows = Vec::new();
@@ -756,7 +783,11 @@ pub fn diff(a: &Value, b: &Value) -> Value {
             let name = &rb["name"];
             let ra = a[sec].as_array().into_iter().flatten().find(|r| &r["name"] == name);
             match (ra.and_then(mean), mean(rb)) {
-                (Some(x), Some(y)) => rows.push(json!({"name": name, "a": x, "b": y, "b_minus_a": r3(y - x), "plus_minus": pm(ra.unwrap(), rb)})),
+                (Some(x), Some(y)) => {
+                    let row = |r: &Value| r[sec].as_array().into_iter().flatten().find(|q| &q["name"] == name).and_then(mean);
+                    let m = pm(ra.unwrap(), rb, &row);
+                    rows.push(entry(json!({"name": name}), x, y, m));
+                }
                 _ => rows.push(json!({"name": name, "b": mean(rb), "note": "not read under a"})),
             }
         }
@@ -869,10 +900,13 @@ pub fn compact_report(r: &Value) -> Value {
     Value::Object(out)
 }
 
-/// A diff as one line per row: "name: +0.128 ±0.300 (a 2.130, b 2.258)".
+/// A diff as one line per row: "name: +0.428 ±0.300 (a 2.130, b 2.558)", or "name: within noise
+/// ±0.300 (a 2.130, b 2.258)".
 pub fn compact_diff(d: &Value) -> Vec<String> {
     let one = |name: &str, r: &Value| -> String {
-        if let Some(x) = r["b_minus_a"].as_f64() {
+        if r["noise"] == json!(true) {
+            format!("{name}: within noise ±{:.3} (a {}, b {})", r["plus_minus"].as_f64().unwrap_or(0.0), r["a"], r["b"])
+        } else if let Some(x) = r["b_minus_a"].as_f64() {
             format!("{name}: {x:+.3} ±{:.3} (a {}, b {})", r["plus_minus"].as_f64().unwrap_or(0.0), r["a"], r["b"])
         } else if r.get("a").is_some() {
             format!("{name}: only read under a ({})", r["a"])
@@ -951,6 +985,24 @@ mod tests {
         let d = json!({"cpu_total_ms": {"a": 20.0, "b": 21.0, "b_minus_a": 1.0, "plus_minus": 0.5},
                        "engine_ms": [{"name": "Script", "b": 3.0, "note": "not read under a"}], "lua_scripts_ms": []});
         assert_eq!(compact_diff(&d), vec!["CPU total: +1.000 ±0.500 (a 20.0, b 21.0)".to_string(), "Script: only read under b (3.0)".to_string()]);
+    }
+
+    #[test]
+    fn diff_marks_noise() {
+        let r = |cpu: f64, phys: f64| json!({"cpu_total_ms": {"mean": cpu, "sd": 1.0, "n": 100},
+            "engine_ms": [{"name": "Physics", "mean": phys, "sd": 0.1, "n": 100}], "lua_scripts_ms": []});
+        let one: [Vec<Value>; 2] = [vec![], vec![]];
+        // Physics moves by more than the readings' error, CPU total by less.
+        let d = diff(&r(20.0, 2.0), &r(20.1, 2.5), &one);
+        assert_eq!(d["cpu_total_ms"]["noise"], json!(true));
+        assert!(d["engine_ms"][0].get("noise").is_none());
+        assert_eq!(compact_diff(&d), vec!["CPU total: within noise ±0.283 (a 20.0, b 20.1)".to_string(), "Physics: +0.500 ±0.028 (a 2.0, b 2.5)".to_string()]);
+        // The rounds disagree about Physics (+1.5, -0.5): the same difference is noise.
+        let d = diff(&r(20.0, 2.0), &r(20.1, 2.5), &[vec![r(20.0, 1.0), r(20.0, 3.0)], vec![r(20.1, 2.5), r(20.1, 2.5)]]);
+        assert_eq!(d["engine_ms"][0]["noise"], json!(true));
+        // Two rounds that agree keep it.
+        let d = diff(&r(20.0, 2.0), &r(20.1, 2.5), &[vec![r(20.0, 2.0), r(20.0, 2.0)], vec![r(20.1, 2.5), r(20.1, 2.5)]]);
+        assert!(d["engine_ms"][0].get("noise").is_none());
     }
 
     /// Prints what each capture in $PROFILER_FIXTURES reads as: raw top-down BGRA files named

@@ -1,0 +1,9 @@
+<scene version="3">
+	<script file="MOD/bad.lua"/>
+	<script file="MOD/good.lua"/>
+	<script file="MOD/v1.lua"/>
+	<script file="MOD/gone.lua"/>
+	<body dynamic="true"><vox file="MOD/x.vox" scale="0.5"/></body>
+	<instance file="builtin-robotshowcase:robot/mech-basic.xml"/>
+	<water type="polygon"><vertex pos="-4 4"/><vertex pos="4 4"/><vertex pos="4 -4"/><vertex pos="-4 -4"/></water>
+</scene>

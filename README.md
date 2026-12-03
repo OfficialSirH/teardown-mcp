@@ -58,7 +58,7 @@ Environment variables: `TEARDOWN_DIR` (game folder), `TEARDOWN_MCP_MOD_DIR`, `TE
 `batch`, `registry_get`, `registry_set`, `registry_clear`, `player_get`, `player_set`, `look_at`,
 `spawn`,
 `delete_entities`, `find_entities`, `describe_entity`, `raycast`, `debug_print`, `screenshot`,
-`read_log`, `send_input`, `mp_test_start`, `mp_test_stop`, `mp_test_join`, `wait_for_players`,
+`read_log`, `script_errors`, `check_mod`, `send_input`, `mp_test_start`, `mp_test_stop`, `mp_test_join`, `wait_for_players`,
 `game_health`, `game_audio`,
 `crash_report`, `dump_game`, `perf_sample`, `profiler_read`, `profiler_ab`. Each is described in
 `skill/teardown-modding/references/bridge.md`.

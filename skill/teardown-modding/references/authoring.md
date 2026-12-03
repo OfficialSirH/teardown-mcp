@@ -25,6 +25,7 @@ teardown-mcp repo (`playground/`: `main.xml`, `prefab/buggy.xml`, `prefab/blaste
 15. Mod files, assets and other mods
 16. Models built by a script (`tools/vox.py`)
 17. Animated models (`<animator>`, `tools/td_anim.py`)
+18. Large co-op mods: what went wrong and what held up
 
 ## 1. A level that loads
 
@@ -577,7 +578,8 @@ typing = active          -- in client.tick: ignore key bindings while typing is 
 ## 12. Development loop that worked
 
 1. `mp_test_start { "mod": "<folder>" }` once.
-2. Edit, `reload_scene` (2 s here), `read_log` for errors with the mod's name in `contains`.
+2. Edit, `reload_scene` (2 s here): its answer lists the errors of the new scene;
+   `script_errors` looks again after playing.
 3. Flip the mod's registry switches with `registry_set`, then `look_at` the action and
    `screenshot`. For the joined client's view: `screenshot` with `window: "TD - Client1"`.
 4. When the picture and the numbers disagree, read the entities directly (a small Lua file
@@ -591,6 +593,44 @@ typing = active          -- in client.tick: ignore key bindings while typing is 
 6. For performance work: `profiler_ab` alternates two registry values and averages the engine
    profiler's rows (quirks.md "The engine profiler" has the A/B method and its pitfalls;
    section 11b "Lua cost" what to cut).
+
+7. **Turn wrong-side calls into errors while developing.** A wrong-side call silently stops
+   that half of the script, and `pcall` does not see it (quirks.md section 2). The typical
+   sign is a dead client half under a living server: enemies frozen, HUD and held gun gone,
+   the player still pushed around by things nobody can see, which looks like lag. Replacing
+   the functions in the half where they are forbidden gives a normal error with a line number
+   (measured 2026-12-03, 2.2.0, multiplayer test, in both halves: `pcall` caught it, an uncaught
+   one every tick showed on screen, and both halves kept ticking; the log has the script's path
+   for each uncaught error):
+
+```lua
+local function guard(side, names)
+	for name in names:gmatch("%S+") do
+		_G[name] = function() error(name .. " is " .. side .. "-only", 2) end
+	end
+end
+function client.init() guard("server", "SetPlayerVelocity SetPlayerTransform Explosion") end
+function server.init() guard("client", "SetCameraTransform ShakeCamera SetToolTransform") end
+```
+
+   Each half is its own Lua state, so the two lists do not disturb each other. The full lists
+   are in quirks.md section 2. It guards only the script that does it. `tools/check_mod.py`
+   finds most of these calls without running anything; in the game, call `script_errors`
+   after every test.
+8. **Run `check_mod` after each round of edits** (the server's tool, or `tools/check_mod.py`): static checks
+   of every `#version 2` script with its includes, and `--run` to play them in the mock engine.
+   For logic worth keeping right, write a test with the mock: a host and joined clients in plain
+   Lua 5.1, in milliseconds (`tools/mock/README.md`):
+
+```lua
+local Mock = dofile("C:/Projects/Teardown-MCP/tools/mock/teardown_mock.lua")
+local s = Mock.session{ script = "main.lua", mod = ".", joiners = 2 }
+s:run(1)
+s:press(3, "interact")          -- the second joiner presses a key
+s:run(0.2)
+assert(s.joiners[2].client.env.shared.opened, "a joiner can open the door")
+assert(#s:findings() == 0)      -- no wrong-side calls, unsynced keys, Lua errors, ...
+```
 
 ## 13. Game modes
 
@@ -737,8 +777,13 @@ nothing (quirks.md, "Destruction and debris"). A voxagon can be cut into tiles a
 From an optimization pass on a co-op mod (Hive Breach, 2026-11-22, 2.2.0, multiplayer test
 host, a wave of 20 walking bodies with client-animated legs).
 
+**First: is the CPU or the GPU the limit?** Set the game's render scale from 100 to 50 at the
+same spot and view. If the frame rate does not change, the limit is the CPU, and graphics
+settings or fewer sprites will not help (a large co-op mod's developer, 2026-12).
+
 **Measure, per callback.** Scripts cannot time themselves: the sandbox has no `os` table (no
-`os.clock`), and `GetTime()` is game time. Use:
+`os.clock`), and `GetTime()` is game time. For one call, two missing-sound marks in the log
+work (quirks.md section 7, "Timing a piece of script"). Otherwise use:
 
 1. `perf_sample` for frame times (median, 95th percentile, frames over 33 ms) before and
    after, in the same situation;
@@ -1052,3 +1097,160 @@ Rules learned building it (quirks.md "Animators and animation files"):
 - Not tested: rotations in the T-pose (all were identity here), scaled bone models
   (`scale="0.5"`, as the characters use), whether the `<joint tags="bone">` elements are
   needed when nothing is ragdolled.
+
+
+## 18. Large co-op mods: what went wrong and what held up
+
+Lessons from the developer of a very large co-op wave-survival mod (dozens of maps, AI enemies,
+vehicles, 2 to 4 players; notes received 2026-12-03), reduced to what applies to any mod. Their
+numbers come from their mod, with real online sessions; "measured here" marks what was checked
+on our side.
+
+**Server code and players**
+
+- **A player function without an id means the host in server code** (official docs say the
+  same). Solo play hides it completely: their first audit found 14 such bugs (traps that only
+  tested the host's feet, spawns placed around the host, keys only the host could press).
+  Search server code for bare `GetPlayer...()`, `InputPressed("x")` and `InputDown("x")`; loop
+  over the players (`for p in Players() do`, from `script/include/player.lua`) instead.
+- **Settings and key bindings belong to each player's machine:** read and save them in client
+  code and send the pressed action. Anything the server writes to `savegame.mod` goes into the
+  host's save. Game rules are the host's: show them dimmed on other players' menus.
+- Every value a client's HUD reads has to come through `shared` or a synced key (a missing
+  "is on a turret" flag drew the gun over the turret view on joiners only).
+- **Clocks differ** (quirks.md section 6): start a local timer when the event arrives; never
+  compare with the server's `GetTime()`.
+- **Spawn points:** the game puts everyone on the one `<spawnpoint>`. Wait about 0.25 s before
+  moving a new player, or the engine's own placement overwrites yours; treat someone as a
+  mid-game joiner only after the first 0.5 s of the level. Put them beside a living teammate:
+  ground ray that hit, not within 1.3 m of a player or 5 m of an enemy, else the map start.
+- **Rescue, do not kill,** a player who falls out of the map: keep their last grounded positions
+  (every 0.5 s while `IsPlayerGrounded`), put them back and log where they fell.
+- A global mod that changes players (characters, speeds) must check that it is in one of its
+  own levels first; theirs replaced another mod's characters.
+
+**What goes over the network**
+
+- **Write `shared` in place, and only what changed:** rebuilding the enemy list as new tables
+  every tick sent about 138 KB/s per player, in-place writes of changed and rounded fields about
+  5 KB/s (position to 1 mm, about 7 numbers per enemy at 15 to 20 Hz, 10 Hz beyond 40 m).
+
+```lua
+local function q(v, step) return math.floor(v / step + 0.5) * step end
+local s = shared.enemies[id]                 -- made once, then only its fields are written
+local x = q(e.pos[1], 0.001)
+if s.x ~= x then s.x = x end
+```
+
+- **One-off things are events, not state:** a `ClientCall` per event (section 4), or a ring in
+  `shared` (`ev[(n - 1) % 32 + 1] = {n = n, ...}; ev.seq = n`) that every client plays out from
+  the last number it saw. A late joiner must start at the current `seq`, or the whole ring plays.
+- **Never `SetBodyTransform` a server body every tick for looks.** Each call is replicated.
+  Corpses flown by script and a spinning item box that spawned a body per step backed up the
+  host's reliable messages within minutes; everything behind them waits too, and joiners' ping
+  reached 6 to 11 s (the Steam log filled with "reliable queue" lines). What fixed it: the host
+  hides the body at death and sends one event (model, position, pose, hit, seed); every client
+  spawns, simulates and cleans up its own corpse. The same for spins and bobbing: each client
+  animates from one shared start time, with its own bodies or by moving the server's body in
+  `client.render` (a drawing override that sends nothing; measured here, quirks.md section 5). The local multiplayer test cannot show this backlog
+  (quirks.md section 10): count such calls instead, and test online before release.
+- **The host's frame rate is everyone's:** at 11 to 28 FPS on the host all players lag, whatever
+  their own PC does. Fix the host's frame time before looking at the network.
+- **Drawn and simulated positions drift apart.** A standing enemy was drawn 0.24 to 0.42 m from
+  where the host had it (a height or yaw offset in the conversion), enough to make shots miss.
+  Compare one still enemy on both sides. The larger step is shooter-side hits: the client
+  raycasts what it sees and sends enemy, part, weapon and shot number; the server checks that
+  it is plausible (alive, weapon held, fire rate, range) and applies the damage.
+
+**Spawning, pools and caps**
+
+- **Keep a parked pool and spawn it in quiet moments** (between waves); activate from it. Warm
+  up each heavy prefab once while loading: the first spawn is the slow one (measured here,
+  quirks.md "Spawn and prefabs": 44 ms, then 3 to 6). Never spawn and delete in a loop.
+- **Many instances of a big script are expensive to spawn** (measured here: about 75 ms per MB
+  of source, every time). One manager script with many bodies beats a script per enemy; idle
+  instances also pay per callback (quirks.md section 1).
+- **Test every cap at the maximum player count and a late wave.** Their worst bug needed three
+  players: a pool of 64, a wave of 66, so the pool deleted and respawned about 80 enemies a
+  minute, and the scripts of the deleted ones ran on without bodies (28 FPS became 11). Keep
+  the number alive fixed and scale totals and health with players.
+- Removing something means all of it: bodies, script entity (quirks.md section 1), table entries,
+  synced rows, timers. Log spawned / removed / alive every 30 s; if they stop adding up, it leaks.
+- **A wave needs a stuck check:** an enemy below the map, far from the walkable area, or not
+  moving when it should is re-placed or killed **and** put back into the remaining count. Log
+  every rescue with its spawner, then fix that spawner.
+- Spawn on ground: start the ray about 3 m above the point, search about 6 m down, take the
+  highest walkable hit.
+
+**AI cost**
+
+- **Run AI on a fixed step of 20 to 30 Hz** (or in `server.update`, 60 Hz): a fast host ticks 150
+  to 300 times a second. Cap the accumulator so a hitch does not cause a burst of steps:
+
+```lua
+local STEP, acc = 1 / 25, 0
+function server.tick(dt)
+	acc = math.min(acc + dt, STEP * 4)
+	while acc >= STEP do stepAllEnemies(STEP) acc = acc - STEP end
+end
+```
+
+- Give each enemy a random phase so they do not all raycast in one frame; update the far and
+  unseen ones at about 10 Hz without animation; do not pose models nobody sees.
+- Put corpses (or any class the AI should see through) on their own collision layer and leave it
+  out with `QueryCollisionMask` (measured here), instead of rejecting each body before each ray.
+- Upkeep runs on change: settings and bindings every 0.5 s, scans filtered by range first.
+- For very large maps, two tiers: far squads as plain data on a road graph, real ones spawned
+  at about 250 m and released at 320 m (the gap stops flicker), never within 40 m or in view.
+- Keep every number (speed, detection, aim, damage) in one included tuning file, and write the
+  behaviour wanted as a table (seconds to notice at 10 m and 30 m, hit chance at 15 m, time to
+  kill): "the AI feels wrong" cannot be fixed, a missed number can.
+
+**Damage**
+
+- Pass the player to `Explosion(pos, size, p)` and `Shoot(..., p)`: the engine then credits them
+  (measured here for `Explosion`, quirks.md "Engine events"). Enemies with script health do not
+  get that: record each blast (position, radius, time, player) and match the damage to a blast
+  within range and 0.5 s.
+- Splash damage goes to everyone in range: theirs stopped at the first enemy.
+- Clear spawn protection (`unbreakable`) on death too, or that corpse never breaks.
+- Things placed on the ground (pickups, props) float when the ground is blown away: a short
+  downward ray on a timer drops them.
+- Third-person melee starts at the character, not the camera.
+
+**Big maps made from models**
+
+- Choose the cut by frame rate, around the fight, not the level; fill the distance with a ring of
+  coarse ground nobody can reach (scaled voxels have no collision, measured here). Their maps ran
+  at 1,000 to 3,700 shapes; 300 × 400 m was about 1.3 GB of dense voxels.
+- Build every version into a new folder and switch when its checks pass: nothing floating, no hole
+  out of the play area (flood fill), every spawn point with floor and headroom, water checked on
+  its own (a polygon with the wrong vertex order is invisible: quirks.md "Materials and .vox
+  files"), clearance for vehicles, and a picture from the start point that someone looked at.
+- Lay 0.2 to 0.3 m of unbreakable floor under everything, and fill 2 to 3 m under thin shells:
+  imported cities are only visible surfaces.
+- Source material names lie (one set named impact sounds): classify with a table you can review.
+  Shiny materials come out too dark; noisy textures shimmer (smooth them first).
+- Voxel edges and float rounding: compare with an epsilon (`y > 0.25` lost a whole row).
+- Refer to the game's trees and lamps instead of copying them: smaller mod, faster to hash.
+
+**Shipping and finding bugs**
+
+- A co-op session hashes the mod's files at every level load: 18.7 GB took 51 s. Split big content into
+  several items. Everyone needs identical files ("Missing mods" = an item is absent, "Mod mismatch"
+  = it differs, usually still downloading). Test the published copy, without other mods enabled:
+  its id and hash differ from the local copy's.
+- Show the mod's build number on screen, and the host's next to it.
+- Give each new behaviour a switch in an options menu: one minute tells whether it is the cause.
+- Generated files lose hand edits: put additions into the generator's input, and keep a list of
+  things that must exist in the build, checked before release.
+- Ask testers to quit from the menu and to copy `log.txt` before starting the game again (it is
+  written in full only at a normal exit, and overwritten at the next start), from every machine.
+- A numbered list for co-op tests ("same wave number on both screens", "a kill pays the right
+  player", "quit and rejoin"), each with what should be seen, found more than free play.
+- The tool they valued most was an offline harness: the real Lua in plain Lua 5.1 against one
+  shared stub of the API, with a fake host and joiners that route `shared`, `ServerCall` and
+  `ClientCall`, plus a scan for calls on the wrong side, player calls without an id, client
+  writes to `shared` and undefined globals. Ours: `tools/mock/` and `tools/check_mod.py`
+  (section 12).
+- If the same bug has been "fixed" three times, change the design, not the number.

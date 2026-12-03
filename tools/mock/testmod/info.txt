@@ -1,0 +1,2 @@
+name = Checker test mod
+version = 2

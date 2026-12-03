@@ -1,0 +1,216 @@
+-- Tests for teardown_mock.lua:  lua5.1 tools/mock/test_mock.lua
+-- Each check states an engine fact from quirks.md (measured in the game) that the mock must follow.
+
+local here = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):match("^(.*)/[^/]*$") or "."
+local Mock = dofile(here .. "/teardown_mock.lua")
+local tmp = (os.getenv("TEMP") or os.getenv("TMPDIR") or "/tmp"):gsub("\\", "/") .. "/teardown_mock_test"
+local made = {}
+local function file(name, text)
+	local p = tmp .. "_" .. name
+	local f = assert(io.open(p, "wb"))
+	f:write(text)
+	f:close()
+	made[#made + 1] = p
+	return p
+end
+local failed, passed = 0, 0
+local function check(ok, what)
+	if ok then passed = passed + 1 else failed = failed + 1 print("FAIL " .. what) end
+end
+local function near(a, b, eps) return math.abs(a - b) < (eps or 1e-3) end
+local function has(s, kind, text)
+	for _, f in ipairs(s:findings(kind)) do if not text or (f.where .. " " .. f.message):find(text, 1, true) then return f end end
+end
+local count = 0
+local function session(src, opts)
+	count = count + 1
+	opts = opts or {}
+	opts.script = file("s" .. count .. ".lua", "#version 2\n" .. src)
+	return Mock.session(opts)
+end
+
+-- math: values measured in the game (quirks.md section 7)
+local M = Mock.math
+local v = M.QuatRotateVec({ 0.2, 0.4, 0.1, 2 }, M.Vec(0, 0, -50))
+check(near(v[1], -82, 1) and near(v[2], 36, 1) and near(v[3], -351, 1), "QuatRotateVec does not normalize")
+check(near(M.VecNormalize(M.Vec())[3], 1), "VecNormalize of zero is (0, 0, 1)")
+v = M.VecSub({ 1, 2 }, { 0, 0, 0 })
+check(v[1] == 1 and v[2] == 2 and v[3] == 0, "short vectors count as zeros")
+v = M.VecSub(nil, { 1, 2, 3 })
+check(v[1] == -1, "nil counts as the zero vector")
+local q = M.QuatEuler(20, 30, 40)
+local ex, ey, ez = M.GetQuatEuler(q)
+check(near(ex, 20) and near(ey, 30) and near(ez, 40), "GetQuatEuler undoes QuatEuler")
+v = M.QuatRotateVec(M.QuatLookAt(M.Vec(0, 0, 0), M.Vec(0, 0, 5)), M.Vec(0, 0, -1))
+check(near(v[3], 1), "QuatLookAt points -z at the target")
+local t = M.Transform(M.Vec(1, 2, 3), q)
+v = M.TransformToLocalPoint(t, M.TransformToParentPoint(t, M.Vec(4, 5, 6)))
+check(near(v[1], 4) and near(v[2], 5) and near(v[3], 6), "to parent and back")
+
+-- halves
+local s = session([[
+g = "both"
+function server.init() onlyServer = 1 shared.a = { n = 1 } end
+function client.init() got = shared.a and shared.a.n end
+function server.tick() serverSees = client end
+function client.tick() clientSees = server; ui = UiText end
+function client.draw() drawUi = UiText end
+]])
+s:run(0.1)
+check(s.host.server.env.g == "both" and s.host.client.env.g == "both", "top-level code runs in both halves")
+check(s.host.client.env.onlyServer == nil, "globals are not shared between halves")
+check(s.host.server.env.serverSees == nil and s.host.client.env.clientSees == nil, "the other half's table is dropped")
+check(s.joiners[1].client.env.got == 1, "shared is there in client.init")
+check(s.host.client.env.ui == nil and s.host.client.env.drawUi ~= nil, "Ui functions exist only in client.draw")
+
+-- wrong side: that half stops after the callback, the other goes on
+s = session([[
+function client.tick() n = (n or 0) + 1 if n == 3 then SetPlayerVelocity(Vec(0, 1, 0)) after = true end end
+function server.tick() n = (n or 0) + 1 end
+]])
+s:run(0.5)
+check(s.host.client.env.n == 3 and s.host.client.env.after, "a wrong-side call stops the half after its callback")
+check(s.host.server.env.n == 30, "the other half keeps running")
+check(has(s, "wrong-side", "SetPlayerVelocity"), "wrong-side is reported")
+
+-- registry
+s = session([[
+function server.init()
+	SetInt("level.t.plain", 7) SetInt("level.t.Synced", 8, true) SetString("level.t.s", true, true)
+end
+function client.tick() a, b, c = GetInt("level.t.plain"), GetInt("level.t.synced"), ListKeys("level.t") end
+function client.init() if GetLocalPlayer() == 2 then SetInt("level.t.mine", 1, true) end end
+function server.tick() mine = GetInt("level.t.mine") end
+]], { joiners = 1 })
+s:run(0.1)
+check(s.host.client.env.a == 7, "the host's client sees unsynced keys")
+check(s.joiners[1].client.env.a == 0 and s.joiners[1].client.env.b == 8, "joined clients get synced keys only")
+check(s.host.server.env.mine == 0, "a joined client's writes never reach the server")
+check(has(s, "unsynced-key", "level.t.plain"), "an unsynced read is reported")
+check(table.concat(s.host.client.env.c, " ") == "plain s synced", "keys are lower case")
+
+-- shared
+s = session([[
+function server.init() shared.list = { { x = 1 }, { x = 2 }, { x = 3 } } shared.n = 0 end
+function server.tick() shared.n = shared.n + 1 if MODE == "replace" then shared.list = { { x = 1 }, { x = 2 }, { x = 3 } } end end
+function client.tick() if WRITE then shared.mine = 5 end n = shared.n x = shared.list[2].x end
+]], { joiners = 1 })
+s:run(1)
+check(s.joiners[1].client.env.n == 60 and s.joiners[1].client.env.x == 2, "shared reaches a joined client")
+check(s.traffic.shared_changed == 60 and s.traffic.shared_resent == 0, "only changed values are counted")
+s.host.server.env.MODE = "replace"
+s:run(1)
+check(s.traffic.shared_resent == 180, "replaced tables count as resent values")
+s.joiners[1].client.env.WRITE = true
+s:run(0.1)
+check(has(s, "shared-write-client", "shared.mine") and s.host.server.env.shared.mine == nil, "a client's write to shared stays local")
+
+-- calls
+s = session([[
+function server.ask(p, t) who, val = p, t.v end
+function client.hello(x) hello = (hello or 0) + x end
+function client.init() if GetLocalPlayer() == 2 then ServerCall("server.ask", 1, { v = 3 }) end end
+function server.tick() k = (k or 0) + 1 if k == 5 then ClientCall(0, "client.hello", 1) ClientCall(3, "client.hello", 10) ClientCall(0, "client.nope") end end
+]])
+s:run(0.3)
+check(s.host.server.env.who == 1 and s.host.server.env.val == 3, "ServerCall brings the arguments, not the caller")
+check(s.host.client.env.hello == 1 and s.joiners[2].client.env.hello == 11, "ClientCall to all and to one player")
+check(has(s, "call-missing", "client.nope"), "an unknown function is reported")
+s = session([[function server.init() ClientCall(0, "client.x") end function client.x() end]])
+check(has(s, "clientcall-in-init"), "ClientCall is refused in init")
+
+-- entities
+s = session([[
+function server.init() b = Spawn('<body dynamic="true" tags="crate kind=2"><voxbox size="10 10 10"/></body>', Transform(Vec(1, 2, 3)))[1] end
+function client.init()
+	f = FindBody("crate", true) kind = GetTagValue(f, "kind")
+	ok, err = pcall(SetBodyTransform, f, Transform())
+	own = Spawn('<body><voxbox size="2 2 2"/></body>', Transform())[1]
+	ok2 = pcall(SetBodyTransform, own, Transform(Vec(9, 9, 9)))
+end
+function server.tick() SetBodyTransform(b, Transform(Vec(5, 0, 0))) end
+function client.tick() x = GetBodyTransform(f).pos[1] end
+function client.render() rok = pcall(SetBodyTransform, f, Transform(Vec(8, 0, 0))) rx = GetBodyTransform(f).pos[1] rt = pcall(SetTag, f, "y") end
+]])
+s:run(0.1)
+local c = s.joiners[1].client.env
+check(c.f == s.host.server.env.b and c.f > 0 and c.kind == "2" and c.x == 5, "server entities have the same handle everywhere")
+check(c.ok == false and tostring(c.err):find("server authored"), "a client cannot change a server entity")
+check(c.rok and c.rx == 8 and c.rt == false, "client.render may move a server body for drawing, and only move it")
+check(c.own < 0 and c.ok2, "a client's own entities have negative handles")
+check(s.joiners[2].client.env.own ~= nil and s.entities[c.own], "each client spawns its own")
+
+-- players, late join, ids not reused, host-player
+s = session([[
+#include "script/include/player.lua"
+joined, left = {}, {}
+function server.tick()
+	for p in PlayersAdded() do joined[#joined + 1] = p end
+	for p in PlayersRemoved() do left[#left + 1] = p end
+	for p in Players() do if InputPressed("interact", p) then shared.last = p end end
+	if InputPressed("x") then end
+end
+function server.init() shared.start = 1 SetInt("level.j", 4, true) end
+function client.init() start, j = shared.start, GetInt("level.j") end
+]])
+s:run(0.1)
+s:press(3, "interact")
+s:run(0.05)
+check(s.joiners[1].client.env.shared.last == 3, "input of a given player")
+check(has(s, "host-player", "InputPressed"), "a player call without an id is reported on the server")
+s:leave(2)
+s:run(0.05)
+local late = s:join()
+s:run(0.05)
+local e = s.host.server.env
+check(table.concat(e.joined, " ") == "1 2 3 4" and table.concat(e.left, " ") == "2", "joins and leaves are reported once; ids are not reused")
+check(late.client.env.start == 1 and late.client.env.j == 4, "a late joiner gets shared and synced keys")
+
+-- clocks, errors, callbacks
+s = session([[
+function client.init() t = GetTime() end
+function server.init() t = GetTime() end
+function client.tick() local x = nothing.field end
+function server.tick() server.update = nil function server.postUpdate() late = true end end
+function server.update() end
+]], { joiners = 1 })
+s:run(0.2)
+check(s.host.server.env.t ~= s.joiners[1].client.env.t, "GetTime differs between machines")
+check(has(s, "lua-error", "nothing") and has(s, "lua-error", "nothing").count > 5, "a Lua error does not stop the script")
+check(has(s, "callback-nil"), "a callback set to nil is reported")
+check(s.host.server.env.late == nil and has(s, "callback-late"), "a callback set after loading is never called")
+
+-- loading: API calls at the top level, includes
+s = session([[
+A = GetInt("level.x") ok, err = pcall(FindBody, "x")
+]])
+check(s.host.server.env.A == 0, "registry reads work while the file loads")
+check(s.host.server.env.ok == false and tostring(s.host.server.env.err):find("before init"), "FindBody does not")
+file("inc_a.lua", "local hidden = 1 A = 'from include' seen = EARLY")
+s = session([[
+EARLY = 1
+--[=[
+#include "teardown_mock_test_inc_a.lua"
+]=]
+B = A
+C = hidden
+]])
+e = s.host.server.env
+check(e.B == "from include", "an include inside a comment is loaded")
+check(e.seen == nil and e.C == nil, "includes run first, as their own chunk")
+s = session('#include "not_there.lua"\n')
+check(has(s, "missing-include"), "a missing include is reported")
+
+-- endless loops are stopped
+s = session("function server.tick() while true do end end", { limit = 1e6, joiners = 0 })
+s:run()
+check(has(s, "lua-error", "too long"), "an endless loop is stopped")
+
+-- the single-environment interface
+local env = Mock.load(file("legacy.lua", "#version 2\nfunction server.tick() ShakeCamera(1) SetPlayerHealth(1, 1) end"))
+env.server.tick()
+check(env.violations.ShakeCamera and not env.violations.SetPlayerHealth and env.calls.SetPlayerHealth == 1, "Mock.load records calls")
+
+for _, p in ipairs(made) do os.remove(p) end
+print(failed == 0 and ("ok (" .. passed .. " checks)") or (failed .. " of " .. passed + failed .. " failed"))
+os.exit(failed == 0 and 0 or 1)

@@ -1,6 +1,7 @@
 //! Teardown MCP server (stdio). Drives a running Teardown through the "MCP Bridge" mod.
 
 mod bridge;
+mod errors;
 mod mptest;
 #[cfg(windows)]
 mod diag;
@@ -27,7 +28,8 @@ After editing another mod's scripts, XML or assets, call reload_scene: it restar
 Scripts are #version 2: the host has a server half and a client half with separate Lua globals; pick the half with `side`. \
 World changes (spawn, delete, moving bodies, player health) belong on the server; Ui* and local-player camera/input belong on the client. \
 run_lua runs in the bridge mod's own script, so it sees the engine API and the registry but not other scripts' Lua globals. \
-Lua runtime errors of other mods show as red text on screen: use screenshot to see them.";
+reload_scene, mp_test_start and mp_test_join list the script errors they caused; script_errors looks again later. \
+The message of a Lua runtime error shows only as red text on screen: use screenshot to see it.";
 
 /// What profiler readings mean; shared by profiler_read and profiler_ab.
 const PROFILER_NOTE: &str = "Values are the panel's own numbers, read exactly from its pixel font (a digit that does not match is rejected, never guessed). n is how many readings had the row (a capture identical to the one before is skipped: unchanged_skipped). The panel shows the current frame's times, not an average: neighbouring readings 100 ms apart barely correlate, so sd / sqrt(n) is about the error of the mean. sd is the spread between frames. With the profiler open the game runs one update per frame and caps at 60 FPS. The panel must stay visible: a window or menu over it hides rows.";
@@ -46,6 +48,25 @@ fn host_test_window() -> bool {
 #[cfg(not(windows))]
 fn host_test_window() -> bool {
     false
+}
+
+#[cfg(windows)]
+fn client_test_window() -> bool {
+    shot::window_exists("TD - Client1")
+}
+
+#[cfg(not(windows))]
+fn client_test_window() -> bool {
+    false
+}
+
+/// The logs the running game writes: (whose, file).
+fn log_files() -> &'static [(&'static str, &'static str)] {
+    match (host_test_window(), client_test_window()) {
+        (true, true) => &[("host", "log_0.txt"), ("client", "log_1.txt")],
+        (true, false) => &[("host", "log_0.txt")],
+        _ => &[("game", "log.txt")],
+    }
 }
 
 fn env_path(name: &str) -> Option<PathBuf> {
@@ -73,7 +94,7 @@ fn tools() -> Value {
             json!({"code": {"type": "string"}, "file": {"type": "string", "description": "Absolute path of a Lua file to run instead of `code` (forward slashes). Use it for anything longer than a few lines."}, "side": side}), &[]),
         tool("call_api", "Call one Teardown API function by name with JSON arguments, e.g. fn=\"SetPlayerHealth\", args=[1].",
             json!({"fn": {"type": "string"}, "args": {"type": "array"}, "side": side}), &["fn"]),
-        tool("reload_scene", "Restart the current level so changes to mods on disk take effect, then wait until the new scene is running.",
+        tool("reload_scene", "Restart the current level so changes to mods on disk take effect, then wait until the new scene is running. The answer lists what the game's log says went wrong while it loaded and in the first moments (wrong-side calls with file, line and call chain, missing includes, erring scripts); script_errors looks again later.",
             json!({"wait": {"type": "boolean", "description": "Wait for the new scene (default true)."}, "timeout_secs": timeout,
                    "side": {"type": "string", "enum": ["server", "client"], "description": "Half that calls Restart() (default server). Use client when the server half has stopped answering."}}), &[]),
         tool("start_level", "Load another level via StartLevel(mission, path, layers) and wait until it is running. RISKY: a path the engine cannot load drops the game to the main menu, where the bridge stops working until the user loads a level by hand. Built-in level paths are taken relative to data/level/ (\"data/level/hub.xml\" failed in testing). Prefer reload_scene; use this only with a path known to work.",
@@ -143,7 +164,7 @@ fn tools() -> Value {
                    "image": {"type": "boolean", "description": "Also return the panel of the last reading as an image, with that reading's numbers in last_reading, to check the reading against the pixels."},
                    "scroll": {"type": "boolean", "description": "In a short window the panel shows only part of its content (scrollbar on its right): first scroll it so the CPU total line and the whole script list are on screen. Presses Esc (the panel takes the mouse only while paused), drags the scrollbar, presses Esc again: takes keyboard focus for a few seconds. Nothing is pressed when everything is already in view."},
                    "open": {"type": "boolean", "description": "If the panel is not open, press Shift+Alt+F3 first (takes keyboard focus for a moment). Default false: fail and say so."}}), &[]),
-        tool("profiler_ab", "A/B comparison with the engine profiler: switch a registry key between two values, sample the profiler panel after each switch (as profiler_read), for several rounds in A B / B A order, and return the averages per value plus b - a per row. The mod under test must read the key (e.g. a level.* debug switch) and change its code path live. Sends one registry_set per switch through the bridge; restores the key's old value at the end.",
+        tool("profiler_ab", "A/B comparison with the engine profiler: switch a registry key between two values, sample the profiler panel after each switch (as profiler_read), for several rounds in A B / B A order, and return the averages per value plus b - a per row; a difference smaller than the noise (readings and round-to-round movement) is marked as noise instead of given as a result. The mod under test must read the key (e.g. a level.* debug switch) and change its code path live. Sends one registry_set per switch through the bridge; restores the key's old value at the end.",
             json!({"key": {"type": "string", "description": "Registry key, e.g. \"level.mymod.fastpath\"."},
                    "a": {"description": "Value A."}, "b": {"description": "Value B."},
                    "type": {"type": "string", "enum": ["string", "int", "float", "bool"], "description": "Registry type of the values (default: bool for true/false, float for numbers, else string)."},
@@ -154,7 +175,7 @@ fn tools() -> Value {
                    "window": {"type": "string", "description": "Exact window title (default as profiler_read)."},
                    "scroll": {"type": "boolean", "description": "In a short window the panel shows only part of its content (scrollbar on its right): first scroll it so the CPU total line and the whole script list are on screen. Presses Esc (the panel takes the mouse only while paused), drags the scrollbar, presses Esc again: takes keyboard focus for a few seconds. Nothing is pressed when everything is already in view."},
                    "rows": {"type": "array", "items": {"type": "string"}, "description": "Only these rows, by name as the panel shows it (case-insensitive): \"CPU total\", engine systems (\"Script (server)\", \"Physics\"), script file names (\"goreai_main.lua\"), stats (\"Bodies\"). Names no reading had are listed in rows_not_read."},
-                   "compact": {"type": "boolean", "description": "Only b_minus_a (one line per row: \"name: +d ±2se (a x, b y)\"), the CPU total of each round, and Bodies / Simulated bodies per value, to spot scene drift."}}), &["key", "a", "b"]),
+                   "compact": {"type": "boolean", "description": "Only b_minus_a (one line per row: \"name: +d ±margin (a x, b y)\", or \"within noise\"), the CPU total of each round, and Bodies / Simulated bodies per value, to spot scene drift."}}), &["key", "a", "b"]),
         tool("game_health", "Check the game from outside, without its scripts: each game window's process (responding or hung, CPU, memory, threads, uptime), game processes that ended since the last check with their exit code (a crash shows as access violation etc.), the game's own recent crash reports, and GPU load. Works while the game is hung, paused, in a menu or gone.",
             json!({"window": {"type": "string", "description": "Only this window title (default: all of \"TD - Host\", \"TD - Client1\", \"Teardown\")."}}), &[]),
         tool("game_audio", "Mute or unmute game windows through Windows' per-program mute switch (the Volume Mixer's), without touching the game's own settings. Without `window`: every multiplayer test window, now and the ones started later (the default for mp_test_start and mp_test_join). With `window`: only that window, e.g. \"TD - Client1\", or \"Teardown\" for the normal game.",
@@ -172,6 +193,20 @@ fn tools() -> Value {
         tool("perf_sample", "Measure performance over a few seconds while the game runs: frame times from inside the game (average, percentiles, frames over 33 / 50 ms), the game process's CPU and memory from outside, entity counts, and GPU load. Needs a running level. For which script costs what, open the engine profiler (see the skill).",
             json!({"seconds": {"type": "number", "description": "Length of the sample (default 5, 1..30)."},
                    "window": {"type": "string", "description": "\"TD - Client1\" measures the joined client's game; default the host / single-player game."}}), &[]),
+        tool("script_errors", "What went wrong in the scripts since the last reload_scene, start_level, mp_test_start or mp_test_join (or since the last script_errors call), from the game's logs of both test windows: wrong-side calls (file, line, function, side, and how the code is reached, by the static checker), missing includes and scripts, scripts that raise Lua errors, missing files; repeated lines are counted once. Call it after playing or testing for a while. A Lua error's message shows only on screen (screenshot). In the normal game the log is written in bursts, so recent errors can be missing.",
+            json!({"since": {"type": "string", "enum": ["reload", "last_check"], "description": "reload (default): since the last reload or start; last_check: since the previous script_errors or reload."}}), &[]),
+        tool("check_mod", "Check a mod's scripts and XML without the game (tools/check_mod.py): wrong-side calls with their call chain, player functions that only mean the host, unsynced registry keys, client writes to shared, undefined functions, missing includes and more. Seconds even for a big mod. With `run`, also play every script in the mock engine as a host and joined clients. Findings are places to look at, not proof.",
+            json!({"mod": {"type": "string", "description": "Mod id, folder name under Documents/Teardown/mods, or the mod folder's full path."},
+                   "file": {"type": "string", "description": "Only this entry script (path inside the mod)."},
+                   "exclude": {"type": "array", "items": {"type": "string"}, "description": "Globs of files to leave out, e.g. [\"dev/*\"]."},
+                   "only": {"type": "array", "items": {"type": "string"}, "description": "Only these checks, e.g. [\"wrong-side\"]."},
+                   "skip": {"type": "array", "items": {"type": "string"}, "description": "Leave these checks out."},
+                   "info": {"type": "boolean", "description": "Also show cost hints."},
+                   "max": {"type": "integer", "description": "Findings shown per check (default 25; 0 = all)."},
+                   "run": {"type": "boolean", "description": "Also run every script in the mock engine (needs Lua 5.1, see tools/mock/README.md)."},
+                   "seconds": {"type": "number", "description": "With run: game seconds per script (default 3)."},
+                   "joiners": {"type": "integer", "description": "With run: joined players (default 2)."},
+                   "list": {"type": "boolean", "description": "Only explain the checks (no mod needed)."}}), &[]),
         tool("read_log", "Read the end of Teardown's log file (level loads, missing files/prefabs/sounds, disabled scripts). log.txt is written out completely only at a normal exit, so it can lag far behind the running game; log_sentry.txt is the log of the last session that crashed (written by the crash handler, with times and tags). In the multiplayer test the windows log to log_0.txt (host) and log_1.txt (client), written in 4 KB blocks. A Lua runtime error logs only a WARNING line with the script's path, every time it happens; its message and line number show only on screen: use screenshot for those. Older sessions are in log_0.txt etc.",
             json!({"lines": {"type": "integer", "description": "Lines from the end (default 80)."}, "contains": {"type": "string", "description": "Only lines containing this text (case-insensitive)."},
                    "level": {"type": "string", "enum": ["all", "warning", "error"]}, "file": {"type": "string", "description": "Log file name (default log.txt)."},
@@ -256,9 +291,106 @@ struct Server {
     /// Whether test windows started by this server are muted (Windows' per-program mute switch).
     /// Default on (TEARDOWN_MCP_MUTE=0 turns it off); mp_test_start's `mute` and game_audio change it.
     mute: bool,
+    /// Where the logs stood at the last reload / test start, and at the last script_errors.
+    reload_mark: errors::Mark,
+    check_mark: errors::Mark,
 }
 
 impl Server {
+    /// From here on is "since the last reload"; `fresh`: log files the game is about to start anew.
+    fn mark_errors(&mut self, fresh: &[&str]) {
+        self.reload_mark = errors::Mark::now(&self.log_dir);
+        for f in fresh {
+            self.reload_mark.restart(f);
+        }
+        self.check_mark = self.reload_mark.clone();
+    }
+
+    /// What the logs gained since the reload (or the last check), as text to append to an answer.
+    fn error_report(&mut self, since_check: bool, settle: Duration, progress: &mut dyn FnMut(&str)) -> String {
+        let mut note = "";
+        let mut files = vec![];
+        if host_test_window() {
+            std::thread::sleep(settle);
+            // A reply pads the window's log past its 4 KB block, so what came before is on disk.
+            let t = Timeouts { response: Duration::from_secs(8), scene: Duration::from_secs(8) };
+            let _ = self.bridge.send(vec![make_cmd("ping", &json!({}), false)], &t, progress);
+            files.push(("host", "log_0.txt"));
+            if client_test_window() {
+                files.push(("client", "log_1.txt"));
+                let t = Timeouts { response: self.response, scene: self.response };
+                if self.bridge.send(vec![make_cmd("ping", &json!({"side": "remote"}), false)], &t, progress).is_err() {
+                    note = "\n(The client's game has not answered yet, so its newest lines may be missing: script_errors looks again.)";
+                }
+            }
+        } else {
+            files.push(("game", "log.txt"));
+            note = "\n(The normal game writes log.txt in bursts: newer errors may be missing; screenshot shows red error text.)";
+        }
+        let mark = if since_check { &self.check_mark } else { &self.reload_mark };
+        let r = errors::report(&self.log_dir, &files, mark, progress);
+        self.check_mark = errors::Mark::now(&self.log_dir);
+        if r.is_empty() {
+            format!("No errors in the game's log.{note}")
+        } else {
+            format!("Errors in the game's log:\n{}{note}", r.trim_end())
+        }
+    }
+
+    /// The same, to add to the answer of a reload or start.
+    fn errors_after(&mut self, progress: &mut dyn FnMut(&str)) -> String {
+        format!("\n{}", self.error_report(false, Duration::from_millis(1500), progress))
+    }
+
+    fn check_mod(&mut self, a: &Value, progress: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
+        if a["list"].as_bool().unwrap_or(false) {
+            return errors::run_checker(&["--list".into()], Duration::from_secs(30), progress).map(text);
+        }
+        let m = a["mod"].as_str().ok_or("mod is required")?;
+        let local_mods = self.bridge.mod_dir.parent().map(PathBuf::from).unwrap_or_default();
+        let folder = if std::path::Path::new(m).is_dir() {
+            PathBuf::from(m)
+        } else {
+            mptest::find_folder(m, &self.game_dir, &local_mods, &self.log_dir)
+                .ok_or_else(|| format!("no mod \"{m}\": give a mod id, a folder name in {}, or the mod folder's full path", local_mods.display()))?
+        };
+        let mut args = vec![folder.to_string_lossy().into_owned()];
+        args.extend(["--game".to_string(), self.game_dir.to_string_lossy().into_owned()]);
+        for (key, opt) in [("file", "--file"), ("max", "--max"), ("seconds", "--seconds"), ("joiners", "--joiners")] {
+            match &a[key] {
+                Value::String(s) => args.extend([opt.to_string(), s.clone()]),
+                Value::Number(n) => args.extend([opt.to_string(), n.to_string()]),
+                _ => {}
+            }
+        }
+        for (key, opt) in [("info", "--info"), ("run", "--run")] {
+            if a[key].as_bool().unwrap_or(false) {
+                args.push(opt.into());
+            }
+        }
+        let list = |v: &Value| v.as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from).collect::<Vec<_>>();
+        for (key, opt) in [("only", "--only"), ("skip", "--skip")] {
+            let l = list(&a[key]);
+            if !l.is_empty() {
+                args.extend([opt.to_string(), l.join(",")]);
+            }
+        }
+        for g in list(&a["exclude"]) {
+            args.extend(["--exclude".to_string(), g]);
+        }
+        let mut out = errors::run_checker(&args, Duration::from_secs(900), progress)?;
+        const MAX: usize = 60_000;
+        if out.len() > MAX {
+            let mut cut = MAX;
+            while !out.is_char_boundary(cut) {
+                cut -= 1;
+            }
+            out.truncate(cut);
+            out.push_str("\n... cut here: use only / file / max to narrow it");
+        }
+        Ok(text(format!("{}\n{out}", folder.display())))
+    }
+
     fn timeouts(&self, a: &Value) -> Timeouts {
         let secs = a["timeout_secs"].as_f64().unwrap_or(1800.0).clamp(5.0, 7200.0);
         Timeouts { response: self.response, scene: Duration::from_secs_f64(secs) }
@@ -284,11 +416,23 @@ impl Server {
                     a["wait"].as_bool().unwrap_or(true)
                 };
                 let t = self.timeouts(a);
-                let out = self.bridge.send(vec![make_cmd(action, a, wait)], &t, progress)?;
+                let reload = name != "game_command" || wait;
+                if reload {
+                    self.mark_errors(&[]);
+                }
+                let out = match self.bridge.send(vec![make_cmd(action, a, wait)], &t, progress) {
+                    Ok(out) => out,
+                    Err(e) if reload && wait => {
+                        let r = errors::report(&self.log_dir, log_files(), &self.reload_mark, progress);
+                        return Err(if r.is_empty() { e } else { format!("{e}\nErrors in the game's log since the reload:\n{}", r.trim_end()) });
+                    }
+                    Err(e) => return Err(e),
+                };
                 unwrap_result(action, &out.results[0])?;
+                let tail = if wait { self.errors_after(progress) } else { String::new() };
                 Ok(text(match out.scene_wait {
-                    Some(d) => format!("Scene is running again after {:.1} s. Level: {}", d.as_secs_f64(), out.level),
-                    None if wait => format!("Scene is running. Level: {}", out.level),
+                    Some(d) => format!("Scene is running again after {:.1} s. Level: {}{tail}", d.as_secs_f64(), out.level),
+                    None if wait => format!("Scene is running. Level: {}{tail}", out.level),
                     None => "Requested; not waiting for the scene.".into(),
                 }))
             }
@@ -394,6 +538,7 @@ impl Server {
                 if let Some(m) = a["mute"].as_bool() {
                     self.mute = m;
                 }
+                self.mark_errors(&["log_0.txt", "log_1.txt"]);
                 self.client_pid = mptest::start(&launch, &self.game_dir, &self.log_dir)?;
                 #[cfg(windows)]
                 {
@@ -443,9 +588,10 @@ impl Server {
                             } else {
                                 format!(" Game mode {}, layers \"{}\".", launch.game_mode, launch.layers)
                             };
+                            let tail = self.errors_after(progress);
                             let sound = if self.mute { " Sound muted (game_audio to unmute)." } else { " Sound on." };
                             return Ok(text(format!(
-                                "Multiplayer test: host running after {host_secs:.0} s.{note} Mod {}, level {}, global mods {:?}.{mode}{sound}\n{}",
+                                "Multiplayer test: host running after {host_secs:.0} s.{note} Mod {}, level {}, global mods {:?}.{mode}{sound}\n{}{tail}",
                                 launch.mod_id, launch.level, launch.global_mods, pretty(&info)
                             )));
                         }
@@ -476,6 +622,11 @@ impl Server {
             "profiler_read" => self.profiler_read(a, progress),
             "profiler_ab" => self.profiler_ab(a, progress),
             "read_log" => self.read_log(a),
+            "script_errors" => {
+                let since_check = a["since"].as_str() == Some("last_check");
+                Ok(text(self.error_report(since_check, Duration::ZERO, progress)))
+            }
+            "check_mod" => self.check_mod(a, progress),
             _ => Err(format!("unknown tool: {name}")),
         }
     }
@@ -707,6 +858,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
             .as_array()
             .map(|ps| ps.iter().map(|p| p["id"].clone()).collect())
             .unwrap_or_default();
+        self.mark_errors(&["log_1.txt"]);
         let pid = mptest::start_client(&self.game_dir, &self.log_dir)?;
         diag::watch(pid, "TD - Client1");
         audio::hold(self.mute, 900);
@@ -714,11 +866,9 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         let started = std::time::Instant::now();
         let secs = a["timeout_secs"].as_f64().unwrap_or(300.0).clamp(10.0, 7200.0);
         let info = self.wait_players_except(1, &known, Duration::from_secs_f64(secs), progress)?;
-        Ok(text(format!(
-            "Client joined after {:.0} s.\n{}",
-            started.elapsed().as_secs_f64(),
-            pretty(&info)
-        )))
+        let secs = started.elapsed().as_secs_f64();
+        let tail = self.errors_after(progress);
+        Ok(text(format!("Client joined after {secs:.0} s.\n{}{tail}", pretty(&info))))
     }
 
     /// Close only the client window: its player leaves, the host keeps running.
@@ -1100,10 +1250,11 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         };
         result.map_err(|e| format!("{e} (the key was {restored})"))?;
 
+        let by_round: [Vec<Value>; 2] = [0, 1].map(|i: usize| runs[i].iter().map(profiler::report).collect());
         let merge = |v: &mut Vec<profiler::Sampling>| profiler::Sampling::merge(std::mem::take(v));
         let (sa, sb) = (merge(&mut runs[0]), merge(&mut runs[1]));
         let (mut ra, mut rb) = (profiler::report(&sa), profiler::report(&sb));
-        let mut diff = profiler::diff(&ra, &rb);
+        let mut diff = profiler::diff(&ra, &rb, &by_round);
         let scene = json!({"a": profiler::scene(&ra), "b": profiler::scene(&rb)});
         let mut missing = Vec::new();
         if let Some(r) = &rows {
@@ -1125,9 +1276,8 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
                 "scene": scene,
                 "readings": {"a": sa.frames.len(), "b": sb.frames.len()},
                 "key_afterwards": restored,
-            "scrolled": if scrolled.is_empty() { Value::Null } else { json!(scrolled) },
                 "scrolled": if scrolled.is_empty() { Value::Null } else { json!(scrolled) },
-                "note": "b_minus_a: b - a ± two standard errors; a difference inside ± is noise (a lower bound when the scene drifts: compare the rounds of one value, and scene Bodies / Simulated bodies under a and b)."
+                "note": "b_minus_a: b - a ± margin: the larger of two standard errors of the readings and the 95 % margin of the per-round differences. \"within noise\": no difference was shown; more rounds narrow the margin. Compare scene Bodies / Simulated bodies under a and b for drift."
             });
             if !missing.is_empty() {
                 out["rows_not_read"] = json!(missing);
@@ -1152,7 +1302,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
             "under_a": ra,
             "under_b": rb,
             "key_afterwards": restored,
-            "note": format!("Rounds alternate A B, B A, ... so a slow drift (NPCs spreading out, debris settling) cancels out. plus_minus is two standard errors of the difference: a b_minus_a inside it is noise. It assumes independent readings, so it is a lower bound when the scene drifts: also look at how much the per-round cpu_total_ms moves between rounds of one value. {PROFILER_NOTE}")
+            "note": format!("Rounds alternate A B, B A, ... so a slow drift (NPCs spreading out, debris settling) cancels out. plus_minus is the larger of two standard errors of the readings and, with two or more rounds, the 95 % margin of the per-round differences (which includes the scene's own movement; more rounds narrow it). noise: true means b_minus_a is inside it: no difference was shown, do not report one. {PROFILER_NOTE}")
         }))))
     }
 
@@ -1188,10 +1338,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         let keep: Vec<&str> = content
             .lines()
             .filter(|l| {
-                // The bridge's replies in the multiplayer test are failed LoadSound calls on
-                // <bridge folder>/mcps_..., mcpr_..., mcpp_... (mod/main.lua): hundreds a minute.
-                let own = !bridge && l.contains("Couldn't find sound")
-                    && ["/mcps_", "/mcpr_", "/mcpp_"].iter().any(|p| l.contains(p));
+                let own = !bridge && errors::is_bridge_line(l);
                 hidden += own as usize;
                 !own
             })
@@ -1228,6 +1375,9 @@ fn main() {
         game_dir,
         response: Duration::from_secs_f64(response),
         client_pid: None,
+        // A fresh server (or tools/mcp_call.py): everything the running test has logged.
+        reload_mark: errors::Mark::default(),
+        check_mark: errors::Mark::default(),
         mute: !matches!(std::env::var("TEARDOWN_MCP_MUTE").as_deref(), Ok("0") | Ok("false") | Ok("off")),
     };
     // Where results come back: "save" (savegame.xml), "log" (the game's log file), or by

@@ -17,6 +17,7 @@ agree with every measured one-sided function):
 - `server`: server code only. From client code the engine stops the client half of the script
 - `client`: client code only. From server code the engine stops the server half of the script
 - `draw`: exists only inside `client.draw()` (nil everywhere else)
+- `server*`, `client*`: not probed; the official SERVER ONLY / CLIENT ONLY tag
 - `internal`: raises "function is only for internal usage"; mods cannot use it
 - `missing`: documented but not present in the game
 - `untested`: not probed (destructive, session-level, or engine helper)
@@ -39,8 +40,8 @@ agree with every measured one-sided function):
 | `InputDown(input, playerId)` |  | [script-control](official/api/script-control.md#inputdown) | 221 |
 | `InputValue(input, playerId)` |  | [script-control](official/api/script-control.md#inputvalue) | 235 |
 | `IsControllerButtonDown(...)` | internal | not in official docs | 237 |
-| `InputClear()` | untested | [script-control](official/api/script-control.md#inputclear) | 255 |
-| `InputResetOnTransition()` | untested | [script-control](official/api/script-control.md#inputresetontransition) | 268 |
+| `InputClear()` | client* | [script-control](official/api/script-control.md#inputclear) | 255 |
+| `InputResetOnTransition()` | client* | [script-control](official/api/script-control.md#inputresetontransition) | 268 |
 | `LastInputDevice()` |  | [script-control](official/api/script-control.md#lastinputdevice) | 288 |
 | `SetValue(variable, value, transition, time)` |  | [script-control](official/api/script-control.md#setvalue) | 314 |
 | `SetValueInTable(tableId, memberName, newValue, type, length)` |  | [script-control](official/api/script-control.md#setvalueintable) | 337 |
@@ -101,39 +102,39 @@ agree with every measured one-sided function):
 | `IsRunningOnIOS()` | internal | not in official docs | 1012 |
 | `SetSaveGamePlayerCharacter(name)` | untested | not in official docs | 1023 |
 | `ClearQuickSave()` | untested | not in official docs | 1033 |
-| `Vec(x, y, z) return Vec()` |  | [vector-math](official/api/vector-math.md#vec) | 1055 |
-| `VecCopy(org) return Vec()` |  | [vector-math](official/api/vector-math.md#veccopy) | 1075 |
+| `Vec(x, y, z)` |  | [vector-math](official/api/vector-math.md#vec) | 1055 |
+| `VecCopy(org)` |  | [vector-math](official/api/vector-math.md#veccopy) | 1075 |
 | `VecStr(vector)` |  | [vector-math](official/api/vector-math.md#vecstr) | 1088 |
 | `VecLength(vec)` |  | [vector-math](official/api/vector-math.md#veclength) | 1102 |
-| `VecNormalize(vec) return Vec()` |  | [vector-math](official/api/vector-math.md#vecnormalize) | 1117 |
-| `VecScale(vec, scale) return Vec()` |  | [vector-math](official/api/vector-math.md#vecscale) | 1132 |
-| `VecAdd(a, b) return Vec()` |  | [vector-math](official/api/vector-math.md#vecadd) | 1148 |
-| `VecSub(a, b) return Vec()` |  | [vector-math](official/api/vector-math.md#vecsub) | 1164 |
+| `VecNormalize(vec)` |  | [vector-math](official/api/vector-math.md#vecnormalize) | 1117 |
+| `VecScale(vec, scale)` |  | [vector-math](official/api/vector-math.md#vecscale) | 1132 |
+| `VecAdd(a, b)` |  | [vector-math](official/api/vector-math.md#vecadd) | 1148 |
+| `VecSub(a, b)` |  | [vector-math](official/api/vector-math.md#vecsub) | 1164 |
 | `VecDot(a, b)` |  | [vector-math](official/api/vector-math.md#vecdot) | 1180 |
-| `VecCross(a, b) return Vec()` |  | [vector-math](official/api/vector-math.md#veccross) | 1196 |
-| `VecLerp(a, b, t) return Vec()` |  | [vector-math](official/api/vector-math.md#veclerp) | 1218 |
-| `Quat(x, y, z, w) return Quat()` |  | [vector-math](official/api/vector-math.md#quat) | 1241 |
-| `QuatCopy(org) return Quat()` |  | [vector-math](official/api/vector-math.md#quatcopy) | 1261 |
-| `QuatAxisAngle(axis, angle) return Quat()` |  | [vector-math](official/api/vector-math.md#quataxisangle) | 1276 |
-| `QuatDeltaNormals(normal0, normal1) return Quat()` |  | [vector-math](official/api/vector-math.md#quatdeltanormals) | 1290 |
-| `QuatDeltaVectors(vector0, vector1) return Quat()` |  | [vector-math](official/api/vector-math.md#quatdeltavectors) | 1304 |
-| `QuatEuler(x, y, z) return Quat()` |  | [vector-math](official/api/vector-math.md#quateuler) | 1325 |
-| `QuatAlignXZ(xAxis, zAxis) return Quat()` |  | [vector-math](official/api/vector-math.md#quatalignxz) | 1348 |
+| `VecCross(a, b)` |  | [vector-math](official/api/vector-math.md#veccross) | 1196 |
+| `VecLerp(a, b, t)` |  | [vector-math](official/api/vector-math.md#veclerp) | 1218 |
+| `Quat(x, y, z, w)` |  | [vector-math](official/api/vector-math.md#quat) | 1241 |
+| `QuatCopy(org)` |  | [vector-math](official/api/vector-math.md#quatcopy) | 1261 |
+| `QuatAxisAngle(axis, angle)` |  | [vector-math](official/api/vector-math.md#quataxisangle) | 1276 |
+| `QuatDeltaNormals(normal0, normal1)` |  | [vector-math](official/api/vector-math.md#quatdeltanormals) | 1290 |
+| `QuatDeltaVectors(vector0, vector1)` |  | [vector-math](official/api/vector-math.md#quatdeltavectors) | 1304 |
+| `QuatEuler(x, y, z)` |  | [vector-math](official/api/vector-math.md#quateuler) | 1325 |
+| `QuatAlignXZ(xAxis, zAxis)` |  | [vector-math](official/api/vector-math.md#quatalignxz) | 1348 |
 | `GetQuatEuler(quat)` |  | [vector-math](official/api/vector-math.md#getquateuler) | 1370 |
-| `QuatLookAt(eye, target) return Quat()` |  | [vector-math](official/api/vector-math.md#quatlookat) | 1388 |
-| `QuatSlerp(a, b, t) return Quat()` |  | [vector-math](official/api/vector-math.md#quatslerp) | 1408 |
+| `QuatLookAt(eye, target)` |  | [vector-math](official/api/vector-math.md#quatlookat) | 1388 |
+| `QuatSlerp(a, b, t)` |  | [vector-math](official/api/vector-math.md#quatslerp) | 1408 |
 | `QuatStr(quat)` |  | [vector-math](official/api/vector-math.md#quatstr) | 1421 |
-| `QuatRotateQuat(a, b) return Quat()` |  | [vector-math](official/api/vector-math.md#quatrotatequat) | 1443 |
-| `QuatRotateVec(a, vec) return Vec()` |  | [vector-math](official/api/vector-math.md#quatrotatevec) | 1461 |
-| `Transform(pos, rot) return Transform()` |  | [vector-math](official/api/vector-math.md#transform) | 1486 |
-| `TransformCopy(org) return Transform()` |  | [vector-math](official/api/vector-math.md#transformcopy) | 1506 |
+| `QuatRotateQuat(a, b)` |  | [vector-math](official/api/vector-math.md#quatrotatequat) | 1443 |
+| `QuatRotateVec(a, vec)` |  | [vector-math](official/api/vector-math.md#quatrotatevec) | 1461 |
+| `Transform(pos, rot)` |  | [vector-math](official/api/vector-math.md#transform) | 1486 |
+| `TransformCopy(org)` |  | [vector-math](official/api/vector-math.md#transformcopy) | 1506 |
 | `TransformStr(transform)` |  | [vector-math](official/api/vector-math.md#transformstr) | 1522 |
-| `TransformToParentTransform(parent, child) return Transform()` |  | [vector-math](official/api/vector-math.md#transformtoparenttransform) | 1545 |
-| `TransformToLocalTransform(parent, child) return Transform()` |  | [vector-math](official/api/vector-math.md#transformtolocaltransform) | 1568 |
-| `TransformToParentVec(t, v) return Vec()` |  | [vector-math](official/api/vector-math.md#transformtoparentvec) | 1586 |
-| `TransformToLocalVec(t, v) return Vec()` |  | [vector-math](official/api/vector-math.md#transformtolocalvec) | 1604 |
-| `TransformToParentPoint(t, p) return Vec()` |  | [vector-math](official/api/vector-math.md#transformtoparentpoint) | 1622 |
-| `TransformToLocalPoint(t, p) return Vec()` |  | [vector-math](official/api/vector-math.md#transformtolocalpoint) | 1640 |
+| `TransformToParentTransform(parent, child)` |  | [vector-math](official/api/vector-math.md#transformtoparenttransform) | 1545 |
+| `TransformToLocalTransform(parent, child)` |  | [vector-math](official/api/vector-math.md#transformtolocaltransform) | 1568 |
+| `TransformToParentVec(t, v)` |  | [vector-math](official/api/vector-math.md#transformtoparentvec) | 1586 |
+| `TransformToLocalVec(t, v)` |  | [vector-math](official/api/vector-math.md#transformtolocalvec) | 1604 |
+| `TransformToParentPoint(t, p)` |  | [vector-math](official/api/vector-math.md#transformtoparentpoint) | 1622 |
+| `TransformToLocalPoint(t, p)` |  | [vector-math](official/api/vector-math.md#transformtolocalpoint) | 1640 |
 | `SetRandomSeed(seed)` |  | [vector-math](official/api/vector-math.md#setrandomseed) | 1651 |
 | `GetRandomBool()` |  | [vector-math](official/api/vector-math.md#getrandombool) | 1665 |
 | `GetRandomInt(min, max)` |  | [vector-math](official/api/vector-math.md#getrandomint) | 1678 |
@@ -157,16 +158,16 @@ agree with every measured one-sided function):
 | `SetProperty(handle, property, value)` |  | [entity](official/api/entity.md#setproperty) | 2000 |
 | `FindBody(tag, global)` |  | [body](official/api/body.md#findbody) | 2018 |
 | `FindBodies(tag, global)` |  | [body](official/api/body.md#findbodies) | 2035 |
-| `GetBodyTransform(handle) return Transform()` |  | [body](official/api/body.md#getbodytransform) | 2048 |
+| `GetBodyTransform(handle)` |  | [body](official/api/body.md#getbodytransform) | 2048 |
 | `SetBodyTransform(handle, transform)` |  | [body](official/api/body.md#setbodytransform) | 2064 |
 | `GetBodyMass(handle)` |  | [body](official/api/body.md#getbodymass) | 2079 |
 | `IsBodyDynamic(handle)` |  | [body](official/api/body.md#isbodydynamic) | 2093 |
 | `SetBodyDynamic(handle, dynamic)` |  | [body](official/api/body.md#setbodydynamic) | 2109 |
 | `SetBodyVelocity(handle, velocity)` |  | [body](official/api/body.md#setbodyvelocity) | 2124 |
-| `GetBodyVelocity(handle) return Vec()` |  | [body](official/api/body.md#getbodyvelocity) | 2146 |
-| `GetBodyVelocityAtPos(handle, pos) return Vec()` |  | [body](official/api/body.md#getbodyvelocityatpos) | 2170 |
+| `GetBodyVelocity(handle)` |  | [body](official/api/body.md#getbodyvelocity) | 2146 |
+| `GetBodyVelocityAtPos(handle, pos)` |  | [body](official/api/body.md#getbodyvelocityatpos) | 2170 |
 | `SetBodyAngularVelocity(handle, angVel)` |  | [body](official/api/body.md#setbodyangularvelocity) | 2185 |
-| `GetBodyAngularVelocity(handle) return Vec()` |  | [body](official/api/body.md#getbodyangularvelocity) | 2207 |
+| `GetBodyAngularVelocity(handle)` |  | [body](official/api/body.md#getbodyangularvelocity) | 2207 |
 | `SetBodyGravityScale(handle, scale)` |  | [body](official/api/body.md#setbodygravityscale) | 2220 |
 | `IsBodyActive(handle)` |  | [body](official/api/body.md#isbodyactive) | 2239 |
 | `IsBodyHitted(...)` | internal | not in official docs | 2241 |
@@ -178,15 +179,15 @@ agree with every measured one-sided function):
 | `GetBodyVehicle(body)` |  | [body](official/api/body.md#getbodyvehicle) | 2323 |
 | `GetBodyAnimator(body)` |  | [body](official/api/body.md#getbodyanimator) | 2332 |
 | `GetBodyPlayer(body)` |  | [body](official/api/body.md#getbodyplayer) | 2341 |
-| `GetBodyBounds(handle) return Vec(), Vec()` |  | [body](official/api/body.md#getbodybounds) | 2359 |
-| `GetBodyCenterOfMass(handle) return Vec()` |  | [body](official/api/body.md#getbodycenterofmass) | 2377 |
+| `GetBodyBounds(handle)` |  | [body](official/api/body.md#getbodybounds) | 2359 |
+| `GetBodyCenterOfMass(handle)` |  | [body](official/api/body.md#getbodycenterofmass) | 2377 |
 | `IsBodyVisible(handle, maxDist, rejectTransparent, playerId)` |  | [body](official/api/body.md#isbodyvisible) | 2404 |
 | `IsBodyBroken(handle)` |  | [body](official/api/body.md#isbodybroken) | 2421 |
 | `IsBodyJointedToStatic(handle)` |  | [body](official/api/body.md#isbodyjointedtostatic) | 2439 |
 | `DrawBodyOutline(handle, r, g, b, a)` |  | [body](official/api/body.md#drawbodyoutline) | 2466 |
 | `DrawBodyHighlight(handle, amount)` |  | [body](official/api/body.md#drawbodyhighlight) | 2486 |
 | `WatchBodyHit(...)` | internal | not in official docs | 2488 |
-| `GetBodyClosestPoint(body, origin) return false, Vec(), Vec()` |  | [body](official/api/body.md#getbodyclosestpoint) | 2513 |
+| `GetBodyClosestPoint(body, origin)` |  | [body](official/api/body.md#getbodyclosestpoint) | 2513 |
 | `ConstrainVelocity(bodyA, bodyB, point, dir, relVel, min, max)` |  | [body](official/api/body.md#constrainvelocity) | 2541 |
 | `ConstrainAngularVelocity(bodyA, bodyB, dir, relAngVel, min, max)` |  | [body](official/api/body.md#constrainangularvelocity) | 2568 |
 | `ConstrainPosition(bodyA, bodyB, pointA, pointB, maxVel, maxImpulse)` |  | [body](official/api/body.md#constrainposition) | 2600 |
@@ -194,13 +195,13 @@ agree with every measured one-sided function):
 | `GetWorldBody()` |  | [body](official/api/body.md#getworldbody) | 2648 |
 | `FindShape(tag, global)` |  | [shape](official/api/shape.md#findshape) | 2671 |
 | `FindShapes(tag, global)` |  | [shape](official/api/shape.md#findshapes) | 2692 |
-| `GetShapeLocalTransform(handle) return Transform()` |  | [shape](official/api/shape.md#getshapelocaltransform) | 2717 |
+| `GetShapeLocalTransform(handle)` |  | [shape](official/api/shape.md#getshapelocaltransform) | 2717 |
 | `SetShapeLocalTransform(handle, transform)` |  | [shape](official/api/shape.md#setshapelocaltransform) | 2748 |
-| `GetShapeWorldTransform(handle) return Transform()` |  | [shape](official/api/shape.md#getshapeworldtransform) | 2770 |
+| `GetShapeWorldTransform(handle)` |  | [shape](official/api/shape.md#getshapeworldtransform) | 2770 |
 | `GetShapeBody(handle)` |  | [shape](official/api/shape.md#getshapebody) | 2788 |
 | `GetShapeJoints(shape)` |  | [shape](official/api/shape.md#getshapejoints) | 2805 |
 | `GetShapeLights(shape)` |  | [shape](official/api/shape.md#getshapelights) | 2822 |
-| `GetShapeBounds(handle) return Vec(), Vec()` |  | [shape](official/api/shape.md#getshapebounds) | 2841 |
+| `GetShapeBounds(handle)` |  | [shape](official/api/shape.md#getshapebounds) | 2841 |
 | `SetShapeEmissiveScale(handle, scale)` |  | [shape](official/api/shape.md#setshapeemissivescale) | 2859 |
 | `SetShapeDensity(handle, density)` |  | [shape](official/api/shape.md#setshapedensity) | 2875 |
 | `SetShapeStrength(...)` | internal | not in official docs | 2877 |
@@ -217,7 +218,7 @@ agree with every measured one-sided function):
 | `GetShapeCollisionFilter(handle)` |  | [shape](official/api/shape.md#getshapecollisionfilter) | 3105 |
 | `CreateShape(body, transform, refShape)` |  | [shape](official/api/shape.md#createshape) | 3133 |
 | `ClearShape(shape)` |  | [shape](official/api/shape.md#clearshape) | 3144 |
-| `ResizeShape(shape, xmi, ymi, zmi, xma, yma, zma) return false, Vec()` |  | [shape](official/api/shape.md#resizeshape) | 3166 |
+| `ResizeShape(shape, xmi, ymi, zmi, xma, yma, zma)` |  | [shape](official/api/shape.md#resizeshape) | 3166 |
 | `SetShapeBody(shape, body, transform)` |  | [shape](official/api/shape.md#setshapebody) | 3179 |
 | `CopyShapeContent(src, dst)` |  | [shape](official/api/shape.md#copyshapecontent) | 3192 |
 | `CopyShapePalette(src, dst)` |  | [shape](official/api/shape.md#copyshapepalette) | 3204 |
@@ -227,18 +228,18 @@ agree with every measured one-sided function):
 | `DrawShapeLine(shape, x0, y0, z0, x1, y1, z1, paint, noOverwrite)` |  | [shape](official/api/shape.md#drawshapeline) | 3283 |
 | `DrawShapeBox(shape, x0, y0, z0, x1, y1, z1)` |  | [shape](official/api/shape.md#drawshapebox) | 3302 |
 | `ExtrudeShape(shape, x, y, z, dx, dy, dz, steps, mode)` |  | [shape](official/api/shape.md#extrudeshape) | 3328 |
-| `TrimShape(shape) return Vec()` |  | [shape](official/api/shape.md#trimshape) | 3345 |
+| `TrimShape(shape)` |  | [shape](official/api/shape.md#trimshape) | 3345 |
 | `SplitShape(shape, removeResidual)` |  | [shape](official/api/shape.md#splitshape) | 3362 |
 | `MergeShape(shape)` |  | [shape](official/api/shape.md#mergeshape) | 3382 |
 | `SaveShape(shape, name)` | internal | not in official docs | 3388 |
 | `DeleteShape(...)` | untested | not in official docs | 3390 |
 | `IsShapeDisconnected(shape)` |  | [shape](official/api/shape.md#isshapedisconnected) | 3401 |
 | `IsStaticShapeDetached(shape)` |  | [shape](official/api/shape.md#isstaticshapedetached) | 3412 |
-| `GetShapeClosestPoint(shape, origin) return false, Vec(), Vec()` |  | [shape](official/api/shape.md#getshapeclosestpoint) | 3436 |
+| `GetShapeClosestPoint(shape, origin)` |  | [shape](official/api/shape.md#getshapeclosestpoint) | 3436 |
 | `IsShapeTouching(a, b)` |  | [shape](official/api/shape.md#isshapetouching) | 3456 |
 | `FindLocation(tag, global)` |  | [location](official/api/location.md#findlocation) | 3473 |
 | `FindLocations(tag, global)` |  | [location](official/api/location.md#findlocations) | 3491 |
-| `GetLocationTransform(handle) return Transform()` |  | [location](official/api/location.md#getlocationtransform) | 3504 |
+| `GetLocationTransform(handle)` |  | [location](official/api/location.md#getlocationtransform) | 3504 |
 | `FindJoint(tag, global)` |  | [joint](official/api/joint.md#findjoint) | 3517 |
 | `FindJoints(tag, global)` |  | [joint](official/api/joint.md#findjoints) | 3534 |
 | `IsJointBroken(joint)` |  | [joint](official/api/joint.md#isjointbroken) | 3546 |
@@ -253,16 +254,16 @@ agree with every measured one-sided function):
 | `GetJointedBodies(body)` |  | [joint](official/api/joint.md#getjointedbodies) | 3712 |
 | `DetachJointFromShape(joint, shape)` |  | [joint](official/api/joint.md#detachjointfromshape) | 3724 |
 | `GetRopeNumberOfPoints(joint)` |  | [joint](official/api/joint.md#getropenumberofpoints) | 3738 |
-| `GetRopePointPosition(joint, index) return Vec()` |  | [joint](official/api/joint.md#getropepointposition) | 3757 |
-| `GetRopeBounds(joint) return Vec(), Vec()` |  | [joint](official/api/joint.md#getropebounds) | 3775 |
+| `GetRopePointPosition(joint, index)` |  | [joint](official/api/joint.md#getropepointposition) | 3757 |
+| `GetRopeBounds(joint)` |  | [joint](official/api/joint.md#getropebounds) | 3775 |
 | `BreakRope(joint, point)` |  | [joint](official/api/joint.md#breakrope) | 3794 |
 | `SetAnimatorPositionIK(handle, begname, endname, target, weight, history, flag)` |  | [animation](official/api/animation.md#setanimatorpositionik) | 3808 |
 | `SetAnimatorTransformIK(handle, begname, endname, transform, weight, history, locktarget, useconstraints)` |  | [animation](official/api/animation.md#setanimatortransformik) | 3823 |
 | `GetBoneChainLength(handle, begname, endname)` |  | [animation](official/api/animation.md#getbonechainlength) | 3836 |
 | `FindAnimator(tag, global)` |  | [animation](official/api/animation.md#findanimator) | 3853 |
 | `FindAnimators(tag, global)` |  | [animation](official/api/animation.md#findanimators) | 3868 |
-| `GetAnimatorTransform(handle) return Transform()` |  | [animation](official/api/animation.md#getanimatortransform) | 3877 |
-| `GetAnimatorAdjustTransformIK(handle, name) return Transform()` |  | [animation](official/api/animation.md#getanimatoradjusttransformik) | 3894 |
+| `GetAnimatorTransform(handle)` |  | [animation](official/api/animation.md#getanimatortransform) | 3877 |
+| `GetAnimatorAdjustTransformIK(handle, name)` |  | [animation](official/api/animation.md#getanimatoradjusttransformik) | 3894 |
 | `SetAnimatorTransform(handle, transform)` |  | [animation](official/api/animation.md#setanimatortransform) | 3904 |
 | `MakeRagdoll(handle)` |  | [animation](official/api/animation.md#makeragdoll) | 3913 |
 | `UnRagdoll(handle, time)` |  | [animation](official/api/animation.md#unragdoll) | 3924 |
@@ -287,8 +288,8 @@ agree with every measured one-sided function):
 | `RotateBone(handle, name, quat, weight)` |  | [animation](official/api/animation.md#rotatebone) | 4142 |
 | `GetBoneNames(handle)` |  | [animation](official/api/animation.md#getbonenames) | 4155 |
 | `GetBoneBody(handle, name)` |  | [animation](official/api/animation.md#getbonebody) | 4166 |
-| `GetBoneWorldTransform(handle, name) return Transform()` |  | [animation](official/api/animation.md#getboneworldtransform) | 4182 |
-| `GetBoneBindPoseTransform(handle, name) return Transform()` |  | [animation](official/api/animation.md#getbonebindposetransform) | 4192 |
+| `GetBoneWorldTransform(handle, name)` |  | [animation](official/api/animation.md#getboneworldtransform) | 4182 |
+| `GetBoneBindPoseTransform(handle, name)` |  | [animation](official/api/animation.md#getbonebindposetransform) | 4192 |
 | `AddAnimatorAnimations(...)` | missing | not in official docs | 4194 |
 | `EnableAnimatorPosAnim(...)` | missing | not in official docs | 4196 |
 | `SetAnimatorTransform2(...)` | missing | not in official docs | 4198 |
@@ -312,7 +313,7 @@ agree with every measured one-sided function):
 | `SetLightEnabled(handle, enabled)` |  | [light](official/api/light.md#setlightenabled) | 4455 |
 | `SetLightColor(handle, r, g, b)` |  | [light](official/api/light.md#setlightcolor) | 4471 |
 | `SetLightIntensity(handle, intensity)` |  | [light](official/api/light.md#setlightintensity) | 4486 |
-| `GetLightTransform(handle) return Transform()` |  | [light](official/api/light.md#getlighttransform) | 4501 |
+| `GetLightTransform(handle)` |  | [light](official/api/light.md#getlighttransform) | 4501 |
 | `GetLightShape(handle)` |  | [light](official/api/light.md#getlightshape) | 4515 |
 | `IsLightActive(handle)` |  | [light](official/api/light.md#islightactive) | 4530 |
 | `IsPointAffectedByLight(handle, point)` |  | [light](official/api/light.md#ispointaffectedbylight) | 4546 |
@@ -321,17 +322,17 @@ agree with every measured one-sided function):
 | `SetFlashlight(handle, playerId)` |  | [light](official/api/light.md#setflashlight) | 4586 |
 | `FindTrigger(tag, global)` |  | [trigger](official/api/trigger.md#findtrigger) | 4598 |
 | `FindTriggers(tag, global)` |  | [trigger](official/api/trigger.md#findtriggers) | 4615 |
-| `GetTriggerTransform(handle) return Transform()` |  | [trigger](official/api/trigger.md#gettriggertransform) | 4628 |
+| `GetTriggerTransform(handle)` |  | [trigger](official/api/trigger.md#gettriggertransform) | 4628 |
 | `SetTriggerTransform(handle, transform)` |  | [trigger](official/api/trigger.md#settriggertransform) | 4641 |
-| `GetTriggerBounds(handle) return Vec(), Vec()` |  | [trigger](official/api/trigger.md#gettriggerbounds) | 4660 |
+| `GetTriggerBounds(handle)` |  | [trigger](official/api/trigger.md#gettriggerbounds) | 4660 |
 | `IsBodyInTrigger(trigger, body)` |  | [trigger](official/api/trigger.md#isbodyintrigger) | 4682 |
 | `IsVehicleInTrigger(trigger, vehicle)` |  | [trigger](official/api/trigger.md#isvehicleintrigger) | 4704 |
 | `IsShapeInTrigger(trigger, shape)` |  | [trigger](official/api/trigger.md#isshapeintrigger) | 4726 |
 | `IsPointInTrigger(trigger, point)` |  | [trigger](official/api/trigger.md#ispointintrigger) | 4747 |
 | `IsPointInBoundaries(point)` |  | [trigger](official/api/trigger.md#ispointinboundaries) | 4762 |
-| `IsTriggerEmpty(handle, demolision) return false, Vec()` |  | [trigger](official/api/trigger.md#istriggerempty) | 4786 |
+| `IsTriggerEmpty(handle, demolision)` |  | [trigger](official/api/trigger.md#istriggerempty) | 4786 |
 | `GetTriggerDistance(trigger, point)` |  | [trigger](official/api/trigger.md#gettriggerdistance) | 4803 |
-| `GetTriggerClosestPoint(trigger, point) return Vec()` |  | [trigger](official/api/trigger.md#gettriggerclosestpoint) | 4821 |
+| `GetTriggerClosestPoint(trigger, point)` |  | [trigger](official/api/trigger.md#gettriggerclosestpoint) | 4821 |
 | `FindScreen(tag, global)` |  | [screen](official/api/screen.md#findscreen) | 4834 |
 | `FindScreens(tag, global)` |  | [screen](official/api/screen.md#findscreens) | 4851 |
 | `SetScreenEnabled(screen, enabled)` |  | [screen](official/api/screen.md#setscreenenabled) | 4863 |
@@ -340,7 +341,7 @@ agree with every measured one-sided function):
 | `GetScreenPlayer(screen, playerId)` |  | [screen](official/api/screen.md#getscreenplayer) | 4900 |
 | `FindVehicle(tag, global)` |  | [vehicle](official/api/vehicle.md#findvehicle) | 4912 |
 | `FindVehicles(tag, global)` |  | [vehicle](official/api/vehicle.md#findvehicles) | 4929 |
-| `GetVehicleTransform(vehicle) return Transform()` |  | [vehicle](official/api/vehicle.md#getvehicletransform) | 4941 |
+| `GetVehicleTransform(vehicle)` |  | [vehicle](official/api/vehicle.md#getvehicletransform) | 4941 |
 | `GetVehicleExhaustTransforms(vehicle)` |  | [vehicle](official/api/vehicle.md#getvehicleexhausttransforms) | 4957 |
 | `GetVehicleVitalTransforms(vehicle)` |  | [vehicle](official/api/vehicle.md#getvehiclevitaltransforms) | 4973 |
 | `GetVehicleBodies(vehicle)` |  | [vehicle](official/api/vehicle.md#getvehiclebodies) | 4988 |
@@ -349,20 +350,20 @@ agree with every measured one-sided function):
 | `SetVehicleEngineHealth(...)` | internal | not in official docs | 5018 |
 | `GetVehicleParams(vehicle)` |  | [vehicle](official/api/vehicle.md#getvehicleparams) | 5032 |
 | `SetVehicleParam(handle, param, value)` | server | [vehicle](official/api/vehicle.md#setvehicleparam) | 5045 |
-| `GetVehicleDriverPos(vehicle) return Vec()` |  | [vehicle](official/api/vehicle.md#getvehicledriverpos) | 5060 |
-| `GetVehicleAvailableSeatPos(vehicle) return Vec()` |  | [vehicle](official/api/vehicle.md#getvehicleavailableseatpos) | 5073 |
+| `GetVehicleDriverPos(vehicle)` |  | [vehicle](official/api/vehicle.md#getvehicledriverpos) | 5060 |
+| `GetVehicleAvailableSeatPos(vehicle)` |  | [vehicle](official/api/vehicle.md#getvehicleavailableseatpos) | 5073 |
 | `GetVehicleSteering(vehicle)` |  | [vehicle](official/api/vehicle.md#getvehiclesteering) | 5082 |
 | `GetVehicleDrive(vehicle)` |  | [vehicle](official/api/vehicle.md#getvehicledrive) | 5091 |
 | `DriveVehicle(vehicle, drive, steering, handbrake)` | server | [vehicle](official/api/vehicle.md#drivevehicle) | 5109 |
-| `GetVehicleLocationWorldTransform(vehicle, name) return Transform()` |  | [vehicle](official/api/vehicle.md#getvehiclelocationworldtransform) | 5119 |
+| `GetVehicleLocationWorldTransform(vehicle, name)` |  | [vehicle](official/api/vehicle.md#getvehiclelocationworldtransform) | 5119 |
 | `GetVehiclePassengerCount(vehicle)` |  | [vehicle](official/api/vehicle.md#getvehiclepassengercount) | 5130 |
 | `SetVehicleHealth(vehicle, health)` | server | [vehicle](official/api/vehicle.md#setvehiclehealth) | 5145 |
 | `FindRig(tag, global)` |  | [rig](official/api/rig.md#findrig) | 5157 |
-| `GetRigWorldTransform(rig) return Transform()` |  | [rig](official/api/rig.md#getrigworldtransform) | 5166 |
+| `GetRigWorldTransform(rig)` |  | [rig](official/api/rig.md#getrigworldtransform) | 5166 |
 | `SetRigWorldTransform(rig, transform)` |  | [rig](official/api/rig.md#setrigworldtransform) | 5175 |
-| `GetRigLocationWorldTransform(rig, name) return Transform()` |  | [rig](official/api/rig.md#getriglocationworldtransform) | 5185 |
+| `GetRigLocationWorldTransform(rig, name)` |  | [rig](official/api/rig.md#getriglocationworldtransform) | 5185 |
 | `SetRigLocationWorldTransform(rig, name, transform)` |  | [rig](official/api/rig.md#setriglocationworldtransform) | 5195 |
-| `GetRigLocationLocalTransform(rig, name) return Transform()` |  | [rig](official/api/rig.md#getriglocationlocaltransform) | 5205 |
+| `GetRigLocationLocalTransform(rig, name)` |  | [rig](official/api/rig.md#getriglocationlocaltransform) | 5205 |
 | `SetRigLocationLocalTransform(rig, name, transform)` |  | [rig](official/api/rig.md#setriglocationlocaltransform) | 5216 |
 | `GetAllPlayers()` |  | [player](official/api/player.md#getallplayers) | 5224 |
 | `GetMaxPlayers()` |  | [player](official/api/player.md#getmaxplayers) | 5234 |
@@ -373,30 +374,30 @@ agree with every measured one-sided function):
 | `GetPlayerName(playerId)` |  | [player](official/api/player.md#getplayername) | 5276 |
 | `GetLocalPlayer()` |  | [player](official/api/player.md#getlocalplayer) | 5284 |
 | `IsPlayerLocal(playerId)` |  | [player](official/api/player.md#isplayerlocal) | 5295 |
-| `SetPlayerCharacter(character, playerId)` | untested | [player](official/api/player.md#setplayercharacter) | 5304 |
+| `SetPlayerCharacter(character, playerId)` | client* | [player](official/api/player.md#setplayercharacter) | 5304 |
 | `GetPlayerCharacter(playerId)` |  | [player](official/api/player.md#getplayercharacter) | 5313 |
 | `IsPlayerHost(playerId)` |  | [player](official/api/player.md#isplayerhost) | 5322 |
 | `IsPlayerValid(playerId)` |  | [player](official/api/player.md#isplayervalid) | 5334 |
-| `GetPlayerPos(playerId) return Vec()` |  | [player](official/api/player.md#getplayerpos) | 5352 |
+| `GetPlayerPos(playerId)` |  | [player](official/api/player.md#getplayerpos) | 5352 |
 | `DisableCrouch(...)` | internal | not in official docs | 5354 |
-| `GetPlayerAimInfo(position, maxdist, playerId) return false, Vec(), Vec(), Vec(), Vec()` |  | [player](official/api/player.md#getplayeraiminfo) | 5374 |
+| `GetPlayerAimInfo(position, maxdist, playerId)` |  | [player](official/api/player.md#getplayeraiminfo) | 5374 |
 | `GetPlayerToolRecoil(...)` | internal | not in official docs | 5376 |
 | `GetPlayerPitch(playerId)` |  | [player](official/api/player.md#getplayerpitch) | 5388 |
 | `GetPlayerYaw(playerId)` |  | [player](official/api/player.md#getplayeryaw) | 5400 |
 | `SetPlayerPitch(pitch, playerId)` |  | [player](official/api/player.md#setplayerpitch) | 5413 |
 | `GetPlayerCrouch(playerId)` |  | [player](official/api/player.md#getplayercrouch) | 5427 |
-| `GetPlayerTransform(playerId) return Transform()` |  | [player](official/api/player.md#getplayertransform) | 5443 |
+| `GetPlayerTransform(playerId)` |  | [player](official/api/player.md#getplayertransform) | 5443 |
 | `GetPlayerTransformWithPitch(playerId)` |  | [player](official/api/player.md#getplayertransformwithpitch) | 5454 |
 | `SetPlayerTransform(transform, playerId)` | server | [player](official/api/player.md#setplayertransform) | 5471 |
 | `SetPlayerTransformWithPitch(transform, playerId)` | server | [player](official/api/player.md#setplayertransformwithpitch) | 5483 |
 | `SetPlayerGroundVelocity(vel, playerId)` | server | [player](official/api/player.md#setplayergroundvelocity) | 5495 |
-| `GetPlayerEyeTransform(playerId) return Transform()` |  | [player](official/api/player.md#getplayereyetransform) | 5510 |
-| `GetPlayerCameraTransform(playerId) return Transform()` |  | [player](official/api/player.md#getplayercameratransform) | 5525 |
+| `GetPlayerEyeTransform(playerId)` |  | [player](official/api/player.md#getplayereyetransform) | 5510 |
+| `GetPlayerCameraTransform(playerId)` |  | [player](official/api/player.md#getplayercameratransform) | 5525 |
 | `SetPlayerCameraOffsetTransform(transform, stackable, playerId)` | client | [player](official/api/player.md#setplayercameraoffsettransform) | 5540 |
 | `SetPlayerSpawnTransform(transform, playerId)` | server | [player](official/api/player.md#setplayerspawntransform) | 5553 |
 | `SetPlayerSpawnHealth(health, playerId)` | server | [player](official/api/player.md#setplayerspawnhealth) | 5565 |
 | `SetPlayerSpawnTool(id, playerId)` | server | [player](official/api/player.md#setplayerspawntool) | 5577 |
-| `GetPlayerVelocity(playerId) return Vec()` |  | [player](official/api/player.md#getplayervelocity) | 5589 |
+| `GetPlayerVelocity(playerId)` |  | [player](official/api/player.md#getplayervelocity) | 5589 |
 | `SetPlayerVehicle(vehicle, playerId)` | server | [player](official/api/player.md#setplayervehicle) | 5604 |
 | `SetPlayerAnimator(animator, playerId)` |  | [player](official/api/player.md#setplayeranimator) | 5608 |
 | `GetPlayerAnimator(playerId)` |  | [player](official/api/player.md#getplayeranimator) | 5612 |
@@ -412,7 +413,7 @@ agree with every measured one-sided function):
 | `GetPlayerGrabShape(playerId)` |  | [player](official/api/player.md#getplayergrabshape) | 5727 |
 | `GetPlayerGrabBody(playerId)` |  | [player](official/api/player.md#getplayergrabbody) | 5741 |
 | `ReleasePlayerGrab(playerId)` | server | [player](official/api/player.md#releaseplayergrab) | 5754 |
-| `GetPlayerGrabPoint(playerId) return Vec()` |  | [player](official/api/player.md#getplayergrabpoint) | 5766 |
+| `GetPlayerGrabPoint(playerId)` |  | [player](official/api/player.md#getplayergrabpoint) | 5766 |
 | `GetPlayerPickShape(playerId)` |  | [player](official/api/player.md#getplayerpickshape) | 5780 |
 | `GetPlayerPickBody(playerId)` |  | [player](official/api/player.md#getplayerpickbody) | 5794 |
 | `GetPlayerInteractShape(playerId)` |  | [player](official/api/player.md#getplayerinteractshape) | 5810 |
@@ -425,8 +426,8 @@ agree with every measured one-sided function):
 | `SetPlayerRegenerationState(state, player)` | server | [player](official/api/player.md#setplayerregenerationstate) | 5928 |
 | `SetPlayerTool(toolId, playerId)` | server | [player](official/api/player.md#setplayertool) | 5940 |
 | `GetPlayerTool(playerId)` |  | [player](official/api/player.md#getplayertool) | 5949 |
-| `RespawnPlayer(playerId)` | untested | [player](official/api/player.md#respawnplayer) | 5964 |
-| `RespawnPlayerAtTransform(transform, playerId)` | untested | [player](official/api/player.md#respawnplayerattransform) | 5980 |
+| `RespawnPlayer(playerId)` | server* | [player](official/api/player.md#respawnplayer) | 5964 |
+| `RespawnPlayerAtTransform(transform, playerId)` | server* | [player](official/api/player.md#respawnplayerattransform) | 5980 |
 | `GetPlayerWalkingSpeed(playerId)` |  | [player](official/api/player.md#getplayerwalkingspeed) | 5993 |
 | `SetPlayerWalkingSpeed(speed, playerId)` | server | [player](official/api/player.md#setplayerwalkingspeed) | 6014 |
 | `GetPlayerCrouchSpeedScale(playerId)` |  | [player](official/api/player.md#getplayercrouchspeedscale) | 6025 |
@@ -440,11 +441,11 @@ agree with every measured one-sided function):
 | `SetToolAmmoPickupAmount(toolId, ammo)` | server | [player](official/api/player.md#settoolammopickupamount) | 6217 |
 | `GetToolAmmoPickupAmount(toolId)` |  | [player](official/api/player.md#gettoolammopickupamount) | 6226 |
 | `GetToolBody(playerId)` |  | [player](official/api/player.md#gettoolbody) | 6243 |
-| `GetToolHandPoseLocalTransform(playerId) return Transform(), Transform()` |  | [player](official/api/player.md#gettoolhandposelocaltransform) | 6253 |
-| `GetToolHandPoseWorldTransform(playerId) return Transform(), Transform()` |  | [player](official/api/player.md#gettoolhandposeworldtransform) | 6263 |
+| `GetToolHandPoseLocalTransform(playerId)` |  | [player](official/api/player.md#gettoolhandposelocaltransform) | 6253 |
+| `GetToolHandPoseWorldTransform(playerId)` |  | [player](official/api/player.md#gettoolhandposeworldtransform) | 6263 |
 | `SetToolHandPoseLocalTransform(right, left, playerId)` | client | [player](official/api/player.md#settoolhandposelocaltransform) | 6286 |
-| `GetToolLocationLocalTransform(name, playerId) return Transform()` |  | [player](official/api/player.md#gettoollocationlocaltransform) | 6298 |
-| `GetToolLocationWorldTransform(name, playerId) return Transform()` |  | [player](official/api/player.md#gettoollocationworldtransform) | 6311 |
+| `GetToolLocationLocalTransform(name, playerId)` |  | [player](official/api/player.md#gettoollocationlocaltransform) | 6298 |
+| `GetToolLocationWorldTransform(name, playerId)` |  | [player](official/api/player.md#gettoollocationworldtransform) | 6311 |
 | `SetToolTransform(transform, sway, playerId)` | client | [player](official/api/player.md#settooltransform) | 6329 |
 | `SetToolAllowedZoom(zoom, _zoom)` | client | [player](official/api/player.md#settoolallowedzoom) | 6343 |
 | `SetToolTransformOverride(transform, playerId)` | client | [player](official/api/player.md#settooltransformoverride) | 6372 |
@@ -455,10 +456,10 @@ agree with every measured one-sided function):
 | `IsToolEnabled(toolId, playerId)` |  | [player](official/api/player.md#istoolenabled) | 6431 |
 | `SetPlayerOrientation(orientation, playerId)` |  | [player](official/api/player.md#setplayerorientation) | 6450 |
 | `GetPlayerOrientation(playerId)` |  | [player](official/api/player.md#getplayerorientation) | 6468 |
-| `GetPlayerUp(playerId) return Vec()` |  | [player](official/api/player.md#getplayerup) | 6481 |
+| `GetPlayerUp(playerId)` |  | [player](official/api/player.md#getplayerup) | 6481 |
 | `SetPlayerRig(rig, playerId)` |  | [player](official/api/player.md#setplayerrig) | 6491 |
 | `GetPlayerRig(playerId)` |  | [player](official/api/player.md#getplayerrig) | 6500 |
-| `GetPlayerRigWorldTransform(playerId) return Transform()` |  | [player](official/api/player.md#getplayerrigworldtransform) | 6509 |
+| `GetPlayerRigWorldTransform(playerId)` |  | [player](official/api/player.md#getplayerrigworldtransform) | 6509 |
 | `ClearPlayerRig(rig_id, playerId)` |  | [player](official/api/player.md#clearplayerrig) | 6519 |
 | `SetPlayerRigLocationLocalTransform(rig_id, name, location, playerId)` |  | [player](official/api/player.md#setplayerriglocationlocaltransform) | 6532 |
 | `SetPlayerRigTransform(rig_id, location, playerId)` |  | [player](official/api/player.md#setplayerrigtransform) | 6545 |
@@ -469,8 +470,8 @@ agree with every measured one-sided function):
 | `GetPlayerColor(playerId)` |  | [player](official/api/player.md#getplayercolor) | 6593 |
 | `SetPlayerColor(r, g, b, playerId)` |  | [player](official/api/player.md#setplayercolor) | 6609 |
 | `ApplyPlayerDamage(targetPlayerId, damage, cause, instigatingPlayerId)` | server | [player](official/api/player.md#applyplayerdamage) | 6643 |
-| `DisablePlayerInput(player)` | untested | [player](official/api/player.md#disableplayerinput) | 6653 |
-| `DisablePlayer(playerId)` | untested | [player](official/api/player.md#disableplayer) | 6666 |
+| `DisablePlayerInput(player)` | server* | [player](official/api/player.md#disableplayerinput) | 6653 |
+| `DisablePlayer(playerId)` | server* | [player](official/api/player.md#disableplayer) | 6666 |
 | `IsPlayerDisabled(playerId)` |  | [player](official/api/player.md#isplayerdisabled) | 6676 |
 | `DisablePlayerDamage(playerId)` | server | [player](official/api/player.md#disableplayerdamage) | 6689 |
 | `LoadSound(path, nominalDistance)` |  | [sound](official/api/sound.md#loadsound) | 6701 |
@@ -507,11 +508,11 @@ agree with every measured one-sided function):
 | `QueryRejectShape(shape)` |  | [scene-queries](official/api/scene-queries.md#queryrejectshape) | 7329 |
 | `QueryRejectShapes(shapes)` |  | [scene-queries](official/api/scene-queries.md#queryrejectshapes) | 7348 |
 | `QueryRejectPlayer(playerId)` |  | [scene-queries](official/api/scene-queries.md#queryrejectplayer) | 7359 |
-| `QueryRaycast(origin, direction, maxDist, radius, rejectTransparent) return false, 0, Vec()` |  | [scene-queries](official/api/scene-queries.md#queryraycast) | 7386 |
+| `QueryRaycast(origin, direction, maxDist, radius, rejectTransparent)` |  | [scene-queries](official/api/scene-queries.md#queryraycast) | 7386 |
 | `QueryRaycastRope(origin, direction, maxDist, radius)` |  | [scene-queries](official/api/scene-queries.md#queryraycastrope) | 7411 |
-| `QueryRaycastWater(origin, direction, maxDist) return false, 0, Vec()` |  | [scene-queries](official/api/scene-queries.md#queryraycastwater) | 7431 |
+| `QueryRaycastWater(origin, direction, maxDist)` |  | [scene-queries](official/api/scene-queries.md#queryraycastwater) | 7431 |
 | `QueryShot(origin, direction, maxDist, radius, playerId)` |  | [scene-queries](official/api/scene-queries.md#queryshot) | 7478 |
-| `QueryClosestPoint(origin, maxDist) return false, Vec(), Vec()` |  | [scene-queries](official/api/scene-queries.md#queryclosestpoint) | 7502 |
+| `QueryClosestPoint(origin, maxDist)` |  | [scene-queries](official/api/scene-queries.md#queryclosestpoint) | 7502 |
 | `QueryAabbShapes(min, max)` |  | [scene-queries](official/api/scene-queries.md#queryaabbshapes) | 7519 |
 | `QueryAabbBodies(min, max)` |  | [scene-queries](official/api/scene-queries.md#queryaabbbodies) | 7536 |
 | `QueryPath(start, _end, maxDist, targetRadius, type)` |  | [scene-queries](official/api/scene-queries.md#querypath) | 7555 |
@@ -521,10 +522,10 @@ agree with every measured one-sided function):
 | `AbortPath(id)` |  | [scene-queries](official/api/scene-queries.md#abortpath) | 7643 |
 | `GetPathState(id)` |  | [scene-queries](official/api/scene-queries.md#getpathstate) | 7668 |
 | `GetPathLength(id)` |  | [scene-queries](official/api/scene-queries.md#getpathlength) | 7689 |
-| `GetPathPoint(dist, id) return Vec()` |  | [scene-queries](official/api/scene-queries.md#getpathpoint) | 7713 |
-| `GetLastSound() return 0, Vec()` |  | [scene-queries](official/api/scene-queries.md#getlastsound) | 7727 |
+| `GetPathPoint(dist, id)` |  | [scene-queries](official/api/scene-queries.md#getpathpoint) | 7713 |
+| `GetLastSound()` |  | [scene-queries](official/api/scene-queries.md#getlastsound) | 7727 |
 | `IsPointInWater(point)` |  | [scene-queries](official/api/scene-queries.md#ispointinwater) | 7742 |
-| `GetWindVelocity(point) return Vec()` |  | [scene-queries](official/api/scene-queries.md#getwindvelocity) | 7756 |
+| `GetWindVelocity(point)` |  | [scene-queries](official/api/scene-queries.md#getwindvelocity) | 7756 |
 | `ParticleReset()` |  | [particles](official/api/particles.md#particlereset) | 7767 |
 | `ParticleType(type)` |  | [particles](official/api/particles.md#particletype) | 7778 |
 | `ParticleTile(type)` |  | [particles](official/api/particles.md#particletile) | 7792 |
@@ -554,10 +555,10 @@ agree with every measured one-sided function):
 | `Explosion(pos, size, instigatingPlayerId)` | server | [miscellaneous](official/api/miscellaneous.md#explosion) | 8210 |
 | `SpawnFire(pos)` | server | [miscellaneous](official/api/miscellaneous.md#spawnfire) | 8220 |
 | `GetFireCount()` |  | [miscellaneous](official/api/miscellaneous.md#getfirecount) | 8231 |
-| `QueryClosestFire(origin, maxDist) return false, Vec()` |  | [miscellaneous](official/api/miscellaneous.md#queryclosestfire) | 8248 |
+| `QueryClosestFire(origin, maxDist)` |  | [miscellaneous](official/api/miscellaneous.md#queryclosestfire) | 8248 |
 | `QueryAabbFireCount(min, max)` |  | [miscellaneous](official/api/miscellaneous.md#queryaabbfirecount) | 8261 |
 | `RemoveAabbFires(min, max)` | server | [miscellaneous](official/api/miscellaneous.md#removeaabbfires) | 8274 |
-| `GetCameraTransform() return Transform()` | client | [miscellaneous](official/api/miscellaneous.md#getcameratransform) | 8285 |
+| `GetCameraTransform()` | client | [miscellaneous](official/api/miscellaneous.md#getcameratransform) | 8285 |
 | `SetCameraTransform(transform, fov)` | client | [miscellaneous](official/api/miscellaneous.md#setcameratransform) | 8300 |
 | `RequestFirstPerson(transition)` | client | [miscellaneous](official/api/miscellaneous.md#requestfirstperson) | 8321 |
 | `RequestThirdPerson(transition)` | client | [miscellaneous](official/api/miscellaneous.md#requestthirdperson) | 8335 |
@@ -572,7 +573,7 @@ agree with every measured one-sided function):
 | `SetLowHealthBlurThreshold(health)` | client | [miscellaneous](official/api/miscellaneous.md#setlowhealthblurthreshold) | 8458 |
 | `PointLight(pos, r, g, b, intensity)` |  | [miscellaneous](official/api/miscellaneous.md#pointlight) | 8476 |
 | `SetTimeScale(scale)` | server | [miscellaneous](official/api/miscellaneous.md#settimescale) | 8495 |
-| `SetEnvironmentDefault()` | untested | [miscellaneous](official/api/miscellaneous.md#setenvironmentdefault) | 8506 |
+| `SetEnvironmentDefault()` | server* | [miscellaneous](official/api/miscellaneous.md#setenvironmentdefault) | 8506 |
 | `SetEnvironmentProperty(name, value0, value1, value2, value3)` | server | [miscellaneous](official/api/miscellaneous.md#setenvironmentproperty) | 8526 |
 | `GetEnvironmentProperty(name)` |  | [miscellaneous](official/api/miscellaneous.md#getenvironmentproperty) | 8550 |
 | `SetPostProcessingDefault()` | untested | [miscellaneous](official/api/miscellaneous.md#setpostprocessingdefault) | 8562 |
@@ -626,7 +627,7 @@ agree with every measured one-sided function):
 | `AddHeat(shape, pos, amount)` | server | [miscellaneous](official/api/miscellaneous.md#addheat) | 9049 |
 | `GetBoundaryArea()` |  | [miscellaneous](official/api/miscellaneous.md#getboundaryarea) | 9063 |
 | `GetBoundaryBounds()` |  | [miscellaneous](official/api/miscellaneous.md#getboundarybounds) | 9078 |
-| `GetGravity() return Vec()` |  | [miscellaneous](official/api/miscellaneous.md#getgravity) | 9089 |
+| `GetGravity()` |  | [miscellaneous](official/api/miscellaneous.md#getgravity) | 9089 |
 | `SetGravity(vec)` | server | [miscellaneous](official/api/miscellaneous.md#setgravity) | 9110 |
 | `SetMapOrientation(...)` |  | not in official docs | 9112 |
 | `GetFps()` |  | [miscellaneous](official/api/miscellaneous.md#getfps) | 9124 |
@@ -668,7 +669,7 @@ agree with every measured one-sided function):
 | `UiGetCanvasMousePos()` | draw | [user-interface](official/api/user-interface.md#uigetcanvasmousepos) | 9646 |
 | `UiIsMouseInRect(w, h)` | draw | [user-interface](official/api/user-interface.md#uiismouseinrect) | 9660 |
 | `UiWorldToPixel(point)` | draw | [user-interface](official/api/user-interface.md#uiworldtopixel) | 9678 |
-| `UiPixelToWorld(x, y) return Vec()` | draw | [user-interface](official/api/user-interface.md#uipixeltoworld) | 9697 |
+| `UiPixelToWorld(x, y)` | draw | [user-interface](official/api/user-interface.md#uipixeltoworld) | 9697 |
 | `UiGetRelativePos(...)` | draw | not in official docs | 9699 |
 | `UiGetCursorPos()` | draw | [user-interface](official/api/user-interface.md#uigetcursorpos) | 9711 |
 | `UiBlur(amount)` | draw | [user-interface](official/api/user-interface.md#uiblur) | 9721 |

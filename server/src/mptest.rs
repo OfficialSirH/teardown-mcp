@@ -158,6 +158,17 @@ pub fn resolve(
     Ok((id, level))
 }
 
+/// The folder of a mod given as `resolve` takes it (id or local folder name), level or not.
+pub fn find_folder(mod_arg: &str, game_dir: &Path, local_mods: &Path, appdata: &Path) -> Option<PathBuf> {
+    let ids = known_ids(appdata);
+    let want = format!("local-{}", slug(mod_arg));
+    let known = ids.iter().find(|i| **i == mod_arg || **i == want);
+    known
+        .and_then(|i| mod_folder(i, game_dir, local_mods))
+        .or_else(|| mod_folder(&want, game_dir, local_mods))
+        .or_else(|| mod_folder(mod_arg, game_dir, local_mods))
+}
+
 pub fn running() -> bool {
     Command::new("tasklist")
         .args(["/FI", &format!("IMAGENAME eq {EXE}"), "/NH", "/FO", "CSV"])

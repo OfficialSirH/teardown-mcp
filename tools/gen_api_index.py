@@ -1,5 +1,6 @@
 """Generate skill/teardown-modding/references/api-index.md from the game's script_defs.lua and
-the probe results in tools/probe/ (which side each function may be called from).
+the probe results in tools/probe/ (which side each function may be called from), and
+tools/mock/api.tsv, the same facts for tools/check_mod.py and the mock engine.
 
     python tools/gen_api_index.py ["C:/path/to/Teardown"]
 
@@ -15,6 +16,7 @@ GAME = sys.argv[1] if len(sys.argv) > 1 else r"C:\Program Files (x86)\Steam\stea
 src = open(os.path.join(GAME, "data", "script_defs.lua"), encoding="utf-8", errors="replace").read().splitlines()
 
 side = api_sides.load()
+load_ok = api_sides.load_ok()  # callable at a script's top level (measured 2026-12-03)
 
 # Which official doc file holds each function (tools/fetch_official_docs.py writes them; the
 # folder is not in git, so without it the Doc column only says where to get it).
@@ -26,14 +28,32 @@ if os.path.isdir(OFFICIAL):
             for n in re.findall(r"^### (\w+)$", open(os.path.join(OFFICIAL, fname), encoding="utf-8").read(), re.M):
                 doc_of[n] = fname
 
-rows, section = [], "General"
+rows, table, section = [], [], "General"
 for i, line in enumerate(src, 1):
-    m = re.match(r"^function ([A-Za-z_][\w\.]*)\((.*)\)", line)
+    m = re.match(r"^function ([A-Za-z_][\w\.]*)\(([^)]*)\)", line)
     if not m:
         continue
     name, params = m.group(1), m.group(2)
     flag = side(name)
     rows.append((name, params, flag, i))
+
+    # For api.tsv: the comment block above the function, and its default return value.
+    doc, j = [], i - 2
+    while j >= 0 and src[j].startswith("---"):
+        doc.insert(0, src[j])
+        j -= 1
+    plist = [p.strip() for p in params.split(",") if p.strip()]
+    player = 0  # 1-based position of the player id that means "the host" in server code when left out
+    for d in doc:
+        dm = re.match(r"---@param (\w+)\?? .*On server, zero means server", d)
+        if dm and dm.group(1) in plist:
+            player = plist.index(dm.group(1)) + 1
+    ret = re.search(r"\) return (.*) end", line)
+    ret = ret.group(1) if ret else ""
+    if ret == "nil" and any(re.match(r"---@return .*(list|table|entities|transforms)", d, re.I) for d in doc):
+        ret = "{}"
+    table.append((name, flag.rstrip("*"), ",".join(plist), str(player), ret,
+                  "load" if name in load_ok else ""))
 
 if not doc_of:
     sys.exit("no official docs in references/official/api/: run python -I tools/fetch_official_docs.py first")
@@ -58,6 +78,7 @@ out = ["# Teardown API index",
        "- `server`: server code only. From client code the engine stops the client half of the script",
        "- `client`: client code only. From server code the engine stops the server half of the script",
        "- `draw`: exists only inside `client.draw()` (nil everywhere else)",
+       "- `server*`, `client*`: not probed; the official SERVER ONLY / CLIENT ONLY tag",
        "- `internal`: raises \"function is only for internal usage\"; mods cannot use it",
        "- `missing`: documented but not present in the game",
        "- `untested`: not probed (destructive, session-level, or engine helper)",
@@ -68,6 +89,11 @@ for name, params, flag, line in rows:
     out.append(f"| `{name}({params})` | {flag} | {doc} | {line} |")
 dst = os.path.join(ROOT, "skill", "teardown-modding", "references", "api-index.md")
 open(dst, "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
+with open(os.path.join(ROOT, "tools", "mock", "api.tsv"), "w", encoding="utf-8", newline="\n") as f:
+    f.write("# name\tside\tparameters\tposition of the player id that defaults to the host on the server"
+            "\tdefault return\t'load' = allowed while the file loads (tools/gen_api_index.py)\n")
+    for row in table:
+        f.write("\t".join(row) + "\n")
 from collections import Counter
 missing_docs = sorted(set(doc_of) - {r[0] for r in rows})
 print(len(rows), "functions,", official, "with official docs;", Counter(r[2] or "both" for r in rows))

@@ -1,0 +1,758 @@
+# name	side	parameters	position of the player id that defaults to the host on the server	default return	'load' = allowed while the file loads (tools/gen_api_index.py)
+TSharedUserdata.create	untested	name	0	nil	
+GetIntParam		name,default	0	0	load
+GetFloatParam		name,default	0	0	load
+GetBoolParam		name,default	0	false	load
+GetStringParam		name,default	0	""	load
+GetColorParam		name,default	0	0	load
+GetVersion			0	""	load
+HasVersion		version	0	false	load
+GetTime			0	0	load
+GetTimeStep			0	0	load
+InputLastPressedKey		playerId	1	""	load
+InputPressed		input,playerId	2	false	load
+InputReleased		input,playerId	2	false	load
+InputDown		input,playerId	2	false	load
+InputValue		input,playerId	2	0	load
+IsControllerButtonDown	internal	...	0		
+InputClear	client		0		
+InputResetOnTransition	client		0		
+LastInputDevice			0	0	
+SetValue		variable,value,transition,time	0		load
+SetValueInTable		tableId,memberName,newValue,type,length	0		
+PauseMenuButton		title,location,disabled	0	false	
+HasFile		path	0	false	load
+Command	untested	command,arg0,arg1,arg2,arg3,arg4	0		
+StartLevel	untested	mission,path,layers,passThrough	0		
+ResumeLevel	untested	...	0		
+SetPaused	untested	paused	0		
+Restart	untested		0		
+Menu	untested		0		
+ClientCall		playerId,_function,_param1_	0		
+ServerCall		_function,_param1_	0		load
+CompleteAchievement	untested	...	0		
+IsAchievementCompleted	internal	...	0		
+IndicateAchievementProgress	untested	...	0		
+ActivityAvailabilityChange	untested	...	0		
+ActivityStart	untested	...	0		
+ActivityEnd	untested	...	0		
+ActivityResume	untested	...	0		
+ActivityTerminate	untested	...	0		
+SetPresence	untested	...	0		
+GetClipboardText	internal		0	""	
+SetClipboardText	untested	text	0		
+ClearKey	untested	key	0		
+ListKeys		parent	0	{}	load
+HasKey		key	0	false	load
+SetInt		key,value,sync	0		load
+GetInt		key	0	0	load
+SetFloat		key,value,sync	0		load
+GetFloat		key	0	0	load
+SetBool		key,value,sync	0		load
+GetBool		key	0	false	load
+SetString		key,value,sync	0		load
+GetString		key	0	""	load
+SetColor		key,r,g,b,a	0		
+GetColor		key	0	0, 0, 0, 0	load
+GetTranslatedStringByKey		key,default	0	""	load
+HasTranslationByKey		key	0	false	load
+LoadLanguageTable	untested	id	0		
+GetUserNickname		id	0	""	load
+GetEventCount		type	0	0	load
+PostEvent		eventName,_param1_	0		load
+GetEvent	untested	type,index	0	nil	
+HasInputController	internal	...	0		
+IsRunningOnSteam	internal		0	false	
+IsRunningOnSteamDeck	internal		0	false	
+IsRunningOnEgs	internal		0	false	
+IsRunningOnPC	internal		0	false	
+IsRunningOnPlaystation	internal		0	false	
+IsRunningOnPlaystation5	internal		0	false	
+IsRunningOnXbox	internal		0	false	
+IsRunningOnXboxX	internal		0	false	
+IsRunningOnXboxS	internal		0	false	
+IsRunningOnSwitch	internal		0	false	
+IsRunningOnApple	internal		0	false	
+IsRunningOnMac	internal		0	false	
+IsRunningOnIOS	internal		0	false	
+SetSaveGamePlayerCharacter	untested	name	0		
+ClearQuickSave	untested		0		
+Vec		x,y,z	0	Vec()	load
+VecCopy		org	0	Vec()	load
+VecStr		vector	0	""	load
+VecLength		vec	0	0	load
+VecNormalize		vec	0	Vec()	load
+VecScale		vec,scale	0	Vec()	load
+VecAdd		a,b	0	Vec()	load
+VecSub		a,b	0	Vec()	load
+VecDot		a,b	0	0	load
+VecCross		a,b	0	Vec()	load
+VecLerp		a,b,t	0	Vec()	load
+Quat		x,y,z,w	0	Quat()	load
+QuatCopy		org	0	Quat()	load
+QuatAxisAngle		axis,angle	0	Quat()	load
+QuatDeltaNormals		normal0,normal1	0	Quat()	load
+QuatDeltaVectors		vector0,vector1	0	Quat()	load
+QuatEuler		x,y,z	0	Quat()	load
+QuatAlignXZ		xAxis,zAxis	0	Quat()	load
+GetQuatEuler		quat	0	0, 0, 0	load
+QuatLookAt		eye,target	0	Quat()	load
+QuatSlerp		a,b,t	0	Quat()	load
+QuatStr		quat	0	""	load
+QuatRotateQuat		a,b	0	Quat()	load
+QuatRotateVec		a,vec	0	Vec()	load
+Transform		pos,rot	0	Transform()	load
+TransformCopy		org	0	Transform()	load
+TransformStr		transform	0	""	load
+TransformToParentTransform		parent,child	0	Transform()	load
+TransformToLocalTransform		parent,child	0	Transform()	load
+TransformToParentVec		t,v	0	Vec()	load
+TransformToLocalVec		t,v	0	Vec()	load
+TransformToParentPoint		t,p	0	Vec()	load
+TransformToLocalPoint		t,p	0	Vec()	load
+SetRandomSeed		seed	0		
+GetRandomBool			0	false	load
+GetRandomInt		min,max	0	0	load
+GetRandomFloat		min,max	0	0	load
+GetRandomDirection		length	0	nil	load
+FindEntity		tag,global,type	0	0	
+FindEntities		tag,global,type	0	{}	
+GetEntityChildren		handle,tag,recursive,type	0	{}	
+GetEntityParent		handle,tag,type	0	0	
+SetTag		handle,tag,value	0		
+RemoveTag		handle,tag	0		
+HasTag		handle,tag	0	false	
+GetTagValue		handle,tag	0	""	
+ListTags		handle	0	{}	
+GetDescription		handle	0	""	
+SetDescription		handle,description	0		
+Delete	untested	handle	0		
+IsHandleValid		handle	0	false	
+GetEntityType		handle	0	""	
+GetProperty		handle,property	0	nil	
+SetProperty		handle,property,value	0		
+FindBody		tag,global	0	0	
+FindBodies		tag,global	0	{}	
+GetBodyTransform		handle	0	Transform()	
+SetBodyTransform		handle,transform	0		
+GetBodyMass		handle	0	0	
+IsBodyDynamic		handle	0	false	
+SetBodyDynamic		handle,dynamic	0		
+SetBodyVelocity		handle,velocity	0		
+GetBodyVelocity		handle	0	Vec()	
+GetBodyVelocityAtPos		handle,pos	0	Vec()	
+SetBodyAngularVelocity		handle,angVel	0		
+GetBodyAngularVelocity		handle	0	Vec()	
+SetBodyGravityScale		handle,scale	0		
+IsBodyActive		handle	0	false	
+IsBodyHitted	internal	...	0		
+GetBodyHitsCount	internal	...	0		
+GetBodyHit	internal	...	0		
+SetBodyActive		handle,active	0		
+ApplyBodyImpulse		handle,position,impulse	0		
+GetBodyShapes		handle	0	{}	
+GetBodyVehicle		body	0	0	
+GetBodyAnimator		body	0	0	
+GetBodyPlayer		body	0	0	
+GetBodyBounds		handle	0	Vec(), Vec()	
+GetBodyCenterOfMass		handle	0	Vec()	
+IsBodyVisible		handle,maxDist,rejectTransparent,playerId	0	false	
+IsBodyBroken		handle	0	false	
+IsBodyJointedToStatic		handle	0	false	
+DrawBodyOutline		handle,r,g,b,a	0		
+DrawBodyHighlight		handle,amount	0		
+WatchBodyHit	internal	...	0		
+GetBodyClosestPoint		body,origin	0	false, Vec(), Vec(), 0	
+ConstrainVelocity		bodyA,bodyB,point,dir,relVel,min,max	0		
+ConstrainAngularVelocity		bodyA,bodyB,dir,relAngVel,min,max	0		
+ConstrainPosition		bodyA,bodyB,pointA,pointB,maxVel,maxImpulse	0		
+ConstrainOrientation		bodyA,bodyB,quatA,quatB,maxAngVel,maxAngImpulse	0		
+GetWorldBody			0	0	
+FindShape		tag,global	0	0	
+FindShapes		tag,global	0	{}	
+GetShapeLocalTransform		handle	0	Transform()	
+SetShapeLocalTransform		handle,transform	0		
+GetShapeWorldTransform		handle	0	Transform()	
+GetShapeBody		handle	0	0	
+GetShapeJoints		shape	0	{}	
+GetShapeLights		shape	0	{}	
+GetShapeBounds		handle	0	Vec(), Vec()	
+SetShapeEmissiveScale		handle,scale	0		
+SetShapeDensity		handle,density	0		
+SetShapeStrength	internal	...	0		
+GetShapeStrength	internal	...	0		
+GetShapeMaterialAtPosition		handle,pos,includeUnphysical	0	"", 0, 0, 0, 0, 0	
+GetShapeMaterialAtIndex		handle,x,y,z	0	"", 0, 0, 0, 0, 0	
+GetShapeSize		handle	0	0, 0, 0, 0	
+GetShapeVoxelCount		handle	0	0	
+IsShapeVisible		handle,maxDist,rejectTransparent,playerId	4	false	
+IsShapeBroken		handle	0	false	
+DrawShapeOutline		handle,r,g,b,a	0		
+DrawShapeHighlight		handle,amount	0		
+SetShapeCollisionFilter		handle,layer,mask	0		
+GetShapeCollisionFilter		handle	0	0, 0	
+CreateShape		body,transform,refShape	0	0	
+ClearShape		shape	0		
+ResizeShape		shape,xmi,ymi,zmi,xma,yma,zma	0	false, Vec()	
+SetShapeBody		shape,body,transform	0		
+CopyShapeContent		src,dst	0		
+CopyShapePalette		src,dst	0		
+GetShapePalette		shape	0	nil	
+GetShapeMaterial		shape,entry	0	"", 0, 0, 0, 0, 0, 0, 0, 0	
+SetBrush		type,size,index,object	0		
+DrawShapeLine		shape,x0,y0,z0,x1,y1,z1,paint,noOverwrite	0		
+DrawShapeBox		shape,x0,y0,z0,x1,y1,z1	0		
+ExtrudeShape		shape,x,y,z,dx,dy,dz,steps,mode	0		
+TrimShape		shape	0	Vec()	
+SplitShape		shape,removeResidual	0	{}	
+MergeShape		shape	0	0	
+SaveShape	internal	shape,name	0	false, ""	
+DeleteShape	untested	...	0		
+IsShapeDisconnected		shape	0	false	
+IsStaticShapeDetached		shape	0	false	
+GetShapeClosestPoint		shape,origin	0	false, Vec(), Vec()	
+IsShapeTouching		a,b	0	false	
+FindLocation		tag,global	0	0	
+FindLocations		tag,global	0	{}	
+GetLocationTransform		handle	0	Transform()	
+FindJoint		tag,global	0	0	
+FindJoints		tag,global	0	{}	
+IsJointBroken		joint	0	false	
+GetJointType		joint	0	""	
+SetRopeSlack	internal	...	0		
+GetJointOtherShape		joint,shape	0	0	
+GetJointShapes		joint	0	0	
+SetJointMotor		joint,velocity,strength	0		
+SetJointMotorTarget		joint,target,maxVel,strength	0		
+GetJointLimits		joint	0	0, 0	
+GetJointMovement		joint	0	0	
+GetJointedBodies		body	0	nil	
+DetachJointFromShape		joint,shape	0		
+GetRopeNumberOfPoints		joint	0	0	
+GetRopePointPosition		joint,index	0	Vec()	
+GetRopeBounds		joint	0	Vec(), Vec()	
+BreakRope		joint,point	0		
+SetAnimatorPositionIK		handle,begname,endname,target,weight,history,flag	0		
+SetAnimatorTransformIK		handle,begname,endname,transform,weight,history,locktarget,useconstraints	0		
+GetBoneChainLength		handle,begname,endname	0	0	
+FindAnimator		tag,global	0	0	
+FindAnimators		tag,global	0	{}	
+GetAnimatorTransform		handle	0	Transform()	
+GetAnimatorAdjustTransformIK		handle,name	0	Transform()	
+SetAnimatorTransform		handle,transform	0		
+MakeRagdoll		handle	0		
+UnRagdoll		handle,time	0		
+PlayAnimation		handle,name,weight,filter	0	0	
+PlayAnimationLoop		handle,name,weight,filter	0		
+PlayAnimationInstance		handle,instance,weight,speed	0	0	
+StopAnimationInstance		handle,instance	0		
+PlayAnimationFrame		handle,name,time,weight,filter	0		
+BeginAnimationGroup		handle,weight,filter	0		
+EndAnimationGroup		handle	0		
+PlayAnimationInstances		handle	0		
+GetAnimationClipNames		handle	0	{}	
+GetAnimationClipDuration		handle,name	0	0	
+SetAnimationClipFade		handle,name,fadein,fadeout	0		
+SetAnimationClipSpeed		handle,name,speed	0		
+TrimAnimationClip		handle,name,begoffset,endoffset	0		
+GetAnimationClipLoopPosition		handle,name	0	0	
+GetAnimationInstancePosition		handle,instance	0	0	
+SetAnimationClipLoopPosition		handle,name,time	0		
+SetBoneRotation		handle,name,quat,weight	0		
+SetBoneLookAt		handle,name,point,weight	0		
+RotateBone		handle,name,quat,weight	0		
+GetBoneNames		handle	0	{}	
+GetBoneBody		handle,name	0	0	
+GetBoneWorldTransform		handle,name	0	Transform()	
+GetBoneBindPoseTransform		handle,name	0	Transform()	
+AddAnimatorAnimations	missing	...	0		
+EnableAnimatorPosAnim	missing	...	0		
+SetAnimatorTransform2	missing	...	0		
+IsMultiplayer		...	0		
+NetSessionCreate	untested	sessionInitParams	0		
+GetUserName	internal	...	0		
+NetSessionLeave	untested		0		
+NetSessionJoinByCode	untested	code	0		
+NetSessionJoinById	untested	id	0		
+NetSessionGetCurrent	untested		0	nil	
+NetSessionListRefresh	untested	sessionFilter	0		
+NetSessionListGetCount	untested		0	0	
+NetSessionListGetAt	untested	index	0	nil	
+NetSessionGetLastError	untested		0	0, ""	
+NetSessionOpStatus	untested		0	0, 0	
+NetSessionGetPlayersCountRange	untested		0	0, 0	
+NetSessionKickMember	untested	id	0		
+PresenceOpenInviteOverlay	untested		0		
+FindLight		tag,global	0	0	
+FindLights		tag,global	0	{}	
+SetLightEnabled		handle,enabled	0		
+SetLightColor		handle,r,g,b	0		
+SetLightIntensity		handle,intensity	0		
+GetLightTransform		handle	0	Transform()	
+GetLightShape		handle	0	0	
+IsLightActive		handle	0	false	
+IsPointAffectedByLight		handle,point	0	false	
+DisableAllLights	untested		0		
+GetFlashlight		playerId	1	0	
+SetFlashlight		handle,playerId	2		
+FindTrigger		tag,global	0	0	
+FindTriggers		tag,global	0	{}	
+GetTriggerTransform		handle	0	Transform()	
+SetTriggerTransform		handle,transform	0		
+GetTriggerBounds		handle	0	Vec(), Vec()	
+IsBodyInTrigger		trigger,body	0	false	
+IsVehicleInTrigger		trigger,vehicle	0	false	
+IsShapeInTrigger		trigger,shape	0	false	
+IsPointInTrigger		trigger,point	0	false	
+IsPointInBoundaries		point	0	false, 0	
+IsTriggerEmpty		handle,demolision	0	false, Vec()	
+GetTriggerDistance		trigger,point	0	0	
+GetTriggerClosestPoint		trigger,point	0	Vec()	
+FindScreen		tag,global	0	0	
+FindScreens		tag,global	0	{}	
+SetScreenEnabled		screen,enabled	0		
+IsScreenEnabled		screen	0	false	
+GetScreenShape		screen	0	0	
+GetScreenPlayer		screen,playerId	2		
+FindVehicle		tag,global	0	0	
+FindVehicles		tag,global	0	{}	
+GetVehicleTransform		vehicle	0	Transform()	
+GetVehicleExhaustTransforms		vehicle	0	{}	
+GetVehicleVitalTransforms		vehicle	0	{}	
+GetVehicleBodies		vehicle	0	{}	
+GetVehicleBody		vehicle	0	0	
+GetVehicleHealth		vehicle	0	0	
+SetVehicleEngineHealth	internal	...	0		
+GetVehicleParams		vehicle	0	nil	
+SetVehicleParam	server	handle,param,value	0		
+GetVehicleDriverPos		vehicle	0	Vec()	
+GetVehicleAvailableSeatPos		vehicle	0	Vec()	
+GetVehicleSteering		vehicle	0	0	
+GetVehicleDrive		vehicle	0	0	
+DriveVehicle	server	vehicle,drive,steering,handbrake	0		
+GetVehicleLocationWorldTransform		vehicle,name	0	Transform()	
+GetVehiclePassengerCount		vehicle	0	0, 0, false	
+SetVehicleHealth	server	vehicle,health	0		
+FindRig		tag,global	0	0	
+GetRigWorldTransform		rig	0	Transform()	
+SetRigWorldTransform		rig,transform	0		
+GetRigLocationWorldTransform		rig,name	0	Transform()	
+SetRigLocationWorldTransform		rig,name,transform	0		
+GetRigLocationLocalTransform		rig,name	0	Transform()	
+SetRigLocationLocalTransform		rig,name,transform	0		
+GetAllPlayers			0	{}	
+GetMaxPlayers			0	nil	
+GetSessionPlayerCount			0	0	
+GetPlayerCount			0	0	
+GetAddedPlayers			0	{}	
+GetRemovedPlayers			0	{}	
+GetPlayerName		playerId	1	""	
+GetLocalPlayer			0	0	
+IsPlayerLocal		playerId	1	false	
+SetPlayerCharacter	client	character,playerId	0		
+GetPlayerCharacter		playerId	1	""	
+IsPlayerHost		playerId	1	false	
+IsPlayerValid		playerId	1	false	
+GetPlayerPos		playerId	1	Vec()	
+DisableCrouch	internal	...	0		
+GetPlayerAimInfo		position,maxdist,playerId	3	false, Vec(), Vec(), Vec(), Vec(), 0, nil, nil	
+GetPlayerToolRecoil	internal	...	0		
+GetPlayerPitch		playerId	1	0	
+GetPlayerYaw		playerId	1	0	
+SetPlayerPitch		pitch,playerId	2		
+GetPlayerCrouch		playerId	1	0	
+GetPlayerTransform		playerId	1	Transform()	
+GetPlayerTransformWithPitch		playerId	1	nil	
+SetPlayerTransform	server	transform,playerId	2		
+SetPlayerTransformWithPitch	server	transform,playerId	2		
+SetPlayerGroundVelocity	server	vel,playerId	2		
+GetPlayerEyeTransform		playerId	1	Transform()	
+GetPlayerCameraTransform		playerId	1	Transform()	
+SetPlayerCameraOffsetTransform	client	transform,stackable,playerId	0		
+SetPlayerSpawnTransform	server	transform,playerId	2		
+SetPlayerSpawnHealth	server	health,playerId	2		
+SetPlayerSpawnTool	server	id,playerId	2		
+GetPlayerVelocity		playerId	1	Vec()	
+SetPlayerVehicle	server	vehicle,playerId	2		
+SetPlayerAnimator		animator,playerId	2		
+GetPlayerAnimator		playerId	1	0	
+CopyAnimatorState	client	...	0		
+GetPlayerBodies		playerId	1	nil	
+SetPlayerVelocity	server	velocity,playerId	2		
+GetPlayerVehicle		playerId	1	0	
+IsPlayerGrounded		playerId	1	false	
+IsPlayerVehicleDriver		handle,playerId	2	false	
+IsPlayerVehiclePassenger		handle,playerId	2	false	
+IsPlayerJumping		playerId	1	false	
+GetPlayerGroundContact		playerId	1	false, 0, nil, nil	
+GetPlayerGrabShape		playerId	1	0	
+GetPlayerGrabBody		playerId	1	0	
+ReleasePlayerGrab	server	playerId	1		
+GetPlayerGrabPoint		playerId	1	Vec()	
+GetPlayerPickShape		playerId	1	0	
+GetPlayerPickBody		playerId	1	0	
+GetPlayerInteractShape		playerId	1	0	
+GetPlayerInteractBody		playerId	1	0	
+SetPlayerScreen	server	handle,playerId	2		
+GetPlayerScreen		playerId	1	0	
+SetPlayerHealth	server	health,playerId	2		
+GetPlayerHealth		playerId	1	0	
+GetPlayerCanUseTool		playerId	1	false	
+SetPlayerRegenerationState	server	state,player	0		
+SetPlayerTool	server	toolId,playerId	2		
+GetPlayerTool		playerId	1	""	
+RespawnPlayer	server	playerId	1		
+RespawnPlayerAtTransform	server	transform,playerId	2		
+GetPlayerWalkingSpeed		playerId	1	0	
+SetPlayerWalkingSpeed	server	speed,playerId	2		
+GetPlayerCrouchSpeedScale		playerId	1	0	
+SetPlayerCrouchSpeedScale	server	speed,playerId	2		
+GetPlayerHurtSpeedScale		playerId	1	0	
+SetPlayerHurtSpeedScale	server	speed,playerId	2		
+GetPlayerParam		parameter,player	2	nil	
+SetPlayerParam	server	parameter,value,player	3		
+SetPlayerHidden	untested	playerId	1		
+RegisterTool	server	id,name,file,group	0		
+SetToolAmmoPickupAmount	server	toolId,ammo	0		
+GetToolAmmoPickupAmount		toolId	0	0	
+GetToolBody		playerId	1	0	
+GetToolHandPoseLocalTransform		playerId	1	Transform(), Transform()	
+GetToolHandPoseWorldTransform		playerId	1	Transform(), Transform()	
+SetToolHandPoseLocalTransform	client	right,left,playerId	0		
+GetToolLocationLocalTransform		name,playerId	2	Transform()	
+GetToolLocationWorldTransform		name,playerId	2	Transform()	
+SetToolTransform	client	transform,sway,playerId	0		
+SetToolAllowedZoom	client	zoom,_zoom	0		
+SetToolTransformOverride	client	transform,playerId	0		
+SetToolOffset	client	offset,playerId	0		
+SetToolAmmo	server	toolId,ammo,playerId	3		
+GetToolAmmo		toolId,playerId	2	0	
+SetToolEnabled	server	toolId,enabled,playerId	0		
+IsToolEnabled		toolId,playerId	2	false	
+SetPlayerOrientation		orientation,playerId	2		
+GetPlayerOrientation		playerId	1		
+GetPlayerUp		playerId	1	Vec()	
+SetPlayerRig		rig,playerId	2		
+GetPlayerRig		playerId	1	0	
+GetPlayerRigWorldTransform		playerId	1	Transform()	
+ClearPlayerRig		rig_id,playerId	2		
+SetPlayerRigLocationLocalTransform		rig_id,name,location,playerId	4		
+SetPlayerRigTransform		rig_id,location,playerId	3		
+GetPlayerRigLocationWorldTransform		name,playerId	2	nil	
+SetPlayerRigTags	client	rig_id,tag,playerId	0		
+GetPlayerRigHasTag		tag,playerId	2	false	
+GetPlayerRigTagValue		tag,playerId	2	""	
+GetPlayerColor		playerId	1	false, 0, 0, 0	
+SetPlayerColor		r,g,b,playerId	4		
+ApplyPlayerDamage	server	targetPlayerId,damage,cause,instigatingPlayerId	0		
+DisablePlayerInput	server	player	0		
+DisablePlayer	server	playerId	0		
+IsPlayerDisabled		playerId	0		
+DisablePlayerDamage	server	playerId	0		
+LoadSound		path,nominalDistance	0	0	
+UnloadSound		handle	0		
+LoadLoop		path,nominalDistance	0	0	
+UnloadLoop		handle	0		
+SetSoundLoopUser	client	handle,nominalDistance	0	false	
+PlaySound		handle,pos,volume,registerVolume,pitch	0	0	
+PlaySoundForUser	client	handle,user,pos,volume,registerVolume,pitch	0	0	
+StopSound		handle	0		
+IsSoundPlaying		handle	0	false	
+GetSoundProgress		handle	0	0	
+SetSoundProgress		handle,progress	0		
+PlayLoop		handle,pos,volume,registerVolume,pitch	0		
+GetSoundLoopProgress		handle	0	0	
+SetSoundLoopProgress		handle,progress	0		
+PlayMusic	untested	path	0		
+StopMusic	untested		0		
+IsMusicPlaying			0	false	
+SetMusicPaused		paused	0		
+GetMusicProgress			0	0	
+SetMusicProgress		progress	0		
+SetMusicVolume		volume	0		
+SetMusicLowPass		wet	0		
+LoadSprite		path	0	0	
+DrawSprite		handle,transform,width,height,r,g,b,a,depthTest,additive,fogAffected	0		
+QueryRequire		layers	0		
+QueryInclude		layers	0		
+QueryCollisionMask		mask	0		
+QueryRejectAnimator		handle	0		
+QueryRejectVehicle		vehicle	0		
+QueryRejectBody		body	0		
+QueryRejectBodies		bodies	0		
+QueryRejectShape		shape	0		
+QueryRejectShapes		shapes	0		
+QueryRejectPlayer		playerId	1		
+QueryRaycast		origin,direction,maxDist,radius,rejectTransparent	0	false, 0, Vec(), 0	
+QueryRaycastRope		origin,direction,maxDist,radius	0	false, 0, 0	
+QueryRaycastWater		origin,direction,maxDist	0	false, 0, Vec()	
+QueryShot		origin,direction,maxDist,radius,playerId	0	false, 0, 0, 0, 0, nil	
+QueryClosestPoint		origin,maxDist	0	false, Vec(), Vec(), 0	
+QueryAabbShapes		min,max	0	{}	
+QueryAabbBodies		min,max	0	{}	
+QueryPath		start,_end,maxDist,targetRadius,type	0		
+CreatePathPlanner			0	0	
+DeletePathPlanner		id	0		
+PathPlannerQuery		id,start,_end,maxDist,targetRadius,type	0		
+AbortPath		id	0		
+GetPathState		id	0	""	
+GetPathLength		id	0	0	
+GetPathPoint		dist,id	0	Vec()	
+GetLastSound			0	0, Vec()	
+IsPointInWater		point	0	false, 0	
+GetWindVelocity		point	0	Vec()	
+ParticleReset			0		
+ParticleType		type	0		
+ParticleTile		type	0		
+ParticleColor		r0,g0,b0,r1,g1,b1	0		
+ParticleRadius		r0,r1,interpolation,fadein,fadeout	0		
+ParticleAlpha		a0,a1,interpolation,fadein,fadeout	0		
+ParticleGravity		g0,g1,interpolation,fadein,fadeout	0		
+ParticleDrag		d0,d1,interpolation,fadein,fadeout	0		
+ParticleEmissive		d0,d1,interpolation,fadein,fadeout	0		
+ParticleRotation		r0,r1,interpolation,fadein,fadeout	0		
+ParticleStretch		s0,s1,interpolation,fadein,fadeout	0		
+ParticleSticky		s0,s1,interpolation,fadein,fadeout	0		
+ParticleCollide		c0,c1,interpolation,fadein,fadeout	0		
+ParticleFlags		bitmask	0		
+ParticleOrientation		flags	0		
+SpawnParticle		pos,velocity,lifetime	0		
+Spawn		xml,transform,allowStatic,jointExisting	0	{}	
+SpawnLayer		xml,layer,transform,allowStatic,jointExisting	0	{}	
+SpawnTool		id,transform,allowStatic,voxScale	0	{}	
+AddMapMarker	client	id,tag,name,category,showLabelOnMap,info,pos,color,infoImage,dotIcon	0		
+SelectedMapMarker	client		0	0, ""	
+Shoot	server	origin,direction,type,strength,maxDist,playerId	0		
+Paint	server	origin,radius,type,probability	0		
+PaintRGBA	server	origin,radius,red,green,blue,alpha,probability	0		
+AddSnow	server	shape,point,size	0	false	
+MakeHole	server	position,r0,r1,r2,silent	0	0	
+Explosion	server	pos,size,instigatingPlayerId	0		
+SpawnFire	server	pos	0		
+GetFireCount			0	0	
+QueryClosestFire		origin,maxDist	0	false, Vec()	
+QueryAabbFireCount		min,max	0	0	
+RemoveAabbFires	server	min,max	0	0	
+GetCameraTransform	client		0	Transform()	
+SetCameraTransform	client	transform,fov	0		
+RequestFirstPerson	client	transition	0		
+RequestThirdPerson	client	transition	0		
+SaveCameraOverrideTransform	internal		0		
+SetCameraOffsetTransform	client	transform,stackable	0		
+AttachCameraTo	client	handle,ignoreRotation	0		
+SetPivotClipBody	client	bodyHandle,mainShapeIdx	0		
+ShakeCamera	client	strength	0		
+SetCameraFov	client	degrees	0		
+SetCameraDof	client	distance,amount	0		
+DisableMotionBlur	client		0		
+SetLowHealthBlurThreshold	client	health	0		
+PointLight		pos,r,g,b,intensity	0		
+SetTimeScale	server	scale	0		
+SetEnvironmentDefault	server		0		
+SetEnvironmentProperty	server	name,value0,value1,value2,value3	0		
+GetEnvironmentProperty		name	0	nil, nil, nil, nil, nil	
+SetPostProcessingDefault	untested		0		
+SetPostProcessingProperty		name,value0,value1,value2	0		
+GetPostProcessingProperty		name	0	0, 0, 0	
+DrawLine		p0,p1,r,g,b,a	0		
+DebugLine		p0,p1,r,g,b,a	0		
+DebugCross		p0,r,g,b,a	0		
+DebugTransform		transform,scale	0		
+DebugWatch		name,value,lineWrapping	0		
+DebugPrint		message,lineWrapping	0		
+IsRunningOnClient		...	0		
+RegisterListenerTo		eventName,listenerFunction	0		
+UnregisterListener		eventName,listenerFunction	0		
+TriggerEvent		eventName,args	0		
+LoadHaptic	client	filepath	0	""	
+CreateHaptic	client	leftMotorRumble,rightMotorRumble,leftTriggerRumble,rightTriggerRumble	0	""	
+PlayHaptic	client	handle,amplitude	0		
+PlayHapticDirectional	client	handle,direction,amplitude	0		
+HapticIsPlaying	client	handle	0	false	
+SetToolHaptic	client	id,handle,amplitude	0		
+StopHaptic	client	handle	0		
+GetScriptId		...	0		load
+trailUpdateCPP	untested	trail,dt	0	nil	
+smokeUpdateCPP	untested	smoke,pos,dt	0		
+fireUpdateCPP	untested	fire,pos,dt	0		
+explosionSparksCPP	untested	explosionPos,count,vel	0		
+explosionDebrisCPP	untested	explosionPos,count,vel	0		
+GetLayoutActions	internal	...	0		
+GetActionByButton	internal	...	0		
+GetButtonsByAction	internal	...	0		
+GetKeyByAction	internal	...	0		
+TornadoSpawnParticlesCPP	untested	...	0		
+TornadoBodiesSuctionCPP	untested	...	0		
+WinddustSpawnParticlesCPP	untested	...	0		
+RobotRejectAllBodiesCPP	untested	...	0		
+RobotRemoveTaggedJointsCPP	untested	...	0		
+RobotSetBodyCollisionFilterCPP	untested	...	0		
+RobotProcessSamplesCPP	untested	...	0		
+RobotFootStepCPP	untested	...	0		
+RobotSetFootConstraintsCPP	untested	...	0		
+RobotSensorGetBlockedCPP	untested	...	0		
+RobotAimUpdateCPP	untested	...	0		
+RobotHoverUprightCPP	untested	...	0		
+RobotHoverGetUpCPP	untested	...	0		
+RobotGetTransformAndAxesCPP	untested	...	0		
+RobotGetBodyParametersCPP	untested	...	0		
+RadiolinkCheckConnectionCPP	untested	...	0		
+RadiolinkDrawLinesCPP	untested	...	0		
+FxEmitSmokeCPP	untested	...	0		
+AddHeat	server	shape,pos,amount	0		
+GetBoundaryArea			0	nil	
+GetBoundaryBounds			0	nil, nil	
+GetGravity			0	Vec()	
+SetGravity	server	vec	0		
+SetMapOrientation		...	0		
+GetFps			0	0	
+IsTestingMp	internal	...	0		
+KillClient	untested	...	0		
+RejoinClient	untested	...	0		
+UiMakeInteractive	draw		0		
+UiPush	draw		0		
+UiPop	draw		0		
+UiWidth	draw		0	0	
+UiHeight	draw		0	0	
+UiCenter	draw		0	0	
+UiMiddle	draw		0	0	
+UiColor	draw	r,g,b,a	0		
+UiTextUnderline	draw	...	0		
+UiColorFilter	draw	r,g,b,a	0		
+UiResetColor	draw		0		
+UiTranslate	draw	x,y	0		
+UiRotate	draw	angle	0		
+UiScale	draw	x,y	0		
+UiGetScale	draw		0	0, 0	
+UiClipRect	draw	width,height,inherit	0		
+UiWindow	draw	width,height,clip,inherit	0		
+UiGetCurrentWindow	draw		0	0, 0, 0, 0	
+UiIsInCurrentWindow	draw	x,y	0	false	
+UiIsRectFullyClipped	draw	w,h	0	false	
+UiIsInClipRegion	draw	x,y	0	false	
+UiIsFullyClipped	draw	w,h	0	false	
+UiSafeMargins	draw		0	0, 0, 0, 0	
+UiCanvasSize	draw		0	nil	
+UiAlign	draw	alignment	0		
+UiTextAlignment	draw	alignment	0		
+UiModalBegin	draw	force	0		
+UiModalEnd	draw		0		
+UiDisableInput	draw		0		
+UiEnableInput	draw		0		
+UiReceivesInput	draw		0	false	
+UiGetMousePos	draw		0	0, 0	
+UiGetCanvasMousePos	draw		0	0, 0	
+UiIsMouseInRect	draw	w,h	0	false	
+UiWorldToPixel	draw	point	0	0, 0, 0	
+UiPixelToWorld	draw	x,y	0	Vec()	
+UiGetRelativePos	draw	...	0		
+UiGetCursorPos	draw		0		
+UiBlur	draw	amount	0		
+UiFont	draw	path,size	0		
+UiFontHeight	draw		0	0	
+UiText	draw	text,move,maxChars	0	0, 0, 0, 0, ""	
+UiTextDisableWildcards	draw	disable	0		
+UiTextUniformHeight	draw	uniform	0		
+UiGetTextSize	draw	text	0	0, 0, 0, 0	
+UiMeasureText	draw	space,text_locale	0	0, 0	
+UiGetSymbolsCount	draw	text	0	0	
+UiTextSymbolsSub	draw	text,from,to	0	""	
+UiTextToLower	draw	...	0		
+UiTextToUpper	draw	...	0		
+UiRichTextSplitByWords	draw	text	0	nil	
+UiWordWrap	draw	width	0		
+UiTextLineSpacing	draw	value	0		
+UiTextOutline	draw	r,g,b,a,thickness	0		
+UiTextShadow	draw	r,g,b,a,distance,blur	0		
+UiRect	draw	w,h	0		
+UiRectOutline	draw	width,height,thickness	0		
+UiRoundedRect	draw	width,height,roundingRadius	0		
+UiRoundedRectOutline	draw	width,height,roundingRadius,thickness	0		
+UiCircle	draw	radius	0		
+UiCircleOutline	draw	radius,thickness	0		
+UiFillImage	draw	path	0		
+UiModFillImage	draw	...	0		
+UiBackgroundBlur	draw	amount	0		
+UiImage	draw	path,x0,y0,x1,y1	0	0, 0	
+UiImageAlpha	draw	...	0		
+UiImageOverlayAlpha	draw	...	0		
+UiUnloadImage	draw	path	0		
+UiHasImage	draw	path	0	false	
+UiGetImageSize	draw	path	0	0, 0	
+UiImageBox	draw	path,width,height,borderWidth,borderHeight	0		
+UiSound	draw	path,volume,pitch,panAzimuth,panDepth	0		
+UiSoundLoop	draw	path,volume,pitch	0		
+UiMute	draw	amount,music	0		
+UiButtonImageBox	draw	path,borderWidth,borderHeight,r,g,b,a	0		
+UiLinkColor	draw	r,g,b,a	0		
+UiButtonHoverColor	draw	r,g,b,a	0		
+UiButtonPressColor	draw	r,g,b,a	0		
+UiButtonPressDist	draw	distX,distY	0		
+UiButtonTextHandling	draw	type	0		
+UiTextButton	draw	text,w,h	0	false	
+UiImageButton	draw	path	0	false	
+UiBlankButton	draw	w,h	0	false	
+UiSlider	draw	path,axis,current,min,max	0	0, false	
+UiSliderHoverColorFilter	draw	r,g,b,a	0		
+UiSliderThumbSize	draw	width,height	0		
+UiTextInput	draw	str,width,height,focus,hideCursor	0	"", false	
+UiTextInputKeyBoardShortCutKey	draw	...	0		
+UiGetScreen	draw		0	0	
+GetDisplayCount	internal	...	0		
+GetDisplayName	internal	...	0		
+GetDisplayResolutionCount		display,mode	0	0	
+GetDisplayResolution	internal	...	0		
+UiDrawLater	draw	...	0		
+UiAddDrawObject	draw	...	0		
+UiRemoveDrawObject	draw	...	0		
+UiNavComponent	draw	w,h	0	""	
+UiIgnoreNavigation	draw	ignore	0		
+UiResetNavigation	draw		0		
+UiNavSkipUpdate	draw		0		
+UiIsComponentInFocus	draw	id	0	false	
+UiNavGroupBegin	draw	id	0	""	
+UiNavGroupEnd	draw		0		
+UiNavGroupSize	draw	w,h	0		
+UiForceFocus	draw	id	0		
+UiFocusedComponentId	draw		0	""	
+UiFocusedComponentRect	draw	n	0	nil	
+ProhibitScreenRecord	untested	...	0		
+PermitScreenRecord	untested	...	0		
+UiGetItemSize	draw		0	0, 0	
+UiAutoTranslate	draw	value	0		
+UiBeginFrame	draw		0		
+UiResetFrame	draw		0		
+UiFrameOccupy	draw	width,height	0		
+UiEndFrame	draw		0	0, 0	
+UiFrameSkipItem	draw	skip	0		
+UiGetFrameNo	draw		0	0	
+UiGetLanguage	draw		0	0	
+UiGetModsList	internal	...	0		
+UiGetModById	internal	...	0		
+UiSetCursorState	draw	state	0		
+UiForceMouse	draw	state	0		
+UiSendInputScreenTouchAction	draw	actionId,touchId,value	0		
+UiHasInputScreenTouchAction	draw	actionId	0	false	
+UiGetInputScreenTouchAction	draw	actionId	0	0, 0	
+UiSetScreenTouchIdHandled	draw	touchId,value	0		
+UiIsScreenTouchIdHandled	draw	touchId	0	false	
+UiGetScreenTouchIdInRect	draw	w,h,unhandled	0	0	
+UiGetScreenTouchIdStartedInRect	draw	w,h,unhandled	0	0	
+UiGetScreenTouchIdStartedAndContinuedInRect	draw	w,h,unhandled	0	0	
+UiWasScreenTouchCompletedWithoutLeavingRect	draw	w,h	0	false	
+UiGetScreenTouchIdInCircle	draw	radius,unhandled	0	0	
+UiGetScreenTouchIdStartedInCircle	draw	radius,unhandled	0	0	
+UiGetScreenTouchIdStartedAndContinuedInCircle	draw	radius,unhandled	0	0	
+UiWasScreenTouchCompletedWithoutLeavingCircle	draw	radius	0	false	
+UiIsScreenTouchValid	draw	touchId	0	false	
+UiGetScreenTouchPos	draw	touchId	0	0, 0	
+UiGetScreenInitialTouchPos	draw	touchId	0	0, 0	
+UiGetScreenTouchDiff	draw	touchId	0	0, 0	
+UiEnableMenuSync	draw	...	0		
+UiIsMenuSyncEnabled	internal	...	0		
+UiDisableReplication	draw	...	0		
+UiReplicate	draw	...	0		
+UiIsReplicating	draw	...	0		
+UiRecieveStream	draw	...	0		
+UiGetScreenTouchDrag	draw	touchId	0	0, 0	
+UiGetScreenTouchDiffZoom	draw	touchId1,touchId2	0	0	

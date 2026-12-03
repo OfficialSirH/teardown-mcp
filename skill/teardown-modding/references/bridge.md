@@ -37,6 +37,8 @@ Most tools take `side` (`server` default, `client`, `draw`, `remote`): see SKILL
 | `raycast` | From `origin` along `dir`, or from the player's camera |
 | `debug_print` | A line in the game's on-screen console |
 | `screenshot` | A game window: `window` is "TD - Host" (default when present), "TD - Client1" or "Teardown"; `region: [x0, y0, x1, y1]` (window fractions) cuts out a part at full resolution, e.g. `[0, 0, 0.35, 1]` for the engine profiler panel (readable numbers at 896 × 1600 on a 2560 × 1600 window) |
+| `script_errors` | What went wrong in scripts since the last reload / test start / join (`since: "last_check"`: since the previous call), from both windows' logs: wrong-side calls with full path, line, side and call chain, missing includes and scripts, scripts that raise Lua errors, missing files; repeats counted. `reload_scene`, `start_level`, `mp_test_start` and `mp_test_join` add the same list to their answer. Normal game: log.txt is written in bursts, so it can be empty |
+| `check_mod` | The static checker, without the game: `mod` (id, folder name or path), `exclude`, `only`, `skip`, `file`, `info`, `max`; `run: true` also plays every script in the mock engine; `list: true` explains the checks. Findings are places to look at |
 | `read_log` | End of a log file; `file` is `log.txt` (normal game, complete only after a normal exit), `log_0.txt` (test host), `log_1.txt` (test client), `log_sentry.txt` (the last crashed session); `level: error`, `contains`; the bridge's own reply lines are hidden unless `bridge_lines: true` |
 | `game_health` | From outside the game: each game window's process (responding or hung, CPU, memory, threads), processes that ended since the last check with their exit code, the game's recent crash reports, GPU load. Works when the game is hung, paused, in a menu or gone |
 | `game_audio` | Mute (`mute: true`) or unmute (`false`) the test windows through Windows' per-program mute switch, now and for later starts; `window` for one window ("Teardown": the normal game); no arguments: report each window's state. The game's own volume settings are not touched. Unmute when the user asks to hear something, and say so |
@@ -44,18 +46,18 @@ Most tools take `side` (`server` default, `client`, `draw`, `remote`): see SKILL
 | `dump_game` | Call stacks of a hung or slow game's main thread and busiest threads; `write_dump: true` adds a minidump file |
 | `save_game_code` | The running exe's decrypted code to `%LOCALAPPDATA%/Teardown/mcp_code/` (for `tools/port_names.py` and disassemblers; stays on this machine). Save one per build of each exe |
 | `profiler_read` | The engine profiler panel's numbers averaged over `seconds` (default 4): `cpu_total_ms`, `engine_ms` (Script, Script (server), Physics, Rendering, ...), `lua_scripts_ms` (its top-ten list, sorted by mean; `partial: true` = in the list for only part of the time), `stats` (bodies, shapes, lights, particles), each with mean, sd, min, max, n. Reads the pixels about 10 times a second: no bridge command, no input. The panel must be open (`open: true` presses Shift+Alt+F3, taking focus); `image: true` adds the last capture and its numbers (`last_reading`) to check against. `rows: ["CPU total", "Script (server)", "goreai_main.lua"]` keeps only those rows (case-insensitive; names no reading had come back in `rows_not_read`); `compact: true` gives one line per row (`"name: mean ±sd (n N)"`) and only Bodies / Simulated bodies of the counts (`scene`): about 1 kB instead of 6. Warnings in the answer: `names_cut` (narrow window: script names cut to about 8 characters, ending in "…"; use a full-width window for full names), `cpu_total_missing` (panel scrolled down), `timings_frozen` (no time changed: seen with the pause menu open). `scroll: true`: in a short window (panel with a scrollbar) first scroll the panel so the CPU total line and the whole script list are in view: Esc, drag of the scrollbar, Esc (keyboard focus for a few seconds; no Esc when the game is already paused, nothing at all when everything is in view) |
-| `profiler_ab` | A/B with the profiler: switches registry `key` between `a` and `b` (`registry_set`, `side`, `type`) for `rounds` (default 3) in A B / B A order, samples `seconds` (default 3) after `settle_seconds` (default 1.5), returns `under_a`, `under_b` (as `profiler_read`), `b_minus_a` with `plus_minus` (2 standard errors) per row and per-round CPU totals; restores the key afterwards. Takes `rows` and `scroll` like `profiler_read`; `compact: true` returns only `b_minus_a` (one line per row: `"name: +d ±2se (a x, b y)"`), `rounds_cpu_total` and `scene` (mean Bodies / Simulated bodies under a and b, to spot drift): about 1 kB instead of 8k tokens |
+| `profiler_ab` | A/B with the profiler: switches registry `key` between `a` and `b` (`registry_set`, `side`, `type`) for `rounds` (default 3) in A B / B A order, samples `seconds` (default 3) after `settle_seconds` (default 1.5), returns `under_a`, `under_b` (as `profiler_read`), `b_minus_a` with `plus_minus` (2 standard errors) per row and per-round CPU totals; restores the key afterwards. Takes `rows` and `scroll` like `profiler_read`; `compact: true` returns only `b_minus_a` (one line per row: `"name: +d ±2se (a x, b y)"`), `rounds_cpu_total` and `scene` (mean Bodies / Simulated bodies under a and b, to spot drift): about 1 kB instead of 8k tokens. A difference inside its margin is marked (`noise: true`, compact `within noise`): the larger of two standard errors of the readings and the 95 % margin of the per-round differences, so few rounds give a wide margin |
 | `perf_sample` | Over `seconds` (default 5): `frame_ms_wall` / `fps_wall` (real time per frame, from the clock: compare with these), frame times from inside the game (avg, p50/p95/p99, frames over 33 / 50 ms; dt is capped at 33.33 ms, so these understate slow frames), CPU and memory of the process, entity counts, GPU load |
 | `game_command` | `Command(...)`, e.g. `game.quicksave` |
 | `start_level` | `StartLevel`. Risky: a path the engine cannot load drops to the main menu. Built-in levels take the file name alone: the campaign hub is mission `hub10`, file `hub.xml`, layers `part1 v10` (worked in the multiplayer test from `side: client`; the joined client follows; quirks.md section 11) |
 
 ## 2. Recipes
 
-**Edit, reload, check.** Edit files, then:
+**Edit, reload, check.** Edit files, then (after some play, `script_errors {}`):
 
 ```
-reload_scene {}
-read_log   { "file": "log_0.txt", "level": "error", "lines": 40 }
+check_mod    { "mod": "my-mod" }          (seconds, before the game)
+reload_scene {}                           (its answer lists the new errors)
 look_at    { "target": [0, 1, -22], "from": [6, 0.2, 10] }
 screenshot {}
 ```
@@ -190,8 +192,8 @@ profiler_read { "seconds": 5 }          which script / engine system costs it (p
 - **Comparing two code paths:** one profiler screenshot is useless for this (a script's ms
   swing by half from frame to frame). Give the mod a `level.*` debug switch read every tick
   and run `profiler_ab { "key": "level.mymod.newpath", "a": false, "b": true, "compact": true,
-  "rows": ["CPU total", "Script (server)", "mymod_main.lua"] }`; a `b_minus_a` inside its ± is
-  noise. If `scene` shows different body counts under a and b, the scene changed, not only
+  "rows": ["CPU total", "Script (server)", "mymod_main.lua"] }`; a row marked `within noise`
+  shows no difference. If `scene` shows different body counts under a and b, the scene changed, not only
   the code path. Without a switch: `profiler_read` for 10 s or
   more on each version, in the same spot, and compare means with sd / sqrt(n) in mind. A
   null test (a key nothing reads) on a busy scene gave b - a = +0.5 ms CPU total and

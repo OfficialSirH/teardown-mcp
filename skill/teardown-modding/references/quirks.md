@@ -137,8 +137,14 @@ items are listed at the end. Re-measure after a game update: the probes are in
   before the callbacks are defined, can wrap every callback of a script (per-callback timing
   or logging; works in single-player and multiplayer). Two such includes must chain: the
   second calls the first's `__newindex`.
-- **No API calls while a file loads** (top level, includes too): "Calling the <X> API function
-  before init is not supported". Pure math (`Vec`, `Quat`) is fine.
+- **Most API calls fail while a file loads** (top level, includes too): "Calling the <X> API
+  function before init is not supported", a normal error that `pcall` catches. Measured
+  2026-12-03 (2.2.0, server half; 329 functions called at the top level of a spawned script):
+  these 69 work: the parameters (`GetIntParam` ...), registry (`GetInt`, `SetInt`, `HasKey`,
+  `ListKeys` ...), `GetTime`, `GetTimeStep`, `GetVersion`, `HasFile`, `GetScriptId`, input reads,
+  `GetEventCount`, `PostEvent`, `ServerCall`, the `GetRandom*` functions and all `Vec` / `Quat` /
+  `Transform` math (`tools/probe/load_ok.txt`). Everything about entities, players, sounds,
+  queries, particles and drawing is refused. (An earlier note here said every call is.)
 - `#include` is resolved before Lua parses: an include inside a `--[[ ]]` comment still loads,
   and a missing file keeps the whole script from loading (section 7). An included file has no
   `#version` line of its own.
@@ -195,13 +201,18 @@ Calling a function from the half it is not meant for:
 
 - does **not** raise a Lua error; `pcall` returns true and the call returns nothing;
 - writes `<path>:<line>: <Fn> is not available in client script` (or `server script`) to the
-  game's log;
+  game's log, where a mod script's path is cut to its end like any Lua chunk name
+  (`[string "...cp-playground/tmp_err/x.lua"]:2:`, measured 2026-12-03; `script_errors` finds
+  the full path);
 - lets the current callback finish, then **stops that half of that script until the level
   reloads**. No more `tick`, `update` or `draw` for it. The other half keeps running, and so
   do other scripts.
 
 Measured by calling each function once per side and reading the log, then confirmed one call
 at a time: the first wrong-side call was the last command that half answered.
+
+While developing, a mod can turn its own wrong-side calls into normal Lua errors
+(authoring.md section 12).
 
 Server-only (stop the **client** half when called from client code), 39:
 `AddHeat AddSnow ApplyPlayerDamage DisablePlayerDamage DriveVehicle Explosion MakeHole Paint
@@ -425,6 +436,10 @@ teardown.exe, next to each other): `playerhurt`, `playerhit`, `playerdied`, `exp
   `explosion` "Server only" (we saw it in the host's client half too, which runs on the
   server's machine), and `projectilehit` (shape, point, direction; "Server only"), which a
   `Shoot` bullet into a player did not trigger here.
+- **`Explosion(pos, size, playerId)` credits that player:** with id 2, the host's `playerhurt`
+  carried attacker 2 (measured 2026-12-03, 2.2.0: `1, 1, 0.336, 2, ...`). The `explosion`
+  event itself still has only position and size, so script-health enemies that work out their
+  own damage do not learn who caused it (authoring.md section 18).
 - Every event is readable in the tick it happened in, by both halves of the host.
 - A `Shoot` bullet hitting a player gave `playerhurt` only: no `playerhit` or `projectilehit`.
   `playerhit`, `projectilehit`, `memberadded`, `memberremoved` and the network events were not
@@ -444,6 +459,16 @@ teardown.exe, next to each other): `playerhurt`, `playerhit`, `playerdied`, `exp
   `SetShapeDensity`, `SetShapeCollisionFilter`, `DrawShapeBox`, `CreateShape`,
   `SetLightEnabled`, `SetLightIntensity` all raised `invalid attempt to access server authored
   entity from client script`. This is a normal error and does not stop the script.
+- **Except in `client.render`: there a client may call `SetBodyTransform` and
+  `SetShapeLocalTransform` on server entities, as a drawing override** (measured 2026-12-03,
+  2.2.0, multiplayer test, host and joined client; the built-in Capture the Flag holds its flags
+  on their bases this way). A static server body moved every `client.render` was drawn at the
+  new place in both windows, each at its own phase; `GetBodyTransform` inside `render` returned
+  the new place, in `client.tick` and on the server the real one. Nothing is sent. The same
+  calls from `client.tick`, `update` and `draw`, and `SetTag` from `render`, raised the error.
+  (`SetShapeLocalTransform` was accepted without error; its picture was not told apart from the
+  body's.) Not tested: dynamic bodies, how long an override lasts when a frame skips it, other
+  setters. The way to animate server bodies smoothly without per-tick server calls.
 - Client code can `Spawn`. The handles are **negative** (-593), the entity exists only on that
   machine, and that client can `Delete` it. A body spawned by the host's client half is
   findable from the host's server half (same process); one spawned on the remote client is not.
@@ -473,6 +498,11 @@ teardown.exe, next to each other): `playerhurt`, `playerhit`, `playerdied`, `exp
   static body after `QueryRequire("dynamic")`, after `QueryRejectShape` of its own shape and
   after `QueryRejectBody` of itself, as with no filter (`tools/probe/functions_docs.lua`).
   The Unofficial TD Docs' "respects QueryRequire" did not hold for `"dynamic"`.
+- **A collision layer takes a whole class of shapes out of a query** (measured 2026-12-03,
+  2.2.0): after `SetShapeCollisionFilter(shape, 4, 255)` a plain `QueryRaycast` still hit the
+  shape; with `QueryCollisionMask(255 - 4)` before it, it did not (also together with
+  `QueryRequire("physical")`). One call instead of a `QueryRejectBody` per corpse or prop
+  before every ray. (`QueryRejectBodies(list)` takes a list, too.)
 - `GetVehicleParams(v)` returned exactly `acceleration`, `antiroll`, `antispin`, `damping`,
   `difflock`, `friction`, `spring`, `steerassist`, `strength`, `topspeed` (2026-11-21).
 
@@ -540,6 +570,32 @@ metal cars spawned from XML:
   way to test another mod's prefabs with `spawn` / `run_lua`. An absolute path is refused in
   multiplayer with the same error, the drive letter taken as the mod id
   (`mod 'C' is not listed in mods.available`).
+- **Level XML cannot use another mod's files by id** (measured 2026-12-03, 2.2.0, multiplayer
+  test): `<vox file="<mod id>:path">` logged `File not found data/vox/<mod id>:path` and
+  `<instance file="<mod id>:path">` logged `Could not find prefab: data/prefab/<mod id>:path`,
+  for a built-in mod, a Workshop mod outside the session and the running local mod itself;
+  `<instance file="MOD/x.xml">` worked. Not a matter of the mod being enabled: with the other
+  mod loaded for the session and `mods.available.<id>.active` true, `<instance>` and `<vox>` by
+  id still failed, in the level XML and in a `Spawn` XML string, while `Spawn("<id>:path.xml")`
+  of the same file worked. (Enabled matters for that `Spawn`: above.) A large published co-op
+  mod's developer reports that `<instance>` with an id did work for them (and `<vox>` did not),
+  so a published Workshop mod may behave differently: test it there.
+- **What `Spawn` costs the frame** (measured 2026-12-03, 2.2.0, multiplayer test host, the time
+  between two log lines written before and after the call, four rounds):
+
+  | Spawned | first time | later |
+  |---|---|---|
+  | character prefab (`player/player_sven_lagom.xml`, 55 entities) | 44 ms | 3 to 6 ms |
+  | built-in robot (`robotshowcase` `mech-basic.xml`, 24 entities) | 26 ms | 1.5 to 2.7 ms |
+  | `<script>` of 38 bytes | 9 ms | 1.1 to 1.7 ms |
+  | `<script>` of 734 KB (8000 small functions) | 76 ms | **50 to 65 ms every time** |
+  | 10³ voxbox body | 0.8 ms | 0.5 to 1 ms |
+
+  So assets are cached after the first spawn, scripts are not: **a script's source is loaded
+  again for every instance**, about 75 ms per MB. Give things that spawn often a small script,
+  and put the big code in one long-lived script that manages them all. A large co-op mod
+  measured 130 to 250 ms per enemy that carried its own very large script (reported by its
+  developer); this is the likely reason. Spawn ahead in quiet moments (authoring.md section 18).
 - `GetRopePointPosition` returns nil in the frame the rope was spawned; shape bounds work.
 - **A rope from an XML string** (measured 2026-11-21, 2.2.0, multiplayer test):
   `<rope slack="..." color="r g b"><location pos="a"/><location pos="b"/></rope>`, the two
@@ -659,6 +715,15 @@ The one deletion that crashes is a script deleting its own entity (section 1).
   well as the scaled vox was dynamic, with the voxbox's mass only. Use 0.1 m voxels for
   anything physical; scaled models are fine for static bodies (held tools, decoration,
   client-side visuals).
+- **A scaled `<vox>` has no collision at all** (measured 2026-12-03, 2.2.0, multiplayer test
+  host; a 40 × 40 × 4 masonry platform on a static `<body>` in the level XML, at `scale` 0.5,
+  0.9 and 2, against the same file unscaled): it is drawn, but a dropped box and a
+  teleported player (host on 0.5, joined client on 2) went through it to the ground; a ray
+  with `QueryRequire("physical")` missed it while a plain `QueryRaycast` hit it; `MakeHole`
+  removed nothing and a `Shoot` bullet left its voxel count at 6400 (unscaled: 5509 left).
+  Its collision filter still reads layer 1, mask 255. So scaled voxels are scenery nobody can
+  touch (a horizon ring, held tools); for anything walked on or shot, resample the model to
+  0.1 m voxels.
 - `.vox` axes: vox (x, y, z-up) becomes Teardown (x, y-up, -z).
 - **A `<vox>` without `pos` is centred on its body origin on all three axes**, the height
   included (measured 2026-11-21, 2.2.0, files with only SIZE and XYZI chunks):
@@ -682,6 +747,11 @@ The one deletion that crashes is a script deleting its own entity (section 1).
 
   x and z are centred in every case; `pos` adds to the placement, it does not replace it. The
   object's own transform in the file (`_t`) was 0 0 0 here; a non-zero `_t` was not tested.
+
+- **A polygon `<water>` is drawn for one vertex order only** (measured 2026-12-03, 2.2.0,
+  multiplayer test host): vertices (x z) in the order -4 -4, 4 -4, 4 4, -4 4 drew; the
+  reverse order drew nothing, though `IsPointInWater` was true in both. Positive
+  `sum(x1*z2 - x2*z1)` is the order that draws (the built-in levels use it).
 
 ### Voxscript (measured 2026-11-21, 2.2.0, multiplayer test host and joined client)
 
@@ -1038,6 +1108,17 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
 - Server code can act on any player (`SetPlayerHealth(1, 2)`, `SetPlayerTransform(t, 2)`).
   Client code cannot set player state at all: every `SetPlayer*` and tool function is
   server-only (section 2).
+- **`SetPlayerCharacter(id, p)` changes that player on the calling machine only** (measured
+  2026-12-03, 2.2.0, multiplayer test; client code): called on the host's client half for
+  player 2, `GetPlayerCharacter(2)` read the new id in both host halves and the old one on the
+  joined client; called on the joined client for itself, only the joined client read it. So
+  every client has to call it for every player. `ListKeys("characters")` lists the ids (20
+  here: built-in names such as `parisa`, and `builtin-merlin` style ids for mods; not looked
+  into further). *Reported* by the developer of a large co-op mod: a mod's character id is
+  `<mod id>.<key>`, and the mod id differs between a local copy and the Workshop copy, so send
+  only the key over the network and let each machine build the id; the call sometimes does
+  not take on the first try (they retry every 0.5 s, up to 6 times, checking
+  `GetPlayerCharacter`); do not call it for a dead player; keep keys lower-case letters.
 - `InputDown("usetool", playerId)` is callable from server and client for any player.
 - A standing player's `GetPlayerTransform(p).pos` is about 1 cm below the floor (y = -0.01 on
   a floor at 0): tests against volumes that start exactly at floor level miss the player.
@@ -1137,10 +1218,30 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   include keeps the whole script from loading.
 - **Include paths, measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   probes `playground/script/probeinc_*.lua` spawned into a level):**
-  - Relative paths are resolved against the **top script's folder, also inside included
-    files**. An `#include "inner.lua"` inside a file included from another folder loaded the
-    `inner.lua` beside the top script (an `inner.lua` existed in both folders). A library that
-    includes its own parts by relative path only works where it sits beside the top script.
+  - **A relative path is tried in three places** (re-measured 2026-12-03 with 16 small scripts):
+    the top script's folder, then the including file's folder, then the game's `data/`. So a
+    library can include its own parts by paths relative to itself (the built-in `mpclassics`
+    does), but a file of the same name beside the top script wins. (An earlier note here said
+    only the top script's folder is searched.)
+  - **`data/script/` and `data/script/include/` are not searched, nor is the mod's root:** from
+    `<mod>/world/x.lua`, `#include "common.lua"` and `"player.lua"` failed (`Error loading
+    include: data/common.lua`) while `"script/common.lua"` and `"script/include/player.lua"`
+    loaded (measured 2026-12-03, 2.2.0, multiplayer test; scripts in the level XML, spawned, and
+    inside a spawned prefab). The game's own `data/script/simplerotate.lua` and `heist.lua` use
+    the bare name because `common.lua` sits beside them; **a copy of a game script put in a mod
+    must have its includes rewritten** to `"script/..."`, or it silently never loads.
+  - Two files are called common.lua: `script/common.lua` (defines `clamp` and `math.clamp`) and
+    `script/include/common.lua` (`clamp` only, yet its `smoothstep` calls `math.clamp`, so
+    `smoothstep` needs the first one).
+  - **Includes run first, each file once, each as its own chunk:** a global the top script sets
+    above the `#include` is still nil in the included file, and a `local` at the top of an
+    included file is not visible outside it. Two `#include`s of one file ran it once. The
+    quotes may be left out (`#include twice.lua`).
+  - **A missing include keeps the whole script from loading**, also when it is missing from an
+    included file or stands in a comment at the start of a line (log: `Error loading include:
+    data/<path> from: <file>`). An indented, unquoted `#include this file ...` in a comment did
+    no harm, and a large mod's indented `#include` of a file that does not exist does not
+    either, so probably only lines that begin with `#include` count (not isolated).
   - `..` works and may leave the mod: `#include "../../<other mod folder>/x.lua"` from
     `<mod>/script/` loaded another local mod's file (through junctions too: the path is
     resolved as a string under `Documents/Teardown/mods`).
@@ -1163,6 +1264,12 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   the client still joined, but its copy of the including script did not load at all (no HUD,
   no client half); host fine. Client log: `Script not found: <path>` and `Error loading
   include: <path> from: <including file>`.
+- **Timing a piece of script** (there is no `os.clock`): log lines carry the frame number and
+  the session time in microseconds (`13806 00:04:12.345678 ERROR ...`), and a `LoadSound` of a
+  missing file writes one at once. `LoadSound("MOD/mark_a.ogg")` before and
+  `LoadSound("MOD/mark_b.ogg")` after the call, unique names per run, then subtract. Good to
+  about 0.1 ms; log_0.txt is written in 4 KB blocks, so log a few hundred filler lines before
+  reading it. (Used 2026-12-03 for the `Spawn` costs, section 5.)
 - `LoadSound` on a missing file logs `Couldn't find sound bank <full path>` (paths of 600+
   characters survive). `LoadSound` called by the **server** half is replicated: every joined
   client loads the same sound, also players who join later.
@@ -1267,6 +1374,18 @@ compared with Lua versions over 200 to 1500 random cases):
   file changed between the host's start and the client's late join) was not kicked and ran the
   changed code while the host ran the original. Whether real Steam sessions check or fetch
   required Workshop items for joining players was not tested.
+- **Host and client talk over local TCP** (port 8000, on one of the PC's own addresses; seen
+  with `netstat`, 2026-12-03), not Steam's networking: no latency, no bandwidth limit. So the
+  test cannot show a network backlog (joiner ping of seconds, described in authoring.md
+  section 18); only a real session can. Bytes are not measurable without administrator rights
+  (process I/O counters do not count them; TCP segments per second rose from about 255 to 375
+  with any change per tick, one shared field or 210 moved bodies alike). The engine has
+  a network statistics display ("Msg: %f kB/s", "Rep: %f kB/s", "Body: ...", "Packets",
+  "Roundtrip latency" among its strings); how to open it is not known. F9 is reported to show
+  ping in a normal session; in the test windows it showed nothing, on the host and on the
+  client (tried twice, 2026-12-03).
+- Keys of the test windows (their F6 "Info" list): F7 moves the keyboard and mouse to the next
+  client, F8 switches which client is audible, **F4 closes all clients**.
 - Client join states in the host log: CONNECTING, CONNECTED, MODS_SYNCING, MODS_SYNCED,
   LOADING, LOADED, DETERMINISTIC_SYNCING, INITED, REPLICATION_CAUGHT_UP, PLAYING.
 - Villa Gordon: host in play after ~15 s, client in after ~25 s. A heavy mod: minutes.
@@ -1609,6 +1728,12 @@ its own account. Facts it relies on that matter for mod work:
     bone's local frame worked.
   - `invisible` shapes still carry other bodies: NPCs climbed each other's invisible hit
     bodies (one reached 208 m) until their ground raycasts rejected those bodies.
+
+- *Reported* by the developer of a large co-op mod (notes received 2026-12-03, not measured here):
+  a quicksave keeps bodies a script spawned while the script's Lua state starts fresh, so they
+  tag everything they spawn with a generation number and delete what does not match after a
+  load. Our own quick load (section 1) saw a spawned script keep its handle and keep ticking,
+  which does not settle whether its variables survive.
 
 ## 13. Extending this knowledge
 

@@ -42,6 +42,14 @@ wrong guess often fails silently, and each look at the result can cost a level r
    `dump_game` (bridge.md, "It crashed, hung or got slow").
 5. Repeat. Batch what you can: one `batch` call with several actions costs one round trip.
 
+**Check the scripts before starting the game:** `check_mod` (a tool of the server; also
+`python -I tools/check_mod.py <mod folder>` in the Teardown-MCP repository) reads the whole mod in
+seconds and finds wrong-side calls, player calls
+that mean the host, unsynced keys, undefined functions, missing includes and more; `run`
+also plays every script in a mock engine with a host and two joining clients. Run it after each
+round of edits, and write tests for the multiplayer logic with the mock
+(`tools/mock/README.md`; needs a Lua 5.1 interpreter).
+
 Prefer measuring to reasoning. `run_lua` takes a `file` (absolute path, forward slashes): write
 a small Lua file that returns what you want to know and run it, instead of long inline code.
 
@@ -71,7 +79,9 @@ The engine logs `<fn> is not available in client script` (or `server script`) an
 that half of the calling script for the rest of the scene. `pcall` reports success. The script
 just goes quiet. So before you write or run a call, check its side in
 `references/api-index.md`. The bridge blocks the known cases in its own code and returns a
-normal error naming the right side, but your mod's scripts have no such guard.
+normal error naming the right side, but your mod's scripts have no such guard: read the error
+list `reload_scene` and `mp_test_start` return, and call `script_errors` after playing. It names
+file, line, side and how the code is reached.
 
 If a half of the bridge itself stops answering, the error message quotes the log line. Recover
 with `reload_scene` from the other half (`side: client` or `server`), or
@@ -99,7 +109,8 @@ too: a script that checks `GetBool("level.<mod>.<flag>")` can be driven with `re
   on that client and reaches nobody.
 - **Clients cannot modify entities the server created** (`SetBodyTransform`, `SetTag`,
   `SetLightEnabled`, ...): that one does raise an error, "invalid attempt to access server
-  authored entity from client script". A client can `Spawn` its own entities; they get negative
+  authored entity from client script", except that `client.render` may move server bodies and
+  shapes for drawing on that machine (quirks.md section 5). A client can `Spawn` its own entities; they get negative
   handles and exist only on that machine. The host's server half sees the host's own ones,
   among them every player's character model: a server loop over `Find*("", true)` that moves
   or deletes things must skip handles below 0.
@@ -113,7 +124,8 @@ too: a script that checks `GetBool("level.<mod>.<flag>")` can be driven with `re
   (the bridge itself, say).
 - **Two ways to crash the game outright:** a script deleting its own entity inside its own
   callback, and `Constrain*` called from `server.tick` instead of `server.update`.
-- **No API calls at a script's top level** (while the file loads): only inside callbacks.
+- **Most API calls fail at a script's top level** (while the file loads): registry reads,
+  parameters, `GetTime` and vector math work there, entities, players and sounds do not.
 - **Vectors, quaternions and transforms are plain Lua tables** (`v[1]`, `v[2]`, `v[3]` for
   x, y, z; `t.pos`, `t.rot`). `a = b` makes `a` the same table, so changing one changes
   both: copy with `VecCopy`, `QuatCopy` or `TransformCopy` (official tutorial, part 4).
@@ -159,6 +171,16 @@ too: a script that checks `GetBool("level.<mod>.<flag>")` can be driven with `re
   player sees that picture (in sync, operated by any player). For displays made of `DrawSprite` quads instead
   (authoring.md section 5): no two sprites may overlap, and keep 10 cm or more of air between
   a sprite and any voxel face behind it.
+- **A scaled `<vox scale=...>` has no collision:** players, bodies, bullets and holes pass through
+  it. Scenery only; anything touched needs 0.1 m voxels (quirks.md "Materials and .vox files").
+- **In server code a player function without an id is the host:** `GetPlayerTransform()`,
+  `InputPressed("x")`. It works in solo and breaks for everyone else; pass the id.
+- **Spawning has a price:** a prefab's first spawn costs far more than later ones, and a script's
+  source is loaded again per instance (about 75 ms per MB). Spawn ahead, keep per-entity
+  scripts small (quirks.md "Spawn and prefabs").
+- **Do not move server bodies every tick for looks, and do not rebuild `shared` tables:** each
+  change goes to every client. Animate on clients, write changed fields in place
+  (authoring.md section 18).
 - **`ServerCall` does not say who called.** The player id is an ordinary argument any client
   can fake, so `IsPlayerHost(p)` on it proves nothing. For host-only actions let the host's
   client half write a registry key its server half reads; for per-player rights use a token
@@ -194,6 +216,9 @@ something new (see "Extending this knowledge" there).
   property tooltips with defaults, and every element and attribute the game's 1100+ XML files
   use, with counts and example values. Grep an attribute here before inventing one. Missing?
   Run `python -I tools/gen_xml_reference.py` in the Teardown-MCP repository.
+- `tools/check_mod.py` (static checks, `--list` explains them) and `tools/mock/` (mock engine for
+  tests without the game: host, joined clients, late joins, real `shared` / registry / call rules)
+  in the Teardown-MCP repository.
 - Tools in the Teardown-MCP repository `tools/` for making assets without an editor:
   `vox.py` writes `.vox` models with materials by name (glass, emissive, named objects);
   `td_anim.py` writes and reads animation files (skeleton and clips) for `<animator>`.
@@ -206,7 +231,9 @@ something new (see "Extending this knowledge" there).
   a wheeled vehicle from XML, server logic with client presentation, HUD and world-space UI,
   camera, weather, shooting, joints and triggers, a custom hand tool, a clickable menu, screens that work in multiplayer, finding and fixing what costs frame time, and the mod's own
   files (info.txt, options.lua, spawn.txt, multiplayer level tags, palette and materials,
-  skybox, sounds, depending on another mod), models built by script, and animated models.
+  skybox, sounds, depending on another mod), models built by script, animated models, and
+  lessons from a large co-op mod (section 18: read it before designing anything with many
+  enemies, waves or online play).
   Read it before writing a new script, prefab, model or level.
 - `references/quirks.md` - measured engine behaviour: script model, wrong-side calls, registry
   and `shared` propagation, entities and handles, files and the Lua sandbox, logs, the

@@ -5,6 +5,7 @@ tools/probe/ (see tools/probe/README.md). Shared by gen_api_index.py and fetch_o
     side("SetBodyTransform")  # -> "server"
 
 Values: "" (server and client), "server", "client", "draw" (only inside client.draw),
+"server*" / "client*" (not probed; the official docs' SERVER ONLY / CLIENT ONLY tag),
 "internal" (mods cannot call it), "missing" (documented, not in the game), "untested".
 """
 import json, os
@@ -18,10 +19,18 @@ MEANING = {
     "server": "server only (from client code the engine stops the client half of the script)",
     "client": "client only (from server code the engine stops the server half of the script)",
     "draw": "only inside client.draw() (nil everywhere else)",
+    "server*": "server only by its official tag (not probed)",
+    "client*": "client only by its official tag (not probed)",
     "internal": "internal: raises \"function is only for internal usage\"; mods cannot use it",
     "missing": "documented but not present in the game",
     "untested": "not probed (destructive, session-level, or engine helper)",
 }
+
+
+# Functions the probes left out (destructive or session-level) that carry an official tag.
+OFFICIAL_SERVER = set("SetEnvironmentDefault RespawnPlayer RespawnPlayerAtTransform DisablePlayerInput "
+                      "DisablePlayer".split())
+OFFICIAL_CLIENT = set("SetPlayerCharacter InputClear InputResetOnTransition".split())
 
 
 def _words(name):
@@ -34,6 +43,12 @@ def _returns(name):
     if not os.path.exists(path):
         return None
     return json.load(open(path))[0]["data"]["returns"][0]
+
+
+def load_ok():
+    """Functions callable while a script file loads (tools/probe/load_ok.txt); the others tried raised
+    "Calling the X API function before init is not supported"."""
+    return _words("load_ok.txt")
 
 
 def load():
@@ -67,6 +82,10 @@ def load():
             return "client"
         if name in server_only:
             return "server"
+        if name in OFFICIAL_SERVER:
+            return "server*"
+        if name in OFFICIAL_CLIENT:
+            return "client*"
         if name.endswith("CPP") or name in skipped:
             return "untested"
         return ""
