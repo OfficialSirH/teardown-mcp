@@ -173,6 +173,8 @@ items are listed at the end. Re-measure after a game update: the probes are in
   version 1 screen script, works in co-op too.) A `<screen>` with no script logs `Script not
   found: data` each time one spawns. A screen is deleted together with the shape it sits on.
   Screens drawn from sprites instead: "World-space sprites" (section 5).
+  What a screen costs (dedicated-server project, 2026-12-04, 2.2.0, test exe, playground, one client; from the traffic, reported): its picture goes out as the change since its last UI
+  commands, about 9 times a second and up to every frame, 30 to 130 bytes each.
 - **`GetScriptId()`** is undocumented (not in `script_defs.lua`) and returns the calling
   script's own entity handle.
 - **A script that deletes its own entity inside its own callback crashes the game** ("General
@@ -392,6 +394,10 @@ client = player 2.
   particles, a light and a line every tick as without; the game's network traffic does not
   show there (probably carried by Steam's networking). What follows is reasoned from the
   replication above, not measured in bytes.
+- **Measured later in the traffic** (dedicated-server project, 2026-12-04, 2.2.0, test exe, playground, one client; from the traffic, reported): drawing calls made in the server half
+  (`DrawSprite`, `PointLight`, `DrawLine`, `DebugLine`, `DebugCross`, `DrawShapeOutline`,
+  highlights and the like) are sent every frame for as long as they are called. Draw in the
+  client half when the client knows what to draw.
 
 ### Registry switches the game reads (measured 2026-11-21, 2.2.0, multiplayer test host)
 
@@ -414,6 +420,34 @@ the key, so a script must set it every tick (a probe did: `playground/script/pro
 `""` is true in Lua. With the playground's content mode running, `level.sandbox` was false
 though `sandbox.lua` was loaded (2026-11-21). A level that wants sandbox rules in its own
 game mode has to do that work itself.
+
+### Read from the engine's code, not verified in game
+
+Read by the dedicated-server project from `teardown_modtest.exe` (build 0x6afda615, 2.2.0) on
+2026-12-04. None of this was tried in the game: measure before relying on it.
+
+- `SpawnLayer` takes a 6th argument, a colour (`Vec(r, g, b)`): the `.vox` loader tints the
+  file's `$TINT` layer with it, and only looks for that layer when a colour is given. It is
+  replicated with the spawn.
+- Registry keys the engine reads or writes: `game.player.picking` (the player points at a shape
+  within reach), `game.player.cangrab` (that shape can be grabbed),
+  `game.tool.shotgun.spread` / `.playerDamage` / `.falloffDamage` / `.falloffStart` (read by
+  `Shoot(..., "shotgun")`), `game.fire.maxcount` (clamped to 10 .. 4096), `game.fire.spread`
+  (clamped to 1 .. 10).
+- `SetVehicleParam` knows two parameters beyond the official ten: `smokeintensity` and
+  `brokenthreshold` (order: spring, damping, topspeed, acceleration, strength, antispin,
+  antiroll, difflock, steerassist, friction, smokeintensity, brokenthreshold).
+  `SetVehicleEngineHealth` (undocumented) sets a separate engine health that is replicated
+  with the vehicle parameters. `SetPlayerColor` is replicated with the player state.
+- Property names (`GetProperty` / `SetProperty`): bodies `dynamic`, `desc`, `mass`, `transform`,
+  `velocity`, `angVelocity`, `active`, `friction`, `frictionMode`, `restitution`,
+  `restitutionMode`; joints `type`, `size`, `rotstrength`, `rotspring`, `collide`, `limits`,
+  `iklimits`, `sound`, `autodisable`, `slack`, `strength`, `maxstretch`, `color`, `stretch`,
+  `restdist`. Which of them can be set was not read.
+- A fire starts with a life value of 10 and burns a hole once. Rockets from `Shoot(...,
+  "rocket")` fly at 20 m/s.
+- The engine's own world sounds always register their volume (what `PlaySound`'s
+  `registerVolume` does for a script's sound).
 
 ### Engine events (`GetEventCount` / `GetEvent`)
 
@@ -678,6 +712,14 @@ The one deletion that crashes is a script deleting its own entity (section 1).
 - *Observed* by the skill-test session (2026-11-28, not isolated): right after `MakeHole` in
   the same server call, `GetShapeVoxelCount` of the hit shape returned 0; a later call read 24.
   Read voxel counts after holes in a later tick.
+- **`ExtrudeShape` fills only cells inside the shape's grid** (dedicated-server project,
+  2026-12-04, 2.2.0, test exe, server call, reported): on a full 10 x 10 x 10 box it showed no
+  change; after `ResizeShape` to 10 x 16 x 10, `ExtrudeShape(shape, 5, 9, 5, 0, 1, 0, 2, "exact")`
+  made voxel 5, 10, 5 wood (`"material"` did too). `"geometry"` was not settled.
+- `MergeShape` on one of two touching boxes of a body returned the other shape's handle, as the
+  official text says; without a neighbour, its own (same source). Go on with the returned handle.
+- `AddSnow` (undocumented) returned false in every try (same source: rain 0, box top, ground, local,
+  world and voxel points, also with the environment's snow amount set). No working call is known.
 
 ### Materials and .vox files
 
@@ -1105,6 +1147,47 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   - Two calls in the same tick return the same list (the include's `PlayersAdded()` /
     `PlayersRemoved()` just wrap these two, and reported the same ticks).
   - **Player ids are not reused:** the client that rejoined became player **3**.
+- **`GetPlayerYaw` / `GetPlayerPitch` on the host for a joined client come in steps**
+  (dedicated-server project, 2026-12-04, 2.2.0, test exe, playground, one client, one run; set on
+  the host with `SetPlayerTransform` and `SetPlayerPitch`; the rule checked by calculation): yaw in
+  6284 steps a turn (0.0573 degrees; set 0 / 45 / 90 / 180 / 270, read 0.000 / 45.029 / 90.000 /
+  -180.000 / -90.000), pitch in steps of 0.001 rad (set 30 / -30 / 60, read 30.023 / -30.023 /
+  59.989). Compare angles with a tolerance (0.1 degrees), not for equality. Not verified: a
+  player turning by mouse, pitch beyond 60, the normal game.
+- **What the host sends to clients** (dedicated-server project, 2026-12-04, 2.2.0, test exe,
+  playground, one client; from the traffic between the two test windows while one scripted call
+  at a time ran; reported, not repeated here; other levels, more clients and the normal game not
+  tried):
+  - **Values are rounded on the way:** player positions to 1 mm, body positions to a 0.1 mm unit
+    (about 0.4 mm after float rounding), body velocities to 0.001 m/s up to 20 m/s (plain floats
+    above); player health is rounded too. Do not compare host and client values for equality.
+  - **Bodies:** each active body is updated about once per frame; one put to sleep gets a final
+    update. So many moving bodies cost traffic, sleeping ones do not.
+  - **Nothing was sent** for `SetPlayerRegenerationState`, `SetBodyGravityScale`, or
+    `SetShapeBody` to body 0 or an invalid body, and no message of its own for
+    `SetVehicleHealth(v, 0.75)` (one try). What the client does with them was not checked: if a
+    client script needs such a value, send it yourself.
+  - **`SpawnParticle` from the server reaches clients with limits:** radius and drag up to 10 (20
+    became 10), stretch -10 to 10, rotation and gravity -100 to 100, emissive up to 32 (derived),
+    colour, alpha, sticky and collide in 1/255 steps, lifetime in 0.01 s steps; interpolation
+    constant, linear, smooth, easein or easeout.
+  - **`SetVehicleParam` sends all of the vehicle's parameters on every call:** call it on a
+    change, not every tick. `topspeed` is given in km/h and kept in m/s (50 became 13.89).
+  - **`shared`:** changing a number sends only the number; adding a key, or removing one by
+    setting it to nil, sends the table's key list again. Keep the key set fixed and change values.
+  - **A vehicle made with `Spawn()` sends no state of its own:** clients build it from the same
+    XML. Its first `SetVehicleParam` sends all its parameters, seats included. A
+    `brokenthreshold` attribute on a spawned `<vehicle>` did not change the value sent (0.7
+    without wheels, 0.5 with); what the engine does with it was not checked.
+  - *Seen once:* `SetPlayerAnimator(a, 2)` with an animator from
+    `Spawn("<instance file='player/player_bjorn.xml'/>", t)` about 20 m from player 2 made that
+    player's position and velocity jump right after (about 40 m/s for a moment). Not repeated.
+  - Not sent either: a light's angle and penumbra. `<body>` friction and restitution did not show
+    in the body state that is sent.
+  - **`Shoot`:** strength and range showed only in what a bullet's hit does; player 0 was sent as
+    player 1 for bullet, gun, tank, bomb, shotgun and rocket; a rocket's damage is 1.5 x strength.
+  - **A client sends its actions and raw key codes to the host each frame**, with pressed, held
+    and released flags.
 - Server code can act on any player (`SetPlayerHealth(1, 2)`, `SetPlayerTransform(t, 2)`).
   Client code cannot set player state at all: every `SetPlayer*` and tool function is
   server-only (section 2).
@@ -1112,7 +1195,8 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   2026-12-03, 2.2.0, multiplayer test; client code): called on the host's client half for
   player 2, `GetPlayerCharacter(2)` read the new id in both host halves and the old one on the
   joined client; called on the joined client for itself, only the joined client read it. So
-  every client has to call it for every player. `ListKeys("characters")` lists the ids (20
+  every client has to call it for every player. (The traffic agrees: the call sent nothing of its
+  own to other machines, from the host or the joined client; dedicated-server project, 2026-12-04.) `ListKeys("characters")` lists the ids (20
   here: built-in names such as `parisa`, and `builtin-merlin` style ids for mods; not looked
   into further). *Reported* by the developer of a large co-op mod: a mod's character id is
   `<mod id>.<key>`, and the mod id differs between a local copy and the Workshop copy, so send
@@ -1211,7 +1295,8 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   relative paths fail ("No such file or directory"); `MOD/` is only understood by engine
   functions and `#include`.
 - `HasFile("MOD/x")` checks the disk live. Absolute paths fail there too, and
-  `Spawn('<script file="C:/...">')` loads nothing. From another mod's script (the bridge's
+  `Spawn('<script file="C:/...">')` loads nothing (the traffic showed why: `data/script/` is put in
+  front of the absolute path; dedicated-server project, 2026-12-04). From another mod's script (the bridge's
   `run_lua` included) `MOD/` is that other mod; to make a mod spawn its own files on request,
   give it a hook such as a registry key it polls (`level.<mod>.request = "MOD/x.xml"`).
 - `#include` is resolved by the engine before Lua runs, relative to the script; a missing
@@ -1319,6 +1404,12 @@ compared with Lua versions over 200 to 1500 random cases):
   exit (it stayed empty during single-player play; the Teardown-PhysX project says the same).
   The live log is in the engine profiler's Log window. Multiplayer test: `log_0.txt` (host),
   `log_1.txt` (client), written in 4 KB blocks while running, so the newest lines lag.
+  **On a quiet host that lag is long** (measured 2026-12-03, 2.2.0): a client's death logged at
+  52.6 s of game time reached the file 39 s later, right after a bridge reply, and without the
+  bridge mod the file was still empty after 70 s of running. An empty or old log does not mean
+  nothing happened; the last lines of a host that died may be missing (not tested).
+  `script_errors` and `read_log` after a `ping` see what came before the ping (a bridge reply
+  fills a block); `script_errors` pings by itself, `read_log` does not.
 - `log_sentry.txt`: the log of the last session that crashed, written by the crash handler at
   the crash (with line numbers, session time, level and tags such as `[NoTag|Network]`).
 - Logged with script path and line: wrong-side calls, missing prefabs / sounds / vox files,
@@ -1349,6 +1440,36 @@ compared with Lua versions over 200 to 1500 random cases):
   deleting shapes in the same server tick several times within two minutes; that joined
   client died (0xC0000005, no dump) about 1.5 min later, right after a prefab with scripts was
   spawned. Cause not isolated: delete test entities in a later tick.
+- **Late joins to a heavy mod's host crashed the client once its world had changed** (dedicated-
+  server project, 2026-12-03 / 04, 2.2.0, test exe, host idle and hidden; client and host logs
+  read here). Joins to the same mod, one try each:
+  - at 1 min, world as at the start (116 bodies, 9641 shapes): in play, no error;
+  - at 10 min, 480 bodies, 10232 shapes: dead 1.4 s after LOADED;
+  - at 55 min, about 2700 bodies, 13600 shapes: dead 3.9 s after LOADED.
+
+  Both died in DETERMINISTIC_SYNCING with 0xC0000005 and no crash report, and both logs end in
+  `shape is null in handlePaint` lines (78 and 43, most in the last two frames logged; the log is
+  buffered); the join that worked had none, and the host logged none. World changes and host
+  age are mixed up here (the counts began to change at about 450 s), other mods and the normal
+  game were not tried, and what crashes is not known; that replayed history refers to shapes the
+  joiner does not have is a guess. Memory is an unlikely cause (3.0 GB free before the 10 min
+  join; the 1 min one worked with 0.85 GB).
+  A join to a small world changed by script worked (2026-12-04, playground; spawned, holed, painted
+  and exploded shapes, two boxes deleted; one try, reported): no `handlePaint` line, pending
+  batches 2, 1, 0. So painting a shape that is deleted later was not enough to crash there.
+  Test late joins after the world has been changed for minutes, not only right after the start.
+- **Is a joining client keeping up?** Its log has `Time limit: ...` and `deferred messages
+  handled: N ; pending batches: M ; time: T` each frame. In the join that worked M peaked at 3
+  and was 0 after 1.07 s. In the 10 min join it stayed at 3 to 4 while N jumped to 600 to 1200
+  just before the crash; in the 55 min join it only rose (1 to 157) and the engine raised the
+  time limit with it (0.02 to 0.09 s a frame). So a pile-up is not needed for the crash.
+- *Observed once, not reproduced:* a joined client crashed (0xC0000005) 5 ms after it was sent
+  the session's first `SpawnExplosive` on a dynamic body, late in a long session; a fresh world
+  with the same calls did not crash (dedicated-server project, 2026-12-04, playground).
+- **A world can grow while nobody plays** (same run, 60 minutes, one player): bodies 112 to
+  2700, shapes 9633 to 13572, private memory 3.3 to 4.5 GB, CPU 129 to 211 % of a core; the
+  game clock kept 98.7 % of real time and no bridge call failed. The mod's own spawning was not
+  ruled out. For long runs, count `FindBodies` / `FindShapes` over time.
 - *Observed:* a sound loop started by the server reached a client as the host's absolute
   path (`Couldn't find sound loop: C:/Program Files (x86)/...` on a client whose mod was on
   another drive). Clients with the mod in another Steam library may not hear such loops.
@@ -1365,6 +1486,12 @@ compared with Lua versions over 200 to 1500 random cases):
   arguments make the host drop all but the first, authoring.md section 13) and `-half_screen 2 -mod_test_client -logfile <appdata>/log_1.txt`.
   They start without the main game running. The MCP server sets `SteamAppId=1167630` in their
   environment; whether that is required was not checked.
+- **Test window gone about 1.4 s after the start with exit code 0x35 (53): check that Steam is
+  running** (dedicated-server project, 2026-12-04, 2.2.0: 6 starts of 6 with Steam closed; the
+  same start worked after Steam was started). Steam's `logs/bootstrap_log.txt` shows Steam launched
+  49 s after its shutdown with `steam://run/1167630//` and the test host's own arguments, so the
+  exe probably asks Steam to start it again. `SteamAppId` is set by that project's starter
+  too (read in its source), so it does not replace a running Steam.
 - The host hashes each mod's folder and compares with the client ("Calculated hash for mod").
   A file that changes in a mod folder during start-up gets the client kicked: host log
   `Detected mod mismatch, will kick player`.
@@ -1374,16 +1501,71 @@ compared with Lua versions over 200 to 1500 random cases):
   file changed between the host's start and the client's late join) was not kicked and ran the
   changed code while the host ran the original. Whether real Steam sessions check or fetch
   required Workshop items for joining players was not tested.
+- **A mod the test exe cannot resolve starts without an error** (dedicated-server project,
+  2026-12-03 / 04, 2.2.0, reported; seen with Workshop ids, two levels): the level loads by its
+  path with no mod, `MOD/` becomes `/` (in one, `Could not find prefab: /levels/...` and a level
+  with 25 bodies), and the host still reaches PLAYING. The sign in the host log is the missing
+  line `Loading level from mod: <name> (<id>)`: it was in all 8 saved host logs of starts with a
+  known mod (local and built-in). A local copy of the same mod worked. A later change to one of
+  the game's own levels (`Loading: data/bin/hub10.bin`) has no such line either, so look at the
+  first load only.
+- **An endless Lua loop on the host** (same source, one run, playground): Windows reported the
+  hidden window as hung (the time was not measured), and the host was killed. Whether the engine
+  ever stops such a script by itself was not tried.
+- **A test client closes by itself when its host process is killed** (same source, one run):
+  within 2 s.
+- **Three test windows** (a host and two clients) were not shown to work: the one try, with
+  563 MB of memory free and the second client started by hand and minimized, ended with that
+  client's access violation after 5 s and an empty log; cause not told apart.
 - **Host and client talk over local TCP** (port 8000, on one of the PC's own addresses; seen
   with `netstat`, 2026-12-03), not Steam's networking: no latency, no bandwidth limit. So the
   test cannot show a network backlog (joiner ping of seconds, described in authoring.md
   section 18); only a real session can. Bytes are not measurable without administrator rights
   (process I/O counters do not count them; TCP segments per second rose from about 255 to 375
-  with any change per tick, one shared field or 210 moved bodies alike). The engine has
+  with any change per tick, one shared field or 210 moved bodies alike). Through a local relay
+  (dedicated-server project, 2026-12-04, 2.2.0, one run of 109 s, playground, host and one
+  client, reported): 2.3 to 3.1 KB/s each way idle, 9.3 KB to the client in the join's busiest
+  second, and one `Explosion` took host to client from about 2.5 to 4 to 5.7 KB/s for about
+  10 s. The client takes the first of the PC's addresses (there the WSL adapter's); an address
+  after `-mod_test_client` is ignored. The engine has
   a network statistics display ("Msg: %f kB/s", "Rep: %f kB/s", "Body: ...", "Packets",
   "Roundtrip latency" among its strings); how to open it is not known. F9 is reported to show
   ping in a normal session; in the test windows it showed nothing, on the host and on the
   client (tried twice, 2026-12-03).
+- **The test host listens on every network interface** (0.0.0.0:8000, measured 2026-12-03, 2.2.0),
+  not only on this PC. If Windows Firewall allows `teardown_modtest.exe` inbound on the current
+  network type (the first start asks), other PCs on that network may be able to reach a running
+  test; not tried. The test itself needs no inbound rule from other PCs, so the rule can be off
+  (not tested with it off).
+- **Run one test host at a time:** two started together both listened on port 8000 without an
+  error (measured 2026-12-03; which one a client reaches was not tested), and 16 GB of RAM fell
+  to 0.9 GB free.
+- **A hidden or minimized host window keeps running** (measured 2026-12-03, 2.2.0, Villa Gordon,
+  hidden with `ShowWindow` from outside): ticks, bridge commands, a client's join, the client
+  being killed and a rejoin all worked. It saves little: GPU use stayed about the same and CPU
+  fell somewhat (the frame rate moved with the laptop's power state, so no finer numbers). One
+  host took about 2.2 GB of working set, 5.5 GB private and 2.9 GB of video memory.
+- **What rendering costs a host, and smaller windows** (measured 2026-12-03, 2.2.0, test exe,
+  Villa Gordon, idle host alone, RTX 4070 laptop): `-quarter_screen 1` opens a 1280x745 window,
+  2.1 to 2.5 ms of GPU per frame against 5.6 to 7.3 ms (one sample 3.5) at 2560x1600, with 0.6 GB less memory and 0.6 GB
+  less video memory. `-gfxapi opengl` works; an unknown name logs `Unsupported graphics API` and
+  goes on with D3D12. `-gpuadapteridx` picks the adapter (there, 1 was the integrated GPU: 18
+  FPS at 2560x1600). Writing `options.gfx.renderscale` from a client script did not take (read
+  back 100). What caps the frame rate is not known.
+- **The profiler's CPU total is not the process's CPU:** in the same setting the process used
+  114 % of a core, most of it outside the profiler's total (what it is, is not known). Of the
+  total, Rendering was 16 to 17 %, Screen 11 to 12 %, the two script rows 37 to 40 % (two 8 s
+  readings whose totals differed 1.8 times).
+- **Do not compare runs on FPS alone:** the same kind of start of a hidden or idle host gave 54
+  to 129 FPS at 2560x1600 and 140 to 162 at quarter size. Windows' per-process GPU counter once read 3.8 % while nvidia-smi showed 40 %.
+- **A killed client stays in the host's player list for a moment:** a ping sent at once after
+  `mp_test_stop` `client_only` still listed it as ready; in another run it was gone 0.7 s after
+  the kill (measured 2026-12-03, two runs). The host's TCP connections on port 8000
+  (`GetExtendedTcpTable`, no administrator rights) showed the client gone after 0.6 s.
+- A host killed while hidden and started again was back in play after 17 s, and a client joined
+  it (measured 2026-12-03, Villa Gordon).
+- While the map (Tab) is open, `InputPressed` sees nothing (dedicated-server project, 2026-12-04,
+  one try in the playground): close it before testing keys.
 - Keys of the test windows (their F6 "Info" list): F7 moves the keyboard and mouse to the next
   client, F8 switches which client is audible, **F4 closes all clients**.
 - Client join states in the host log: CONNECTING, CONNECTED, MODS_SYNCING, MODS_SYNCED,
@@ -1417,6 +1599,19 @@ compared with Lua versions over 200 to 1500 random cases):
 - `Restart()` works from server code and from the host's client code. Scripts are reloaded
   from disk. `level.*` registry keys and spawned entities are gone afterwards; `savegame.*`
   keys stay.
+- **`Restart()` and `StartLevel()` with a client in the multiplayer test**: the client went
+  through the whole mod sync and loading again, as at a join, and both players kept their
+  numbers (dedicated-server project, 2026-12-04, 2.2.0, test exe, playground, one client; from the traffic, reported).
+- **`StartLevel` with an absolute path loads an empty level:** `StartLevel("id", "C:/.../main.xml",
+  "layerb", true)` was sent as `data/level/C:/...` (same source). `MOD/` paths were not tried.
+- **Do not call `Menu()` in the multiplayer test:** on the host both windows went black and
+  stayed so, both players went back to "connected" and the host kept sending menu state (same
+  source; probably because the test exe has no menu to go to, a guess). Restart the test.
+- A client that quits through its own pause menu sends nothing first: the host only sees it
+  leave (same source).
+- A quicksave in the multiplayer test wrote `quicksavesession1.bin` and `quicksavesession3.bin`
+  next to the savegame (the numbers matched player ids, a guess) and left `quicksave.bin` as it
+  was; after a restart of the test they were gone, by what was not checked (same source).
 - Single-player: no script callback runs in the pause menu or the main menu (not `draw`
   either), and `GetTime()` does not advance while paused, so nothing can be done from a script
   to leave them. **Except `client.render`** (measured 2026-11-21, 2.2.0, MCP Playground): over
