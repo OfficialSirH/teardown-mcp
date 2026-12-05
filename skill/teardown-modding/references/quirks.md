@@ -1801,6 +1801,13 @@ Longa level with gore NPCs; `profiler_read` / `profiler_ab`):
   builds with `tools/port_names.py`. Ported to 0x6afda5ed, the Nov 19 crash has the same chain
   as the Nov 17 ones (GameTick > SceneUpdate > PhysicsUpdate > ... > ShapeInterpTransform): the
   same crash, still there after the update.
+- With the larger tables of 2026-12-05 (README "Function names"; found by reading the saved
+  code, not at run time) the Nov 19 and Nov 20 stacks (0x6afda5ed) read: PhysicsUpdate >
+  VehiclesPhysicsUpdate > VehiclePhysicsUpdate > ShapeInterpTransform > TransformMul > QuatMul,
+  which faults reading the first quaternion. TransformMul and QuatMul are read from their code;
+  the two vehicle names are *guessed* (they sit among the Vehicle and Wheel methods, read the
+  vehicle properties `passive` and `customhealth`, and are called once per physics update). So
+  the shape whose transform was freed was being moved by a vehicle's update.
 - `teardown_modtest.exe` (the multiplayer test) is a separate build of its own (0x6afda615 next
   to teardown.exe's 0x6afda5ed) and has its own table.
 - *Observed* in a large mod port, single-player and multiplayer: the same class of crash,

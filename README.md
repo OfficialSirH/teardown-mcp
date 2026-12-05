@@ -100,7 +100,8 @@ dbghelp), so they work while the game is hung, paused or gone. `crash_report` re
 own crash reports in `%LOCALAPPDATA%\Teardown\crash\`. Engine function names come from
 per-build tables in `server/names/` (`<exe>-<PE timestamp>.tsv`), used only for exactly that
 exe and build. The first is [Teardown-PhysX](https://github.com/slopkhayzo/Teardown-PhysX)'s
-reverse-engineered table for teardown.exe 0x6ae468bd (MIT); the others are ported from it.
+reverse-engineered table for teardown.exe 0x6ae468bd (MIT); the others are ported from it and
+add names found here (see "Function names" below).
 
 ### Keep a copy of each build's code
 
@@ -135,12 +136,48 @@ changed functions that stayed in place, and carries a name over only when the al
 holds. `--expect
 OLD:NEW` checks pairs of return addresses known to match (the same crash stack in a report from
 each build); `--write` refuses when one fails. On the 0x6ae468bd to 0x6afda5ed update: 95% of
-functions aligned, 89 of 105 names ported, 8 of 8 crash-stack pairs right (function tables only:
+functions aligned, 89 of 105 names ported (95 since leaf functions are ported too), 8 of 8 crash-stack pairs right (function tables only:
 no copy of the old build's code existed). From teardown.exe 0x6afda5ed to teardown_modtest.exe
 0x6afda615 both ways gave the same 89 addresses; comparing code found 14 of those functions
 changed between the two exes, which the table comparison had counted as identical. `perf_sample` takes frame times from the bridge (a ring of
 `client.tick` dt values) and process counters from outside; GPU figures come from `nvidia-smi`
 when it is installed.
+
+### Function names
+
+Each table line is: RVA, name, how the name got to this build (`found`: named in this build;
+`same` / `changed ...`: ported), and its source: a method tag, then a note in our own words.
+`crash_report` and `dump_game` show "in Name+0x1a", "in Name, a later chunk (...)" (cold code
+of the same function, found through chained unwind info) or "in Name+0x4, a leaf function" (no
+.pdata entry; only ever the innermost frame). `tools/port_names.py` keeps the source column and
+ports leaf names when the gap around them is unchanged.
+
+The 0x6afda5ed and 0x6afda615 tables (about 2,500 names each, 2026-12-05) were found by reading
+the `save_game_code` copies statically (llvm-objdump listings and small Python passes over
+strings, data tables and call sites; no game window, hook or debugger). Tags, most reliable first:
+
+| Tag | How | Count (modtest) |
+|---|---|---|
+| `read:lua-register` | the Lua API registration: each `(name, C function)` pair; `LuaGetPlayerTransform` is the C function behind `GetPlayerTransform` | 486 |
+| `read:lua-lib` | Lua 5.1's own library tables (`Lua51_string_format`, ...) | 126 |
+| `read:lua51-string` | Lua 5.1 interpreter functions that alone use one of its error strings (`Lua51_luaV_execute`); others may be inlined into them | 30 |
+| `read:fn-string` | a `Class::method` string used by exactly one function (D3D12 error checks, `NetworkSession::handleMessage`) | 26 |
+| `read:rtti` | virtual table slots from the C++ type information: `Class::vfN` is slot N, `_subN` a second base's table | 1,397 |
+| `read:msg-switch` | the network dispatch switches (type byte at +8 of a message; ids and names from the game's own id/name table): the function a case tail-jumps to, `NetOnInput` | 12 |
+| `read:code`, `read:prior-session` | read by hand: the bit stream readers / writers, the message readers, the dispatch switches, the player input and state functions described in the dedicated server's `docs/player-physics.md` | 60 |
+| `guessed:msg-case` | the function a message case calls after reading the message, named after the message (`PlayerGrab`) | 82 |
+| `guessed:msg-send` | a function that builds one message type and no other (`NetSendExplosion`) | 94 |
+| `guessed:lua-callee` | the one engine function a Lua API function calls besides the argument helpers (`SetPlayerToolImpl`) | 74 |
+| `guessed:code` | read by hand, purpose inferred (`VehiclesPhysicsUpdate`) | 4 |
+| `physx` | the Teardown-PhysX names, ported | 89 |
+
+Checks: the automatic passes were run on both exes separately, and the modtest names ported to
+teardown.exe land on the same function as the direct finds there for all 2,177 that both have
+(0 differ). The RTTI pass independently gives 9 of the Teardown-PhysX job names (`JobBroadPhase`
+is `BroadPhaseJob::vf1`, ...). Two disagree with them: `SplitBodyOp` is also the only call of
+`LuaSetBodyDynamic` and of the BODY_SET_DYNAMIC case (kept, noted in its line), and
+`SceneShapesChanged` is the last call of the ENTITY_MAKE_LOCAL case (kept). Names are not
+verified at run time.
 
 ## The skill
 

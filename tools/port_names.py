@@ -21,7 +21,11 @@ aligned run of at least --min-run identical signatures, so a lone look-alike is 
 reports with the same stack (callstack.txt). Each must map to an address inside the new function
 at the same offset, or the port is reported as wrong.
 
-Tables live in server/names/<exe name>-<stamp>.tsv. --write saves the new table and regenerates
+Tables live in server/names/<exe name>-<stamp>.tsv, one function per line: RVA, name, how the name
+got to this build ("found": named in this build; "same" / "changed ...": ported), and where it came
+from (a method tag such as read:lua-register, then a note; kept as it is when porting). A name may
+also sit on a leaf function (no .pdata entry, in the gap after a function): it is ported when the
+functions around the gap are aligned and the gap is the same size (and, with copies, the same code). --write saves the new table and regenerates
 server/src/name_tables.rs; rebuild the server afterwards. Old exe copies: every crash report in
 %LOCALAPPDATA%/Teardown/crash/ keeps the teardown.exe that crashed.
 """
@@ -96,14 +100,24 @@ def read_pe(path):
 
 
 def load_table(path):
+    """rva -> (name, source); source is the 4th column (method tag and note), '' in old tables."""
     names = {}
     for line in open(path, encoding='utf-8'):
-        line = line.strip()
-        if not line or line.startswith('#'):
+        line = line.rstrip('\n')
+        if not line.strip() or line.startswith('#'):
             continue
         parts = line.split('\t')
-        names[int(parts[0], 16)] = parts[1]
+        names[int(parts[0], 16)] = (parts[1], parts[3] if len(parts) > 3 else '')
     return names
+
+
+def write_table(path, header, rows):
+    """rows: (rva, name, how, source)."""
+    with open(path, 'w', encoding='utf-8', newline='\n') as fh:
+        fh.write(f'# {header}\n')
+        fh.write('# columns: rva, name, how it got to this build (found / same / changed ...), source (method tag: note)\n')
+        for rva, name, how, src in sorted(rows):
+            fh.write(f'{rva:#08x}\t{name}\t{how}\t{src}\n')
 
 
 def exe_name_of(path):
@@ -131,43 +145,14 @@ def regenerate_rust():
     print(f'wrote {out} ({len(rows)} tables)')
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--old', required=True, help='exe of a build that has a table in server/names')
-    ap.add_argument('--new', required=True, help='exe of the build to make a table for')
-    ap.add_argument('--old-table', help='default: server/names/<old exe name>-<old stamp>.tsv (or teardown.exe-...)')
-    ap.add_argument('--expect', action='append', default=[], help='OLD:NEW hex return addresses known to match')
-    ap.add_argument('--min-run', type=int, default=4, help='shortest aligned run of functions to trust (default 4)')
-    ap.add_argument('--write', action='store_true', help='save the table and regenerate server/src/name_tables.rs')
-    ap.add_argument('--show', action='store_true', help='print each ported name with its new address')
-    a = ap.parse_args()
-
-    old_stamp, old, old_dump = read_pe(a.old)
-    new_stamp, new, new_dump = read_pe(a.new)
-    use_code = old_dump and new_dump
-    print('comparing code (both are save_game_code copies)' if use_code else
-          'comparing function tables only (code needs save_game_code copies of both builds)')
-    new_name = exe_name_of(a.new)
-    table = a.old_table
-    if not table:
-        for n in (exe_name_of(a.old), 'teardown.exe', 'teardown_modtest.exe'):
-            if os.path.isfile(table_path(n, old_stamp)):
-                table = table_path(n, old_stamp)
-                break
-    if not table or not os.path.isfile(table):
-        sys.exit(f'no name table for the old build {old_stamp:#010x} in {NAMES}')
-    names = load_table(table)
-    print(f'old {a.old}: build {old_stamp:#010x}, {len(old)} functions, {len(names)} names ({os.path.basename(table)})')
-    print(f'new {a.new}: build {new_stamp:#010x}, {len(new)} functions')
-    if old_stamp == new_stamp:
-        print('same build: nothing to port')
-
+def align(old, new, use_code, min_run):
+    """old index -> (new index, how) for the two builds' function lists."""
     old_sigs = [repr((f[2], f[3] if use_code else None)) for f in old]
     new_sigs = [repr((f[2], f[3] if use_code else None)) for f in new]
     sm = difflib.SequenceMatcher(None, old_sigs, new_sigs, autojunk=False)
     index, how = {}, {}  # old index -> new index, and how it was matched
     for blk in sm.get_matching_blocks():
-        if blk.size >= a.min_run:
+        if blk.size >= min_run:
             for k in range(blk.size):
                 index[blk.a + k] = blk.b + k
                 how[blk.a + k] = 'same'
@@ -193,26 +178,86 @@ def main():
         for k, xs in os_.items():
             if k and len(xs) == 1 and len(ns_.get(k, [])) == 1:
                 index[xs[0]], how[xs[0]] = ns_[k][0], 'changed (same prologue)'
-    print(f'aligned {aligned} of {len(old)} functions ({100 * aligned / max(1, len(old)):.1f}%), '
-          f'{len(index) - aligned} more paired in the second pass')
+    return index, how, aligned
 
+
+def port(old_path, new_path, names, min_run=4, quiet=False):
+    """Carry names (rva -> (name, source)) from the old exe to the new one.
+    Returns (rows [(new rva, name, how, source)], missing [(old rva, name)], index, how, old, new)."""
+    old_stamp, old, old_dump = read_pe(old_path)
+    new_stamp, new, new_dump = read_pe(new_path)
+    use_code = old_dump and new_dump
+    index, how, aligned = align(old, new, use_code, min_run)
+    if not quiet:
+        print('comparing code (both are save_game_code copies)' if use_code else
+              'comparing function tables only (code needs save_game_code copies of both builds)')
+        print(f'aligned {aligned} of {len(old)} functions ({100 * aligned / max(1, len(old)):.1f}%), '
+              f'{len(index) - aligned} more paired in the second pass')
+    od = open(old_path, 'rb').read() if use_code else None
+    nd = open(new_path, 'rb').read() if use_code else None
     starts = [f[0] for f in old]
     out, missing = [], []
-    for rva, name in sorted(names.items()):
+    for rva, (name, src) in sorted(names.items()):
         i = bisect.bisect_left(starts, rva)
         if i < len(old) and old[i][0] == rva and i in index:
-            out.append((new[index[i]][0], name, how[i]))
-        else:
-            missing.append((rva, name))
+            out.append((new[index[i]][0], name, how[i], src))
+            continue
+        # a leaf function: in the gap after function i - 1
+        i -= 1
+        if 0 <= i < len(old) - 1 and old[i][1] <= rva < old[i + 1][0] and i in index and i + 1 in index \
+                and index[i + 1] == index[i] + 1:
+            o0, o1 = old[i], old[i + 1]
+            n0, n1 = new[index[i]], new[index[i + 1]]
+            if o1[0] - o0[1] == n1[0] - n0[1]:
+                d = rva - o0[1]
+                if use_code:
+                    same = mask_code(od[o0[1]:o1[0]]) == mask_code(nd[n0[1]:n1[0]])
+                    h = 'same' if same else 'changed (same place)'
+                else:
+                    h = 'same' if how[i] == how[i + 1] == 'same' else 'changed (same place)'
+                out.append((n0[1] + d, name, h, src))
+                continue
+        missing.append((rva, name))
+    return out, missing, index, how, old, new
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--old', required=True, help='exe of a build that has a table in server/names')
+    ap.add_argument('--new', required=True, help='exe of the build to make a table for')
+    ap.add_argument('--old-table', help='default: server/names/<old exe name>-<old stamp>.tsv (or teardown.exe-...)')
+    ap.add_argument('--expect', action='append', default=[], help='OLD:NEW hex return addresses known to match')
+    ap.add_argument('--min-run', type=int, default=4, help='shortest aligned run of functions to trust (default 4)')
+    ap.add_argument('--write', action='store_true', help='save the table and regenerate server/src/name_tables.rs')
+    ap.add_argument('--show', action='store_true', help='print each ported name with its new address')
+    a = ap.parse_args()
+
+    old_stamp, new_stamp = read_pe(a.old)[0], read_pe(a.new)[0]
+    use_code = read_pe(a.old)[2] and read_pe(a.new)[2]
+    new_name = exe_name_of(a.new)
+    table = a.old_table
+    if not table:
+        for n in (exe_name_of(a.old), 'teardown.exe', 'teardown_modtest.exe'):
+            if os.path.isfile(table_path(n, old_stamp)):
+                table = table_path(n, old_stamp)
+                break
+    if not table or not os.path.isfile(table):
+        sys.exit(f'no name table for the old build {old_stamp:#010x} in {NAMES}')
+    names = load_table(table)
+    out, missing, index, how, old, new = port(a.old, a.new, names, a.min_run)
+    print(f'old {a.old}: build {old_stamp:#010x}, {len(old)} functions, {len(names)} names ({os.path.basename(table)})')
+    print(f'new {a.new}: build {new_stamp:#010x}, {len(new)} functions')
+    if old_stamp == new_stamp:
+        print('same build: nothing to port')
     print(f'ported {len(out)} of {len(names)} names')
     if a.show:
-        for rva, name, h in sorted(out, key=lambda x: x[1]):
+        for rva, name, h, src in sorted(out, key=lambda x: x[1]):
             print(f'  {name}\t{rva:#x}\t{h}')
     for rva, name in missing:
         print(f'  not ported: {name} ({rva:#x})')
 
     bad = 0
-    new_starts = [f[0] for f in new]
+    starts = [f[0] for f in old]
     for pair in a.expect:
         o, n = (int(x, 16) for x in pair.split(':'))
         i = bisect.bisect_right(starts, o) - 1
@@ -235,12 +280,9 @@ def main():
             sys.exit('not written: an expected pair did not match')
         os.makedirs(NAMES, exist_ok=True)
         path = table_path(new_name, new_stamp)
-        with open(path, 'w', encoding='utf-8', newline='\n') as fh:
-            fh.write(f'# {new_name} build {new_stamp:#010x}: ported from {os.path.basename(table)} by tools/port_names.py '
-                     f'on {datetime.date.today()} ({len(out)} of {len(names)} names; aligned runs >= {a.min_run}; '
-                     f'{"code compared" if use_code else "function tables only"})\n')
-            for rva, name, h in sorted(out):
-                fh.write(f'{rva:#08x}\t{name}\t{h}\n')
+        write_table(path, f'{new_name} build {new_stamp:#010x}: ported from {os.path.basename(table)} by tools/port_names.py '
+                          f'on {datetime.date.today()} ({len(out)} of {len(names)} names; aligned runs >= {a.min_run}; '
+                          f'{"code compared" if use_code else "function tables only"})', out)
         print(f'wrote {path}')
         regenerate_rust()
 
