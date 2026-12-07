@@ -1,11 +1,13 @@
-# teardown_modtest.exe build 0x6afda615: 2481 names. Teardown-PhysX names ported from teardown.exe-6ae468bd.tsv by tools/port_names.py on 2026-11-20; the rest found on 2026-12-05 by reading this build's saved code (method in the last column; README "Function names")
+# teardown_modtest.exe build 0x6afda615: 2508 names. Teardown-PhysX names ported from teardown.exe-6ae468bd.tsv by tools/port_names.py on 2026-11-20; the rest found on 2026-12-05 by reading this build's saved code (method in the last column; README "Function names")
 # columns: rva, name, how it got to this build (found / same / changed ...), source (method tag: note)
 0x02d8b0	QuatMul	found	read:code: multiplies two quaternions (x y z w at +0, +4, +8, +0xc); top frame of the Nov 19/20 crashes, reading the first one
 0x02da40	ApplyBodyImpulseImpl	found	guessed:lua-callee: the only engine function LuaApplyBodyImpulse calls besides the Lua argument helpers; 10 other caller(s)
 0x02e0a0	BodyUpdateShapes	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x02e660	SplitNewBodyUpdate	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x02e930	BodyUpdateMassProps	found	read:code: recomputes a body's mass, centre and inertia from its shapes and marks its shapes small (all at most 7x7x7 and 50 voxels) or large
 0x02eed0	GetBodyClosestPointImpl	found	guessed:lua-callee: the only engine function LuaGetBodyClosestPoint calls besides the Lua argument helpers; 2 other caller(s)
 0x02f2d0	GetBodyVelocityAtPosImpl	found	guessed:lua-callee: the only engine function LuaGetBodyVelocityAtPos calls besides the Lua argument helpers; 10 other caller(s)
+0x02f510	BodyHasOneShape	found	read:code: true when exactly one child of the body is a shape; the body split skips such bodies
 0x02f5b0	Body::vf3	found	read:rtti: virtual slot 3 of Body
 0x030e70	BodySleep	found	guessed:msg-case: last of the functions the case for network message BODY_SLEEP (id 0x18) calls
 0x0310c0	QuatRotateVec	found	read:code: rotates a vector by a quaternion; TransformMul uses it for the position
@@ -123,6 +125,8 @@
 0x0c8a50	SetFlashlightImpl	found	guessed:lua-callee: the only engine function LuaSetFlashlight calls besides the Lua argument helpers; 2 other caller(s)
 0x0c90e0	PlayerSetTransform	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0c9280	SetPlayerVehicleImpl	found	guessed:lua-callee: the only engine function LuaSetPlayerVehicle calls besides the Lua argument helpers; 3 other caller(s)
+0x0d4bd0	VehicleCtor	found	read:code: sets the Vehicle vtable and the defaults (topspeed 20 m/s, spring, damping, acceleration, strength 1, friction 1.3)
+0x0d4ed0	WaterCtor	found	read:code: sets the Water vtable and defaults (drag 0.005 at +0x430)
 0x0d7dc0	TJobManager::VBody::AsyncCall::VCallTask::JobGroup::vf0	found	read:rtti: virtual slot 0 of TJobManager::VBody::?$AsyncCall::VCallTask::?$JobGroup
 0x0d7e40	TJobManager::VJoint::AsyncCall::VCallTask::JobGroup::vf0	found	read:rtti: virtual slot 0 of TJobManager::VJoint::?$AsyncCall::VCallTask::?$JobGroup
 0x0d7ec0	TJobManager::VVoxelObject::AsyncCall::VCallTask::JobGroup::vf0	found	read:rtti: virtual slot 0 of TJobManager::VVoxelObject::?$AsyncCall::VCallTask::?$JobGroup
@@ -233,7 +237,8 @@
 0x139440	BreakIslandGen	found	guessed:msg-case: the one function the case for network message BREAK_ISLAND_GEN (id 0x1f) calls after reading it; also called elsewhere
 0x139640	BreakMarkBodyShapesCloned	found	guessed:msg-case: the one function the case for network message BREAK_MARK_BODY_SHAPES_CLONED (id 0x22) calls after reading it; also called elsewhere
 0x139c60	BreakReparentShape	found	guessed:msg-case: the one function the case for network message BREAK_REPARENT_SHAPE (id 0x21) calls after reading it; also called elsewhere
-0x139c70	BrkPhsStart	found	guessed:msg-case: the one function the case for network message BRK_PHS_START (id 0x19) calls after reading it; also called elsewhere
+0x139c70	SetBreakImpulse	found	read:code: stores the impulse block of BRK_PHS_START (position, direction, strength) for the running break; was listed as BrkPhsStart, the phase handler is 0x139c90
+0x13a720	ApplyBreakImpulseToBody	found	read:code: ENTITY_MAKE_LOCAL on a client: pushes the body with the stored break impulse (ApplyBodyImpulseImpl) before it is made local
 0x13a940	SplitCollect	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x13aa00	SplitBreakageJobs	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x13c630	Destr_53a0	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -249,6 +254,7 @@
 0x141490	DestrFinish	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x1422f0	Destr_b060	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x143390	Destr_c100	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x144020	MakeSmallDebrisLocal	found	read:code: for each body in a list: a dynamic break-made body with one small break-made shape, no joints, is made local (EntityMakeLocal)
 0x1440e0	BreakageDriver	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x144c30	SplitEntryFinish	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x1450e0	VoxRebuildOpenFacesPart	same	read:code: rebuilds derived voxel data like VoxRebuildOpenFaces (which of the two does which part was not told apart); Teardown-PhysX name was Destr_de30
@@ -361,6 +367,7 @@
 0x16cb30	NetworkMessageRouter::vf3	found	read:rtti: virtual slot 3 of NetworkMessageRouter
 0x16fa60	NetSendModSyncMemberProgress_16fa60	found	guessed:msg-send: builds network message MOD_SYNC_MEMBER_PROGRESS (id 0x10) and nothing else; may do more than send it
 0x16fcc0	NetSendModSyncMemberProgress_16fcc0	found	guessed:msg-send: builds network message MOD_SYNC_MEMBER_PROGRESS (id 0x10) and nothing else; may do more than send it
+0x16fed0	ModSyncClientUpdate	found	read:code: client per frame during mod sync: asks the mod manager per listed mod, sets loading.sync_progress, sends MOD_SYNC_MEMBER_PROGRESS and at the end MOD_SYNC_RESULT
 0x170770	NetDispatchPlayerIdMsgs	found	read:code: switch for REQUEST_KILL_CLIENTS..SET_ACTIVE_PLAYER_ID (0x86-0x8c)
 0x1712a0	PlayerApplyInputSlot	found	read:prior-session: gives a remote player its slot: frame number, view, keys and their events
 0x171a30	NetApplyRemoteInputs	found	read:prior-session: each tick: every remote player gets its input slot, then the player update runs (calls PlayerApplyInputSlot)
@@ -503,9 +510,13 @@
 0x3e41a0	DetachJoint	found	guessed:msg-case: the one function the case for network message DETACH_JOINT (id 0x39) calls after reading it; also called elsewhere
 0x3e4300	Joint::FillSegmentDataJob::vf1	found	read:rtti: virtual slot 1 of Joint::FillSegmentDataJob
 0x3e4520	Joint::MeshGenerationJob::vf1	found	read:rtti: virtual slot 1 of Joint::MeshGenerationJob
+0x3e59b0	JointAddRows	found	read:code: one call per joint from PhysicsUpdate: adds the joint's solver rows (rope pull, socket, rotstrength, limits, motor); breaks the joint past its break distance
+0x3e86c0	JointInitRope	found	read:code: makes a joint a rope (type 4): allocates the rope object, attaches both ends, then RopeInit
 0x3e8a30	Joint::vf3	found	read:rtti: virtual slot 3 of Joint
+0x3e8cb0	RopeSettle	found	read:code: runs RopeSimulate 200 times on a new rope, then a finishing call
 0x3e8d30	RelinkJoint	found	guessed:msg-case: the one function the case for network message RELINK_JOINT (id 0x38) calls after reading it; also called elsewhere
 0x3e8f20	Joint::vf2	found	read:rtti: virtual slot 2 of Joint
+0x3e9170	JointSetRopeSlack	found	read:code: for a rope joint with another slack value: world end points, then RopeSetSlack
 0x3e9780	Light::vf0	found	read:rtti: virtual slot 0 of Light
 0x3eacd0	GetLightShapeImpl	found	guessed:lua-callee: the only engine function LuaGetLightShape calls besides the Lua argument helpers; 4 other caller(s)
 0x3eb2d0	IsPointAffectedByLightImpl	found	guessed:lua-callee: the only engine function LuaIsPointAffectedByLight calls besides the Lua argument helpers
@@ -578,6 +589,7 @@
 0x414cb0	NetworkEntityReplicator::VehicleState::vf0	found	read:rtti: virtual slot 0 of NetworkEntityReplicator::VehicleState
 0x414d10	NetworkEntityReplicator::WaterState::vf0	found	read:rtti: virtual slot 0 of NetworkEntityReplicator::WaterState
 0x414d50	NetworkEntityReplicator::WheelState::vf0	found	read:rtti: virtual slot 0 of NetworkEntityReplicator::WheelState
+0x4158e0	NetMarkEntityStateChanged	found	read:code: marks an entity for the next ENTITY_STATES; called by the property setters (joint motor, SetProperty, lights, vehicle health), makes the per-kind state record on first use
 0x416b90	NetworkEntityReplicator::BodyState::vf1	found	read:rtti: virtual slot 1 of NetworkEntityReplicator::BodyState
 0x416c30	NetworkEntityReplicator::EntityState::vf1	found	read:rtti: virtual slot 1 of NetworkEntityReplicator::EntityState
 0x416d10	NetworkEntityReplicator::JointState::vf1	found	read:rtti: virtual slot 1 of NetworkEntityReplicator::JointState
@@ -616,6 +628,7 @@
 0x419560	MsgReadShape	found	read:code: entity handle, shape (type 2) or null
 0x419610	MsgReadTransform	found	read:code: position (numbers) then rotation
 0x4197b0	MsgReadVec3Floats	found	read:code: three plain floats
+0x41b320	NetSelectBodyStatesForMember	found	read:code: per member and frame: priority per networked body (first send, own vehicle, held body, distance, speed, frames waited), sorts, writes channel 1 until about 1 KB
 0x41bad4	NetworkBodyReplicator::vf0_sub8	found	read:rtti: virtual slot 0 of NetworkBodyReplicator (+8 subobject)
 0x41bb60	NetworkBodyReplicator::vf0	found	read:rtti: virtual slot 0 of NetworkBodyReplicator
 0x41caf0	NetworkBodyReplicator::vf1_sub8	found	read:rtti: virtual slot 1 of NetworkBodyReplicator (+8 subobject)
@@ -647,7 +660,7 @@
 0x429cd0	NetSendServerHello	found	guessed:msg-send: builds network message SERVER_HELLO (id 0x2) and nothing else; may do more than send it
 0x429e50	NetSendStart	found	guessed:msg-send: builds network message START (id 0x7) and nothing else; may do more than send it
 0x429fb0	NetSendStarted_429fb0	found	guessed:msg-send: builds network message STARTED (id 0x8) and nothing else; may do more than send it
-0x42a660	NetSendStarted_42a660	found	guessed:msg-send: builds network message STARTED (id 0x8) and nothing else; may do more than send it
+0x42a660	SessionSetState	found	read:code: sets the session state (OFFLINE, CONNECTING, ONLINE, LOADING, PLAYING), logs "Change state to", runs the enter actions; was listed as NetSendStarted (it only sends STARTED on one branch)
 0x42af90	NetSendMemberListUpdate	found	guessed:msg-send: builds network message MEMBER_LIST_UPDATE (id 0xa) and nothing else; may do more than send it
 0x42e6f0	NetSendPing	found	guessed:msg-send: builds network message PING (id 0x1) and nothing else; may do more than send it
 0x431090	TJobManager::ParticleSystem::VFluidSetupJob::JobGroup::vf0	found	read:rtti: virtual slot 0 of TJobManager::ParticleSystem::VFluidSetupJob::?$JobGroup
@@ -840,6 +853,9 @@
 0x462560	Promo::FolderSync::vf1	found	read:rtti: virtual slot 1 of Promo::FolderSync
 0x465fa0	PathResolveLevel	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x4674a0	GetRopePointPositionImpl	found	guessed:lua-callee: the only engine function LuaGetRopePointPosition calls besides the Lua argument helpers; 2 other caller(s)
+0x4674e0	RopeInit	found	read:code: rope length = end distance + slack; 10 to 256 points (0.2 m apart, 0.4 m from 5 m) on the straight line; stores strength and maxstretch
+0x467950	RopeSetSlack	found	read:code: recomputes rope length and points from two end points and a slack
+0x467ae0	RopeSimulate	found	read:code: one pass of the rope's point simulation (drawing only; the joint row is in JointAddRows)
 0x468e70	TJobManager::VSceneModifier::AsyncRange::VRangeTask::JobGroup::vf0	found	read:rtti: virtual slot 0 of TJobManager::VSceneModifier::?$AsyncRange::VRangeTask::?$JobGroup
 0x4696f0	SnowModifier::vf0	found	read:rtti: virtual slot 0 of SnowModifier
 0x46a6f0	Screen::vf0	found	read:rtti: virtual slot 0 of Screen
@@ -1361,6 +1377,8 @@
 0x4d2f10	ScriptUi::TUiIconRenderer::vf0	found	read:rtti: virtual slot 0 of ScriptUi::TUiIconRenderer
 0x4d44f0	ScriptUi::TUiIconRenderer::vf1	found	read:rtti: virtual slot 1 of ScriptUi::TUiIconRenderer
 0x4d4f10	ScriptUi::TUiIconRenderer::vf2	found	read:rtti: virtual slot 2 of ScriptUi::TUiIconRenderer
+0x4dee50	UiSyncMakeDelta	found	read:code: compares the synced UI stream with last frame's, writes the difference (ByteDiffEncode) and keeps the new one
+0x4def90	UiSyncRecordCall	found	read:code: called by the Ui* Lua functions with a call number (1 UiPush ... 46 UiMute): appends the call and its arguments to the synced UI stream
 0x4e0b50	ShapeCtor	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x4e0d60	ShapeDtor	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x4e0e70	ShapeUpdateBounds	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -1421,6 +1439,7 @@
 0x4f6b30	TCompressedInputStream::vf1	found	read:rtti: virtual slot 1 of TCompressedInputStream
 0x4f6b60	TCompressedInputStream::vf2	found	read:rtti: virtual slot 2 of TCompressedInputStream
 0x4f6c00	TCompressedOutputStream::vf1	found	read:rtti: virtual slot 1 of TCompressedOutputStream
+0x4f6f30	ByteDiffEncode	found	read:code: difference of two byte strings as one-byte commands (top 2 bits: copy old, skip old, new bytes, replace; low 6 bits count); used by UI_STATE and SCREEN_STATE
 0x4f87b0	TJobManager::ExtraWorkerThread::vf0	found	read:rtti: virtual slot 0 of TJobManager::ExtraWorkerThread
 0x4f8980	TJobManager::Job::vf0	found	read:rtti: virtual slot 0 of TJobManager::Job
 0x4f8a00	TSyncJob::vf0	found	read:rtti: virtual slot 0 of TSyncJob
@@ -2018,6 +2037,8 @@
 0x668050	PlayerRemoveVehicleRig	found	guessed:msg-case: last of the functions the case for network message PLAYER_REMOVE_VEHICLE_RIG (id 0x5b) calls
 0x6680b0	Vehicle::vf2	found	read:rtti: virtual slot 2 of Vehicle
 0x6685b0	Wheel::vf2	found	read:rtti: virtual slot 2 of Wheel
+0x668870	VehicleFrameUpdate	found	read:code: per frame: drive, steer, handbrake from DriveVehicle and the driver's keys; direction state (forward, reverse, braking); brake and reverse lights
+0x66a220	VehicleTickUpdate	found	read:code: per tick from SceneUpdate: steering toward the input by 0.02 per tick, throttle by 0.05 per tick, engine sound and effects
 0x671fc0	FileReader::vf0	found	read:rtti: virtual slot 0 of FileReader
 0x672020	FileStreamAnsi::vf0	found	read:rtti: virtual slot 0 of FileStreamAnsi
 0x672080	FileWriter::vf0	found	read:rtti: virtual slot 0 of FileWriter
@@ -2079,6 +2100,9 @@
 0x67b4b0	VoxChunk_nTRN::vf1	found	read:rtti: virtual slot 1 of VoxChunk_nTRN
 0x67c3e0	TJobManager::QEAAXXZ::CclVox::1relabelPass::VBreakageJob::JobGroup::vf0	found	read:rtti: virtual slot 0 of TJobManager::QEAAXXZ::CclVox::?1??relabelPass::VBreakageJob::?$JobGroup
 0x67c5d0	JobCclRelabel	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x67d580	VoxLabelScan	found	read:code: first pass of the full relabel: z, y, x scan, 16-bit labels with union-find over the -x, -y, -z neighbours, then numbers the roots in order
+0x67dc60	VoxFullRelabelWork	found	read:code: full relabel of a voxel grid: VoxLabelScan, VoxLabelFinish, keeps the label with the largest box, the others become pieces
+0x67eb30	VoxLabelFinish	found	read:code: second pass of the full relabel: writes final labels and label boxes, in z slabs on several threads above 32,768 voxels
 0x67fda0	VoxFullRelabel	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x67ff10	VoxRegionCcl	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x687650	TJobManager::VBodyWaterTask::JobGroup::vf0	found	read:rtti: virtual slot 0 of TJobManager::VBodyWaterTask::?$JobGroup
@@ -2092,6 +2116,9 @@
 0x688570	WaterJobWrapper::vf1	found	read:rtti: virtual slot 1 of WaterJobWrapper
 0x688ed0	Water::vf3	found	read:rtti: virtual slot 3 of Water
 0x68abb0	Water::vf2	found	read:rtti: virtual slot 2 of Water
+0x68b470	WaterUpdate	found	read:code: per tick from SceneUpdate, before the vehicles and PhysicsUpdate: collects bodies per water, runs the shape and body water tasks
+0x68c0b0	WaterBodyForces	found	read:code: BodyWaterTask work: lift 0.1 per submerged voxel, drag and damping per body; boats get lift by spring and corner drag
+0x68d470	WaterShapeSubmerged	found	read:code: ShapeWaterTask work: per shape, sums the voxels below the water surface (weight by depth up to 0.1 m) and their centre
 0x68ea00	InputBackendPC::vf17	found	read:rtti: virtual slot 17 of InputBackendPC; also in InputBackendCommon, InputBackendGDK
 0x68ec50	InputBackendCommon::Gamepad::vf4	found	read:rtti: virtual slot 4 of InputBackendCommon::Gamepad
 0x68ef30	InputBackendPC::vf18	found	read:rtti: virtual slot 18 of InputBackendPC; also in InputBackendCommon, InputBackendGDK
