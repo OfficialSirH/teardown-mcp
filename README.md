@@ -164,19 +164,21 @@ strings, data tables and call sites; no game window, hook or debugger). Tags, mo
 | `read:fn-string` | a `Class::method` string used by exactly one function (D3D12 error checks, `NetworkSession::handleMessage`) | 26 |
 | `read:rtti` | virtual table slots from the C++ type information: `Class::vfN` is slot N, `_subN` a second base's table | 1,397 |
 | `read:msg-switch` | the network dispatch switches (type byte at +8 of a message; ids and names from the game's own id/name table): the function a case tail-jumps to, `NetOnInput` | 12 |
-| `read:code`, `read:prior-session` | read by hand: the bit stream readers / writers, the message readers, the dispatch switches, the player input and state functions described in the dedicated server's `docs/player-physics.md` | 60 |
+| `read:code`, `read:prior-session` | read by hand: the bit stream readers / writers, the message readers, the dispatch switches, the player input and state functions described in the dedicated server's `docs/player-physics.md` | 67 |
 | `guessed:msg-case` | the function a message case calls after reading the message, named after the message (`PlayerGrab`) | 82 |
 | `guessed:msg-send` | a function that builds one message type and no other (`NetSendExplosion`) | 94 |
-| `guessed:lua-callee` | the one engine function a Lua API function calls besides the argument helpers (`SetPlayerToolImpl`) | 74 |
+| `guessed:lua-callee` | the one engine function a Lua API function calls besides the argument helpers (`SetPlayerToolImpl`) | 73 |
 | `guessed:code` | read by hand, purpose inferred (`VehiclesPhysicsUpdate`) | 4 |
-| `physx` | the Teardown-PhysX names, ported | 89 |
+| `physx` | the Teardown-PhysX names, ported | 83 |
 
 Checks: the automatic passes were run on both exes separately, and the modtest names ported to
 teardown.exe land on the same function as the direct finds there for all 2,177 that both have
 (0 differ). The RTTI pass independently gives 9 of the Teardown-PhysX job names (`JobBroadPhase`
-is `BroadPhaseJob::vf1`, ...). Two disagree with them: `SplitBodyOp` is also the only call of
-`LuaSetBodyDynamic` and of the BODY_SET_DYNAMIC case (kept, noted in its line), and
-`SceneShapesChanged` is the last call of the ENTITY_MAKE_LOCAL case (kept). Names are not
+is `BroadPhaseJob::vf1`, ...). Seven Teardown-PhysX or guessed names turned out wrong when the code was read and were replaced
+(2026-12-07; the old name is in each line's note): `SetBodyDynamicImpl` (was `SplitBodyOp`),
+`EntityMakeLocal` (`SceneShapesChanged`), `WakeBodiesInBox` / `WakeBodyInBox` (`PhysicsBodiesUpdate` /
+`PhysicsBodyUpdate`), `VoxRebuildOpenFaces` / `VoxRebuildOpenFacesPart` (`BreakIslands` / `Destr_de30`),
+`RandomInt` (`SpawnParticleImpl`). Names are not
 verified at run time.
 
 ## The skill

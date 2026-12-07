@@ -10,7 +10,7 @@
 0x030e70	BodySleep	found	guessed:msg-case: last of the functions the case for network message BODY_SLEEP (id 0x18) calls
 0x0310c0	QuatRotateVec	found	read:code: rotates a vector by a quaternion; TransformMul uses it for the position
 0x031380	Body::vf2	found	read:rtti: virtual slot 2 of Body
-0x031450	SplitBodyOp	same	physx: Teardown-PhysX name, not verified here; it is also the only engine function LuaSetBodyDynamic calls and the last call of the BODY_SET_DYNAMIC message case, so it probably makes a body dynamic or static
+0x031450	SetBodyDynamicImpl	same	read:code: sets a body dynamic or static and writes BODY_SET_DYNAMIC on the host; the only engine call of LuaSetBodyDynamic and the last call of the BODY_SET_DYNAMIC case; Teardown-PhysX called it SplitBodyOp
 0x032a00	SetCameraOffsetTransformImpl	found	guessed:lua-callee: the only engine function LuaSetCameraOffsetTransform calls besides the Lua argument helpers
 0x032b70	SetPivotClipBodyImpl	found	guessed:lua-callee: the only engine function LuaSetPivotClipBody calls besides the Lua argument helpers
 0x0378b0	TransformMul	found	read:code: parent transform x child transform: position = parent pos + parent rot applied to child pos, rotation = parent rot x child rot (QuatRotateVec, QuatMul)
@@ -107,8 +107,8 @@
 0x0b9170	PhysicsUpdate	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0bb930	PhysicsCollide	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0bc480	SoundListMerge	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
-0x0bcb80	PhysicsBodiesUpdate	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
-0x0bcca0	PhysicsBodyUpdate	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x0bcb80	WakeBodiesInBox	same	read:code: wakes the bodies that overlap a box; Teardown-PhysX called it PhysicsBodiesUpdate
+0x0bcca0	WakeBodyInBox	same	read:code: per-body part of WakeBodiesInBox; Teardown-PhysX called it PhysicsBodyUpdate
 0x0be5c0	BodyDtor	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0be800	PlayerOwnStateCorrection	found	read:prior-session: client, own player: history of the last 29 updates; target = state + own changes since; snap beyond 1 m, else 10 % position / 50 % velocity per update
 0x0c1230	PlayerGrab	found	guessed:msg-case: the one function the case for network message PLAYER_GRAB (id 0x57) calls after reading it; also called elsewhere
@@ -158,7 +158,7 @@
 0x0df5b0	IsPointInBoundariesImpl	found	guessed:lua-callee: the only engine function LuaIsPointInBoundaries calls besides the Lua argument helpers
 0x0e2cf0	ScenePointInWater	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0e5240	Scene::vf2	found	read:rtti: virtual slot 2 of Scene
-0x0e5cd0	SceneShapesChanged	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x0e5cd0	EntityMakeLocal	same	read:code: takes an entity out of the networked table and writes ENTITY_MAKE_LOCAL on the host; last call of the ENTITY_MAKE_LOCAL case; Teardown-PhysX called it SceneShapesChanged
 0x0e6100	PaintScene	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0f0450	Scene::quicksave	found	read:fn-string: uses the string "Scene::quicksave"
 0x0f0fa0	QueryRaycastRopeImpl	found	guessed:lua-callee: the only engine function LuaQueryRaycastRope calls besides the Lua argument helpers; 6 other caller(s)
@@ -251,8 +251,8 @@
 0x143390	Destr_c100	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x1440e0	BreakageDriver	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x144c30	SplitEntryFinish	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
-0x1450e0	Destr_de30	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
-0x145720	BreakIslands	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x1450e0	VoxRebuildOpenFacesPart	same	read:code: rebuilds derived voxel data like VoxRebuildOpenFaces (which of the two does which part was not told apart); Teardown-PhysX name was Destr_de30
+0x145720	VoxRebuildOpenFaces	same	read:code: rebuilds a shape's derived voxel data (the open-face grid the contact code reads) after destruction; Teardown-PhysX called it BreakIslands; not told apart from VoxRebuildOpenFacesPart
 0x1459c0	BreakIslandsMT	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x146650	SplitWait	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x146940	CameraPath::vf0	found	read:rtti: virtual slot 0 of CameraPath
@@ -1432,7 +1432,7 @@
 0x4f9d90	ParseError::vf0	found	read:rtti: virtual slot 0 of ParseError
 0x4fc860	ParseError::vf1	found	read:rtti: virtual slot 1 of ParseError
 0x4fc880	SeedFromTime	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
-0x4fc8a0	SpawnParticleImpl	found	guessed:lua-callee: the only engine function LuaSpawnParticle calls besides the Lua argument helpers; 8 other caller(s)
+0x4fc8a0	RandomInt	found	read:code: a random integer helper (one call into the generator); was guessed as SpawnParticleImpl because LuaSpawnParticle calls it
 0x4fcb00	EngineAlloc	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x4fcb90	EngineFree	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x4fd120	TMemoryStream::vf0_sub32	found	read:rtti: virtual slot 0 of TMemoryStream (+32 subobject)
