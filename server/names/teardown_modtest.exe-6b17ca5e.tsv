@@ -1,4 +1,4 @@
-# teardown_modtest.exe build 0x6b17ca5e: ported from teardown_modtest.exe-6afda615.tsv by tools/port_names.py on 2026-12-08 (2348 of 2508 names; aligned runs >= 4; code compared)
+# teardown_modtest.exe build 0x6b17ca5e: ported from teardown_modtest.exe-6afda615.tsv by tools/port_names.py on 2026-12-08 (2505 of  names; aligned runs >= 4; code compared; 157 of them re-found afterwards through script registration, function tables and call sites)
 # columns: rva, name, how it got to this build (found / same / changed ...), source (method tag: note)
 0x02dad0	QuatMul	same	read:code: multiplies two quaternions (x y z w at +0, +4, +8, +0xc); top frame of the Nov 19/20 crashes, reading the first one
 0x02dc60	ApplyBodyImpulseImpl	same	guessed:lua-callee: the only engine function LuaApplyBodyImpulse calls besides the Lua argument helpers; 10 other caller(s)
@@ -6,12 +6,15 @@
 0x02e870	SplitNewBodyUpdate	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x02eb50	BodyUpdateMassProps	changed (same prologue)	read:code: recomputes a body's mass, centre and inertia from its shapes and marks its shapes small (all at most 7x7x7 and 50 voxels) or large
 0x02f100	GetBodyClosestPointImpl	changed (same prologue)	guessed:lua-callee: the only engine function LuaGetBodyClosestPoint calls besides the Lua argument helpers; 2 other caller(s)
+0x02f530	GetBodyVelocityAtPosImpl	changed (re-found: references)	guessed:lua-callee: the only engine function LuaGetBodyVelocityAtPos calls besides the Lua argument helpers; 10 other caller(s)
 0x02f780	BodyHasOneShape	same	read:code: true when exactly one child of the body is a shape; the body split skips such bodies
 0x02f820	Body::vf3	same	read:rtti: virtual slot 3 of Body
 0x0310d0	BodySleep	same	guessed:msg-case: last of the functions the case for network message BODY_SLEEP (id 0x18) calls
 0x031320	QuatRotateVec	same	read:code: rotates a vector by a quaternion; TransformMul uses it for the position
 0x0315e0	Body::vf2	same	read:rtti: virtual slot 2 of Body
 0x0316b0	SetBodyDynamicImpl	changed (same place)	read:code: sets a body dynamic or static and writes BODY_SET_DYNAMIC on the host; the only engine call of LuaSetBodyDynamic and the last call of the BODY_SET_DYNAMIC case; Teardown-PhysX called it SplitBodyOp
+0x032e20	SetCameraOffsetTransformImpl	same (re-found: references)	guessed:lua-callee: the only engine function LuaSetCameraOffsetTransform calls besides the Lua argument helpers
+0x033100	SetPivotClipBodyImpl	same (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetPivotClipBody calls besides the Lua argument helpers
 0x037f10	TransformMul	same	read:code: parent transform x child transform: position = parent pos + parent rot applied to child pos, rotation = parent rot x child rot (QuatRotateVec, QuatMul)
 0x038340	DebugLogListener::vf0	same	read:rtti: virtual slot 0 of DebugLogListener
 0x038380	TLogListener::vf0	same	read:rtti: virtual slot 0 of TLogListener
@@ -27,6 +30,7 @@
 0x06f3a0	SceneLoadingThread::vf0	same	read:rtti: virtual slot 0 of SceneLoadingThread
 0x072840	FrameUpdate	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x075f50	GetPlayerById	same	read:code: scene's player list lookup by player id; used by the message reader of player ids and by Lua player functions
+0x079700	NetOnRequestKillClients	same (re-found: references)	read:msg-switch: handles network message REQUEST_KILL_CLIENTS (id 0x86); the dispatch switch tail-jumps here
 0x079ca0	SceneLoadingThread::vf1	same	read:rtti: virtual slot 1 of SceneLoadingThread
 0x07a6e0	StateSwitch	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x07afa0	StartLevel	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -43,6 +47,7 @@
 0x0a76c0	ShadowVolume::ShadowGenerateMipsTask::vf0	same	read:rtti: virtual slot 0 of ShadowVolume::ShadowGenerateMipsTask
 0x0a7700	ShadowVolume::ShadowTask::vf0	same	read:rtti: virtual slot 0 of ShadowVolume::ShadowTask
 0x0a79b0	ShadowVolume::ShadowGenerateMipsTask::vf1	same	read:rtti: virtual slot 1 of ShadowVolume::ShadowGenerateMipsTask
+0x0a7d10	ShadowVolume::ShadowTask::vf1	same (re-found: function table)	read:rtti: virtual slot 1 of ShadowVolume::ShadowTask
 0x0ae0c0	DefaultDevice::vf0	same	read:rtti: virtual slot 0 of DefaultDevice
 0x0ae0f0	Device::vf0	same	read:rtti: virtual slot 0 of Device
 0x0ae120	RandomFileReader::vf0	same	read:rtti: virtual slot 0 of RandomFileReader
@@ -108,12 +113,19 @@
 0x0bdc10	WakeBodyInBox	same	read:code: per-body part of WakeBodiesInBox; Teardown-PhysX called it PhysicsBodyUpdate
 0x0bf930	BodyDtor	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0bfc00	PlayerOwnStateCorrection	changed (same prologue)	read:prior-session: client, own player: history of the last 29 updates; target = state + own changes since; snap beyond 1 m, else 10 % position / 50 % velocity per update
+0x0c0250	PlayerSetTransform	changed (re-found: references)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x0c27c0	PlayerGrab	changed (re-found: references)	guessed:msg-case: the one function the case for network message PLAYER_GRAB (id 0x57) calls after reading it; also called elsewhere
 0x0c29f0	PlayerGrabThrow	changed (same prologue)	guessed:msg-case: the one function the case for network message PLAYER_GRAB_THROW (id 0x58) calls after reading it; also called elsewhere
 0x0c2a70	SplitIslands	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0c4e00	PlayerPhysicsUpdate	changed (same prologue)	guessed:code: called from PhysicsUpdate; runs the own-player correction and impact damage (DAMAGE_CAUSE_IMPACT)
 0x0c5570	PlayerConstraints	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0c9170	PlayerReleaseGrab	changed (same prologue)	guessed:msg-case: the one function the case for network message PLAYER_RELEASE_GRAB (id 0x59) calls after reading it; also called elsewhere
 0x0c97d0	RespawnPlayerAtTransformImpl	changed (same prologue)	guessed:lua-callee: the only engine function LuaRespawnPlayerAtTransform calls besides the Lua argument helpers; 4 other caller(s)
+0x0ca220	SetPlayerAnimatorImpl	same (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetPlayerAnimator calls besides the Lua argument helpers; 2 other caller(s)
+0x0ca2f0	SetPlayerCameraOffsetTransformImpl	same (re-found: references)	guessed:lua-callee: the only engine function LuaSetPlayerCameraOffsetTransform calls besides the Lua argument helpers
+0x0ca320	SetFlashlightImpl	same (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetFlashlight calls besides the Lua argument helpers; 2 other caller(s)
+0x0ca420	SetPlayerOrientationImpl	changed (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetPlayerOrientation calls besides the Lua argument helpers; 1 other caller(s)
+0x0cab00	SetPlayerVehicleImpl	same (re-found: references)	guessed:lua-callee: the only engine function LuaSetPlayerVehicle calls besides the Lua argument helpers; 3 other caller(s)
 0x0d64f0	VehicleCtor	same	read:code: sets the Vehicle vtable and the defaults (topspeed 20 m/s, spring, damping, acceleration, strength 1, friction 1.3)
 0x0d67f0	WaterCtor	changed (same place)	read:code: sets the Water vtable and defaults (drag 0.005 at +0x430)
 0x0d96e0	TJobManager::VBody::AsyncCall::VCallTask::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::VBody::?$AsyncCall::VCallTask::?$JobGroup
@@ -150,6 +162,7 @@
 0x0e0810	QueryClosestPointImpl	same	guessed:lua-callee: the only engine function LuaQueryClosestPoint calls besides the Lua argument helpers; 15 other caller(s)
 0x0e0f20	IsPointInBoundariesImpl	changed (same place)	guessed:lua-callee: the only engine function LuaIsPointInBoundaries calls besides the Lua argument helpers
 0x0e4670	ScenePointInWater	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x0e6c40	Scene::vf2	same (re-found: function table)	read:rtti: virtual slot 2 of Scene
 0x0e76d0	EntityMakeLocal	changed (same prologue)	read:code: takes an entity out of the networked table and writes ENTITY_MAKE_LOCAL on the host; last call of the ENTITY_MAKE_LOCAL case; Teardown-PhysX called it SceneShapesChanged
 0x0e7b00	PaintScene	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0f1e70	Scene::quicksave	changed (same place)	read:fn-string: uses the string "Scene::quicksave"
@@ -174,7 +187,14 @@
 0x114c70	VoxBoundsScan	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x1150a0	VoxRegionUpdate	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x115320	VoxRegionFinish	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x11cd90	AchievementManager::vf6	same (re-found: function table)	read:rtti: virtual slot 6 of AchievementManager; also in AchievementManagerNull
+0x11cda0	AchievementManager::vf8	same (re-found: function table)	read:rtti: virtual slot 8 of AchievementManager; also in AchievementManagerNull
+0x11cdb0	AchievementManager::vf9	same (re-found: function table)	read:rtti: virtual slot 9 of AchievementManager; also in AchievementManagerNull
+0x11cdc0	AchievementManager::vf7	same (re-found: function table)	read:rtti: virtual slot 7 of AchievementManager; also in AchievementManagerNull
+0x11cdd0	AchievementManager::vf10	same (re-found: function table)	read:rtti: virtual slot 10 of AchievementManager; also in AchievementManagerNull
+0x11cde0	AchievementManager::vf5	same (re-found: function table)	read:rtti: virtual slot 5 of AchievementManager
 0x11d0f0	AchievementManager::vf4	same	read:rtti: virtual slot 4 of AchievementManager
+0x11d370	AchievementManager::vf11	same (re-found: function table)	read:rtti: virtual slot 11 of AchievementManager; also in AchievementManagerNull
 0x1253c0	Animator::vf0	same	read:rtti: virtual slot 0 of Animator
 0x125820	SpawnedJointsStateSync	same	guessed:msg-case: last of the functions the case for network message SPAWNED_JOINTS_STATE_SYNC (id 0x24) calls
 0x125e60	AnimatorBegblendgroup	same	guessed:msg-case: the one function the case for network message ANIMATOR_BEGBLENDGROUP (id 0x97) calls after reading it; also called elsewhere
@@ -217,6 +237,8 @@
 0x1412a0	BreakFinishBody	same	guessed:msg-case: the one function the case for network message BREAK_FINISH_BODY (id 0x23) calls after reading it; also called elsewhere
 0x141cb0	BreakIslandGen	same	guessed:msg-case: the one function the case for network message BREAK_ISLAND_GEN (id 0x1f) calls after reading it; also called elsewhere
 0x141eb0	BreakMarkBodyShapesCloned	same	guessed:msg-case: the one function the case for network message BREAK_MARK_BODY_SHAPES_CLONED (id 0x22) calls after reading it; also called elsewhere
+0x1424c0	BreakReparentShape	same (re-found: references)	guessed:msg-case: the one function the case for network message BREAK_REPARENT_SHAPE (id 0x21) calls after reading it; also called elsewhere
+0x1424d0	SetBreakImpulse	same (re-found: caller's call order)	read:code: stores the impulse block of BRK_PHS_START (position, direction, strength) for the running break; was listed as BrkPhsStart, the phase handler is 0x139c90
 0x142f60	ApplyBreakImpulseToBody	changed (same prologue)	read:code: ENTITY_MAKE_LOCAL on a client: pushes the body with the stored break impulse (ApplyBodyImpulseImpl) before it is made local
 0x143180	SplitCollect	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x143240	SplitBreakageJobs	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -331,10 +353,14 @@
 0x16e510	FireSystem::vf1	same	read:rtti: virtual slot 1 of FireSystem
 0x16e690	SpawnFireImpl	changed (same place)	guessed:lua-callee: the only engine function LuaSpawnFire calls besides the Lua argument helpers; 2 other caller(s)
 0x16eb60	FireUpdate	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x172070	RequestActivePlayerId	same (re-found: references)	guessed:msg-case: the one function the case for network message REQUEST_ACTIVE_PLAYER_ID (id 0x8b) calls after reading it; also called elsewhere
 0x172150	RequestAudiblePlayerId	changed (same prologue)	guessed:msg-case: the one function the case for network message REQUEST_AUDIBLE_PLAYER_ID (id 0x88) calls after reading it; also called elsewhere
 0x1721d0	SetActivePlayerId	same	guessed:msg-case: the one function the case for network message SET_ACTIVE_PLAYER_ID (id 0x8c) calls after reading it; also called elsewhere
+0x172b00	NetOnToggleAudiblePlayerId	changed (re-found: references)	read:msg-switch: handles network message TOGGLE_AUDIBLE_PLAYER_ID (id 0x8a); the dispatch switch tail-jumps here
 0x172db0	IsTestingMpImpl	same	guessed:lua-callee: the only engine function LuaIsTestingMp calls besides the Lua argument helpers; 21 other caller(s)
 0x173560	NetDispatchAnimatorMsgs	changed (same place)	read:code: switch on the message type byte for ANIMATOR_PLAYLOOP..ANIMATOR_ROTATEBONE (0x91-0xa2)
+0x174d20	SetAnimatorTransformImpl	same (re-found: references)	guessed:lua-callee: the only engine function LuaSetAnimatorTransform calls besides the Lua argument helpers
+0x174eb0	NetMessageTypeName	same (re-found: references)	read:code: message type id -> name string from the id/name table (INVALID, PING, ..., ANIMATOR_ROTATEBONE); "Unknown" past the end
 0x174f80	NetworkMessageReceiverIface::vf0	same	read:rtti: virtual slot 0 of NetworkMessageReceiverIface
 0x174fb0	NetworkMessageRouter::vf0	same	read:rtti: virtual slot 0 of NetworkMessageRouter
 0x1753d0	NetworkMessageRouter::vf1	same	read:rtti: virtual slot 1 of NetworkMessageRouter
@@ -343,14 +369,21 @@
 0x1783a0	NetSendModSyncMemberProgress_16fa60	changed (same prologue)	guessed:msg-send: builds network message MOD_SYNC_MEMBER_PROGRESS (id 0x10) and nothing else; may do more than send it
 0x178600	NetSendModSyncMemberProgress_16fcc0	changed (same prologue)	guessed:msg-send: builds network message MOD_SYNC_MEMBER_PROGRESS (id 0x10) and nothing else; may do more than send it
 0x178830	ModSyncClientUpdate	changed (same prologue)	read:code: client per frame during mod sync: asks the mod manager per listed mod, sets loading.sync_progress, sends MOD_SYNC_MEMBER_PROGRESS and at the end MOD_SYNC_RESULT
+0x1790d0	NetDispatchPlayerIdMsgs	same (re-found: references)	read:code: switch for REQUEST_KILL_CLIENTS..SET_ACTIVE_PLAYER_ID (0x86-0x8c)
+0x179c20	PlayerApplyInputSlot	changed (re-found: references)	read:prior-session: gives a remote player its slot: frame number, view, keys and their events
 0x17a430	NetApplyRemoteInputs	changed (same prologue)	read:prior-session: each tick: every remote player gets its input slot, then the player update runs (calls PlayerApplyInputSlot)
+0x17cbb0	NetOnPlayerSetInteractShape	same (re-found: references)	read:msg-switch: handles network message PLAYER_SET_INTERACT_SHAPE (id 0x5c); the dispatch switch tail-jumps here
+0x17cc00	NetOnPlayerSetPickShape	same (re-found: references)	read:msg-switch: handles network message PLAYER_SET_PICK_SHAPE (id 0x5d); only called from its case of the dispatch switch
 0x17e1b0	NetworkPlayerStateSync::vf0_sub8	same	read:rtti: virtual slot 0 of NetworkPlayerStateSync (+8 subobject)
 0x17e1c0	NetworkPlayerStateSync::vf0	same	read:rtti: virtual slot 0 of NetworkPlayerStateSync
 0x17e230	PacketReaderIface::vf0	same	read:rtti: virtual slot 0 of PacketReaderIface
 0x17e260	PacketWriterIface::vf0	same	read:rtti: virtual slot 0 of PacketWriterIface
 0x17ee90	NetworkPlayerStateSync::vf1_sub8	same	read:rtti: virtual slot 1 of NetworkPlayerStateSync (+8 subobject)
 0x17ef10	NetworkPlayerStateSync::vf3_sub8	changed (same prologue)	read:rtti: virtual slot 3 of NetworkPlayerStateSync (+8 subobject)
+0x17f430	NetworkPlayerStateSync::vf1	same (re-found: function table)	read:rtti: virtual slot 1 of NetworkPlayerStateSync
+0x180190	PlayerStateApply	same (re-found: caller's call order)	read:prior-session: client: applies a received player state (calls PlayerStateRead; other players get position/velocity as targets, its own player's state is stored for the correction); also sets flashlight, vehicle, animator
 0x1804b0	PlayerStateRead	changed (same prologue)	read:prior-session: reads a player state as changes from the last one of that player (numbers, rotation, half floats, bits)
+0x181f90	NetworkPlayerStateSync::vf2_sub8	same (re-found: function table)	read:rtti: virtual slot 2 of NetworkPlayerStateSync (+8 subobject)
 0x182820	NetDispatchPlayerMsgs	changed (same prologue)	read:code: switch for INPUT..PLAYER_SET_PICK_SHAPE (0x51-0x5d)
 0x183470	NetSendPlayerGrabThrow	same	guessed:msg-send: builds network message PLAYER_GRAB_THROW (id 0x58) and nothing else; may do more than send it
 0x1834f0	NetSendPlayerReleaseGrab	same	guessed:msg-send: builds network message PLAYER_RELEASE_GRAB (id 0x59) and nothing else; may do more than send it
@@ -418,6 +451,7 @@
 0x193840	NetSendKillRocket	same	guessed:msg-send: builds network message KILL_ROCKET (id 0x7c) and nothing else; may do more than send it
 0x1939b0	NetSendEventPlayerHurt	same	guessed:msg-send: builds network message EVENT_PLAYER_HURT (id 0x7d) and nothing else; may do more than send it
 0x193ca0	NetSendRemoveAabbFires	changed (same prologue)	guessed:msg-send: builds network message REMOVE_AABB_FIRES (id 0x78) and nothing else; may do more than send it
+0x193d10	NetSendShootShotgun	changed (re-found: references)	guessed:msg-send: builds network message SHOOT_SHOTGUN (id 0x7a) and nothing else; may do more than send it
 0x1967b0	GameInput::vf0	same	read:rtti: virtual slot 0 of GameInput
 0x196b50	GameInput::vf1	same	read:rtti: virtual slot 1 of GameInput
 0x197300	GetKeyByActionImpl	same	guessed:lua-callee: the only engine function LuaGetKeyByAction calls besides the Lua argument helpers; 13 other caller(s)
@@ -472,6 +506,8 @@
 0x3ecd40	BreakRope	same	guessed:msg-case: the one function the case for network message BREAK_ROPE (id 0x3b) calls after reading it; also called elsewhere
 0x3ed460	DetachJoint	same	guessed:msg-case: the one function the case for network message DETACH_JOINT (id 0x39) calls after reading it; also called elsewhere
 0x3ed5c0	Joint::FillSegmentDataJob::vf1	same	read:rtti: virtual slot 1 of Joint::FillSegmentDataJob
+0x3ed7e0	Joint::MeshGenerationJob::vf1	same (re-found: function table)	read:rtti: virtual slot 1 of Joint::MeshGenerationJob
+0x3eecf0	JointAddRows	changed (re-found: references)	read:code: one call per joint from PhysicsUpdate: adds the joint's solver rows (rope pull, socket, rotstrength, limits, motor); breaks the joint past its break distance
 0x3f1cb0	JointInitRope	same	read:code: makes a joint a rope (type 4): allocates the rope object, attaches both ends, then RopeInit
 0x3f2020	Joint::vf3	same	read:rtti: virtual slot 3 of Joint
 0x3f22a0	RopeSettle	same	read:code: runs RopeSimulate 200 times on a new rope, then a finishing call
@@ -739,7 +775,11 @@
 0x44f560	CableTool::vf5	changed (same place)	read:rtti: virtual slot 5 of CableTool
 0x44f580	PlankTool::vf5	changed (same place)	read:rtti: virtual slot 5 of PlankTool
 0x44f5b0	PlayerRegisterTool	same	guessed:msg-case: the one function the case for network message PLAYER_REGISTER_TOOL (id 0x5a) calls after reading it; also called elsewhere
+0x44f710	CableTool::vf16	same (re-found: function table)	read:rtti: virtual slot 16 of CableTool
+0x44f760	PlankTool::vf16	same (re-found: function table)	read:rtti: virtual slot 16 of PlankTool
 0x44f930	BombTool::vf17	changed (same prologue)	read:rtti: virtual slot 17 of BombTool
+0x44fcb0	BoosterTool::vf17	same (re-found: function table)	read:rtti: virtual slot 17 of BoosterTool
+0x44ff80	ExplosiveTool::vf17	same (re-found: function table)	read:rtti: virtual slot 17 of ExplosiveTool
 0x450220	GunTool::vf17	changed (same prologue)	read:rtti: virtual slot 17 of GunTool
 0x450920	PipebombTool::vf17	changed (same prologue)	read:rtti: virtual slot 17 of PipebombTool
 0x450ee0	RifleTool::vf17	changed (same prologue)	read:rtti: virtual slot 17 of RifleTool
@@ -747,6 +787,15 @@
 0x4519a0	ShotgunTool::vf17	changed (same prologue)	read:rtti: virtual slot 17 of ShotgunTool
 0x452100	SteroidTool::vf17	changed (same prologue)	read:rtti: virtual slot 17 of SteroidTool
 0x4521d0	TurboTool::vf17	changed (same prologue)	read:rtti: virtual slot 17 of TurboTool
+0x452f80	BlowtorchTool::vf8	same (re-found: function table)	read:rtti: virtual slot 8 of BlowtorchTool
+0x452f90	CableTool::vf8	same (re-found: function table)	read:rtti: virtual slot 8 of CableTool
+0x452fa0	CustomTool::vf8	same (re-found: function table)	read:rtti: virtual slot 8 of CustomTool
+0x452fb0	ExtinguisherTool::vf8	same (re-found: function table)	read:rtti: virtual slot 8 of ExtinguisherTool
+0x452fc0	LeafblowerTool::vf8	same (re-found: function table)	read:rtti: virtual slot 8 of LeafblowerTool
+0x452fd0	PlankTool::vf8	same (re-found: function table)	read:rtti: virtual slot 8 of PlankTool
+0x452fe0	SledgeTool::vf8	same (re-found: function table)	read:rtti: virtual slot 8 of SledgeTool
+0x452ff0	SpraycanTool::vf8	same (re-found: function table)	read:rtti: virtual slot 8 of SpraycanTool
+0x453000	PlayerTools::Tool::vf8	same (re-found: function table)	read:rtti: virtual slot 8 of PlayerTools::Tool
 0x453060	BlowtorchTool::vf15	same	read:rtti: virtual slot 15 of BlowtorchTool
 0x4530e0	CableTool::vf15	same	read:rtti: virtual slot 15 of CableTool
 0x453130	PlankTool::vf15	same	read:rtti: virtual slot 15 of PlankTool
@@ -783,16 +832,27 @@
 0x45a6b0	SpawnTool	changed (same prologue)	guessed:msg-case: the one function the case for network message SPAWN_TOOL (id 0x44) calls after reading it; also called elsewhere
 0x45b190	ThrowPipebomb	changed (same prologue)	guessed:msg-case: last of the functions the case for network message THROW_PIPEBOMB (id 0x46) calls
 0x45b6d0	BlowtorchTool::vf1	changed (same prologue)	read:rtti: virtual slot 1 of BlowtorchTool
+0x45b760	CableTool::vf1	same (re-found: function table)	read:rtti: virtual slot 1 of CableTool
+0x45c590	ExtinguisherTool::vf1	same (re-found: function table)	read:rtti: virtual slot 1 of ExtinguisherTool
+0x45c5e0	LeafblowerTool::vf1	same (re-found: function table)	read:rtti: virtual slot 1 of LeafblowerTool
+0x45c630	PlankTool::vf1	same (re-found: function table)	read:rtti: virtual slot 1 of PlankTool
 0x45df70	RifleTool::vf1	changed (same prologue)	read:rtti: virtual slot 1 of RifleTool
 0x45e140	SledgeTool::vf1	changed (same prologue)	read:rtti: virtual slot 1 of SledgeTool
+0x45f850	SpraycanTool::vf1	same (re-found: function table)	read:rtti: virtual slot 1 of SpraycanTool
+0x45f880	CustomTool::vf1	same (re-found: function table)	read:rtti: virtual slot 1 of CustomTool; also in PlayerTools::Tool
 0x4623a0	BlowtorchTool::vf2	changed (same prologue)	read:rtti: virtual slot 2 of BlowtorchTool
+0x464030	CableTool::vf2	same (re-found: function table)	read:rtti: virtual slot 2 of CableTool
 0x464040	ExtinguisherTool::vf2	changed (same prologue)	read:rtti: virtual slot 2 of ExtinguisherTool
+0x464a10	LeafblowerTool::vf2	same (re-found: function table)	read:rtti: virtual slot 2 of LeafblowerTool
 0x4659e0	SpraycanTool::vf2	changed (same prologue)	read:rtti: virtual slot 2 of SpraycanTool
+0x465f30	SteroidTool::vf2	same (re-found: function table)	read:rtti: virtual slot 2 of SteroidTool
 0x46ac20	Promo::FolderSync::vf0	same	read:rtti: virtual slot 0 of Promo::FolderSync
 0x46c670	Promo::FolderSync::vf1	same	read:rtti: virtual slot 1 of Promo::FolderSync
 0x4700d0	PathResolveLevel	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x4715d0	GetRopePointPositionImpl	same	guessed:lua-callee: the only engine function LuaGetRopePointPosition calls besides the Lua argument helpers; 2 other caller(s)
+0x471610	RopeInit	same (re-found: references)	read:code: rope length = end distance + slack; 10 to 256 points (0.2 m apart, 0.4 m from 5 m) on the straight line; stores strength and maxstretch
 0x471a80	RopeSetSlack	changed (same prologue)	read:code: recomputes rope length and points from two end points and a slack
+0x471c20	RopeSimulate	same (re-found: references)	read:code: one pass of the rope's point simulation (drawing only; the joint row is in JointAddRows)
 0x472fb0	TJobManager::VSceneModifier::AsyncRange::VRangeTask::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::VSceneModifier::?$AsyncRange::VRangeTask::?$JobGroup
 0x473810	SnowModifier::vf0	changed (same prologue)	read:rtti: virtual slot 0 of SnowModifier
 0x474810	Screen::vf0	changed (same prologue)	read:rtti: virtual slot 0 of Screen
@@ -834,6 +894,11 @@
 0x47e3e0	LuaDeleteShape	same	read:lua-register: registered as DeleteShape
 0x47e590	LuaDetachJointFromShape	changed (same prologue)	read:lua-register: registered as DetachJointFromShape
 0x47e780	LuaDisableAllLights	changed (same prologue)	read:lua-register: registered as DisableAllLights
+0x47e8b0	LuaDisableCrouch	same (re-found: lua registration)	read:lua-register: registered as DisableCrouch
+0x47e940	LuaDisableMotionBlur	same (re-found: lua registration)	read:lua-register: registered as DisableMotionBlur
+0x47e990	LuaDisablePlayer	same (re-found: lua registration)	read:lua-register: registered as DisablePlayer
+0x47e9d0	LuaDisablePlayerDamage	same (re-found: lua registration)	read:lua-register: registered as DisablePlayerDamage
+0x47ea10	LuaDisablePlayerInput	same (re-found: lua registration)	read:lua-register: registered as DisablePlayerInput
 0x47ea50	LuaDrawBodyHighlight	same	read:lua-register: registered as DrawBodyHighlight
 0x47ebc0	LuaDrawBodyOutline	same	read:lua-register: registered as DrawBodyOutline
 0x47edf0	LuaDrawLine	same	read:lua-register: registered as DrawLine
@@ -846,7 +911,30 @@
 0x47fa50	LuaEndAnimationGroup	same	read:lua-register: registered as EndAnimationGroup
 0x47fb10	LuaExplosion	same	read:lua-register: registered as Explosion
 0x47fbd0	LuaExtrudeShape	changed (same prologue)	read:lua-register: registered as ExtrudeShape
+0x47fe30	LuaFindAnimator	same (re-found: lua registration)	read:lua-register: registered as FindAnimator
+0x47fe40	LuaFindAnimators	same (re-found: lua registration)	read:lua-register: registered as FindAnimators
+0x47fe50	LuaFindBodies	same (re-found: lua registration)	read:lua-register: registered as FindBodies
+0x47fe60	LuaFindBody	same (re-found: lua registration)	read:lua-register: registered as FindBody
+0x47fe70	LuaFindEntities	same (re-found: lua registration)	read:lua-register: registered as FindEntities
+0x480020	LuaFindEntity	same (re-found: lua registration)	read:lua-register: registered as FindEntity
+0x4801a0	LuaFindJoint	same (re-found: lua registration)	read:lua-register: registered as FindJoint
+0x4801b0	LuaFindJoints	same (re-found: lua registration)	read:lua-register: registered as FindJoints
+0x4801c0	LuaFindLight	same (re-found: lua registration)	read:lua-register: registered as FindLight
+0x4801d0	LuaFindLights	same (re-found: lua registration)	read:lua-register: registered as FindLights
+0x4801e0	LuaFindLocation	same (re-found: lua registration)	read:lua-register: registered as FindLocation
+0x4801f0	LuaFindLocations	same (re-found: lua registration)	read:lua-register: registered as FindLocations
+0x480200	LuaFindRig	same (re-found: lua registration)	read:lua-register: registered as FindRig
+0x480210	LuaFindScreen	same (re-found: lua registration)	read:lua-register: registered as FindScreen
+0x480220	LuaFindScreens	same (re-found: lua registration)	read:lua-register: registered as FindScreens
+0x480230	LuaFindShape	same (re-found: lua registration)	read:lua-register: registered as FindShape
+0x480240	LuaFindShapes	same (re-found: lua registration)	read:lua-register: registered as FindShapes
+0x480250	LuaFindTrigger	same (re-found: lua registration)	read:lua-register: registered as FindTrigger
+0x480260	LuaFindTriggers	same (re-found: lua registration)	read:lua-register: registered as FindTriggers
+0x480270	LuaFindVehicle	same (re-found: lua registration)	read:lua-register: registered as FindVehicle
+0x480280	LuaFindVehicles	same (re-found: lua registration)	read:lua-register: registered as FindVehicles
 0x480290	LuaFxEmitSmokeCPP	changed (same prologue)	read:lua-register: registered as FxEmitSmokeCPP
+0x480e40	LuaGetAddedPlayers	same (re-found: lua registration)	read:lua-register: registered as GetAddedPlayers
+0x480f30	LuaGetAllPlayers	same (re-found: lua registration)	read:lua-register: registered as GetAllPlayers
 0x481020	LuaGetAnimationClipDuration	same	read:lua-register: registered as GetAnimationClipDuration
 0x481110	LuaGetAnimationClipLoopPosition	same	read:lua-register: registered as GetAnimationClipLoopPosition
 0x481200	LuaGetAnimationClipNames	same	read:lua-register: registered as GetAnimationClipNames
@@ -909,21 +997,39 @@
 0x485c10	LuaGetPlayerCharacter	changed (same place)	read:lua-register: registered as GetPlayerCharacter
 0x485cc0	LuaGetPlayerColor	changed (same place)	read:lua-register: registered as GetPlayerColor
 0x485e00	LuaGetPlayerCount	same	read:lua-register: registered as GetPlayerCount
+0x485ec0	LuaGetPlayerCrouch	same (re-found: lua registration)	read:lua-register: registered as GetPlayerCrouch
+0x485f20	LuaGetPlayerCrouchSpeedScale	same (re-found: lua registration)	read:lua-register: registered as GetPlayerCrouchSpeedScale
+0x485f80	LuaGetPlayerEyeTransform	same (re-found: lua registration)	read:lua-register: registered as GetPlayerEyeTransform
+0x4860a0	LuaGetPlayerGrabBody	same (re-found: lua registration)	read:lua-register: registered as GetPlayerGrabBody
 0x486110	LuaGetPlayerGrabPoint	changed (same prologue)	read:lua-register: registered as GetPlayerGrabPoint
+0x4862a0	LuaGetPlayerGrabShape	same (re-found: lua registration)	read:lua-register: registered as GetPlayerGrabShape
 0x486310	LuaGetPlayerGroundContact	changed (same prologue)	read:lua-register: registered as GetPlayerGroundContact
+0x486440	LuaGetPlayerHealth	same (re-found: lua registration)	read:lua-register: registered as GetPlayerHealth
+0x4864a0	LuaGetPlayerHurtSpeedScale	same (re-found: lua registration)	read:lua-register: registered as GetPlayerHurtSpeedScale
+0x486500	LuaGetPlayerInteractBody	same (re-found: lua registration)	read:lua-register: registered as GetPlayerInteractBody
 0x486570	LuaGetPlayerInteractShape	changed (same prologue)	read:lua-register: registered as GetPlayerInteractShape
 0x486600	LuaGetPlayerName	changed (same prologue)	read:lua-register: registered as GetPlayerName
+0x4866c0	LuaGetPlayerOrientation	same (re-found: lua registration)	read:lua-register: registered as GetPlayerOrientation
 0x486710	LuaGetPlayerParam	changed (same prologue)	read:lua-register: registered as GetPlayerParam
+0x486a80	LuaGetPlayerPickBody	same (re-found: lua registration)	read:lua-register: registered as GetPlayerPickBody
+0x486af0	LuaGetPlayerPickShape	same (re-found: lua registration)	read:lua-register: registered as GetPlayerPickShape
+0x486b60	LuaGetPlayerPitch	same (re-found: lua registration)	read:lua-register: registered as GetPlayerPitch
 0x486bc0	LuaGetPlayerPos	changed (same prologue)	read:lua-register: registered as GetPlayerPos
+0x486cc0	LuaGetPlayerRig	same (re-found: lua registration)	read:lua-register: registered as GetPlayerRig
 0x486d20	LuaGetPlayerRigHasTag	changed (same prologue)	read:lua-register: registered as GetPlayerRigHasTag
 0x486de0	LuaGetPlayerRigLocationWorldTransform	changed (same prologue)	read:lua-register: registered as GetPlayerRigLocationWorldTransform
 0x486f60	LuaGetPlayerRigTagValue	changed (same prologue)	read:lua-register: registered as GetPlayerRigTagValue
+0x487030	LuaGetPlayerRigWorldTransform	same (re-found: lua registration)	read:lua-register: registered as GetPlayerRigWorldTransform
+0x487130	LuaGetPlayerScreen	same (re-found: lua registration)	read:lua-register: registered as GetPlayerScreen
 0x487190	LuaGetPlayerTool	changed (same prologue)	read:lua-register: registered as GetPlayerTool
 0x4872a0	LuaGetPlayerToolRecoil	changed (same prologue)	read:lua-register: registered as GetPlayerToolRecoil
 0x487340	LuaGetPlayerTransform	changed (same prologue)	read:lua-register: registered as GetPlayerTransform
 0x487530	LuaGetPlayerTransformWithPitch	changed (same prologue)	read:lua-register: registered as GetPlayerTransformWithPitch
 0x4876c0	LuaGetPlayerUp	changed (same prologue)	read:lua-register: registered as GetPlayerUp
+0x4877a0	LuaGetPlayerVehicle	same (re-found: lua registration)	read:lua-register: registered as GetPlayerVehicle
 0x487810	LuaGetPlayerVelocity	changed (same prologue)	read:lua-register: registered as GetPlayerVelocity
+0x487890	LuaGetPlayerWalkingSpeed	same (re-found: lua registration)	read:lua-register: registered as GetPlayerWalkingSpeed
+0x4878f0	LuaGetPlayerYaw	same (re-found: lua registration)	read:lua-register: registered as GetPlayerYaw
 0x487950	LuaGetPostProcessingProperty	changed (same prologue)	read:lua-register: registered as GetPostProcessingProperty
 0x487c50	LuaGetProperty	changed (same prologue)	read:lua-register: registered as GetProperty
 0x488b60	LuaGetRemovedPlayers	changed (same prologue)	read:lua-register: registered as GetRemovedPlayers
@@ -1100,21 +1206,30 @@
 0x4961b0	LuaReleasePlayerGrab	same	read:lua-register: registered as ReleasePlayerGrab
 0x4961f0	LuaRemoveAabbFires	same	read:lua-register: registered as RemoveAabbFires
 0x4962e0	LuaRemoveTag	same	read:lua-register: registered as RemoveTag
+0x4963f0	LuaRequestFirstPerson	same (re-found: lua registration)	read:lua-register: registered as RequestFirstPerson
+0x496450	LuaRequestThirdPerson	same (re-found: lua registration)	read:lua-register: registered as RequestThirdPerson
 0x4964b0	LuaResizeShape	changed (same prologue)	read:lua-register: registered as ResizeShape
 0x4967e0	LuaRespawnPlayer	changed (same prologue)	read:lua-register: registered as RespawnPlayer
 0x496820	LuaRespawnPlayerAtTransform	changed (same prologue)	read:lua-register: registered as RespawnPlayerAtTransform
+0x496900	LuaRobotAimUpdateCPP	same (re-found: lua registration)	read:lua-register: registered as RobotAimUpdateCPP
 0x496d40	LuaRobotFootStepCPP	changed (same prologue)	read:lua-register: registered as RobotFootStepCPP
 0x497290	LuaRobotGetBodyParametersCPP	changed (same prologue)	read:lua-register: registered as RobotGetBodyParametersCPP
 0x497560	LuaRobotGetTransformAndAxesCPP	changed (same prologue)	read:lua-register: registered as RobotGetTransformAndAxesCPP
+0x497790	LuaRobotHoverGetUpCPP	same (re-found: lua registration)	read:lua-register: registered as RobotHoverGetUpCPP
+0x497b00	LuaRobotHoverUprightCPP	same (re-found: lua registration)	read:lua-register: registered as RobotHoverUprightCPP
 0x497e70	LuaRobotProcessSamplesCPP	changed (same prologue)	read:lua-register: registered as RobotProcessSamplesCPP
+0x4982c0	LuaRobotRejectAllBodiesCPP	same (re-found: lua registration)	read:lua-register: registered as RobotRejectAllBodiesCPP
 0x498320	LuaRobotRemoveTaggedJointsCPP	changed (same prologue)	read:lua-register: registered as RobotRemoveTaggedJointsCPP
 0x4987f0	LuaRobotSensorGetBlockedCPP	changed (same prologue)	read:lua-register: registered as RobotSensorGetBlockedCPP
 0x498cd0	LuaRobotSetBodyCollisionFilterCPP	changed (same prologue)	read:lua-register: registered as RobotSetBodyCollisionFilterCPP
 0x498f70	LuaRobotSetFootConstraintsCPP	changed (same prologue)	read:lua-register: registered as RobotSetFootConstraintsCPP
 0x499210	LuaRotateBone	changed (same prologue)	read:lua-register: registered as RotateBone
+0x4993a0	LuaSaveCameraOverrideTransform	same (re-found: lua registration)	read:lua-register: registered as SaveCameraOverrideTransform
 0x499410	LuaSaveShape	changed (same prologue)	read:lua-register: registered as SaveShape
 0x499bf0	LuaSelectedMapMarker	changed (same prologue)	read:lua-register: registered as SelectedMapMarker
 0x499cd0	LuaSetAnimationClipFade	changed (same prologue)	read:lua-register: registered as SetAnimationClipFade
+0x499e40	LuaSetAnimationClipLoopPosition	same (re-found: lua registration)	read:lua-register: registered as SetAnimationClipLoopPosition
+0x499f80	LuaSetAnimationClipSpeed	same (re-found: lua registration)	read:lua-register: registered as SetAnimationClipSpeed
 0x49a0c0	LuaSetAnimatorPositionIK	changed (same prologue)	read:lua-register: registered as SetAnimatorPositionIK
 0x49a390	LuaSetAnimatorTransform	changed (same prologue)	read:lua-register: registered as SetAnimatorTransform
 0x49a510	LuaSetAnimatorTransformIK	same	read:lua-register: registered as SetAnimatorTransformIK
@@ -1135,10 +1250,13 @@
 0x49bc20	SetDescriptionImpl	changed (same prologue)	guessed:lua-callee: the only engine function LuaSetDescription calls besides the Lua argument helpers; 1 other caller(s)
 0x49bd70	LuaSetEnvironmentDefault	changed (same prologue)	read:lua-register: registered as SetEnvironmentDefault
 0x49bdc0	LuaSetEnvironmentProperty	changed (same prologue)	read:lua-register: registered as SetEnvironmentProperty
+0x49d990	LuaSetFlashlight	same (re-found: lua registration)	read:lua-register: registered as SetFlashlight
 0x49da00	LuaSetGravity	changed (same prologue)	read:lua-register: registered as SetGravity
 0x49da50	LuaSetJointMotor	changed (same prologue)	read:lua-register: registered as SetJointMotor
 0x49dc00	LuaSetJointMotorTarget	changed (same prologue)	read:lua-register: registered as SetJointMotorTarget
 0x49df30	LuaSetLightColor	changed (same prologue)	read:lua-register: registered as SetLightColor
+0x49e1d0	LuaSetLightEnabled	same (re-found: lua registration)	read:lua-register: registered as SetLightEnabled
+0x49e3c0	LuaSetLightIntensity	same (re-found: lua registration)	read:lua-register: registered as SetLightIntensity
 0x49e570	LuaSetLowHealthBlurThreshold	same	read:lua-register: registered as SetLowHealthBlurThreshold
 0x49e5c0	LuaSetMapOrientation	same	read:lua-register: registered as SetMapOrientation
 0x49e630	LuaSetMusicLowPass	same	read:lua-register: registered as SetMusicLowPass
@@ -1150,11 +1268,16 @@
 0x49ea10	LuaSetPlayerCameraOffsetTransform	changed (same prologue)	read:lua-register: registered as SetPlayerCameraOffsetTransform
 0x49ebb0	LuaSetPlayerCharacter	changed (same prologue)	read:lua-register: registered as SetPlayerCharacter
 0x49ec40	LuaSetPlayerColor	changed (same prologue)	read:lua-register: registered as SetPlayerColor
+0x49ed30	LuaSetPlayerCrouchSpeedScale	same (re-found: lua registration)	read:lua-register: registered as SetPlayerCrouchSpeedScale
 0x49ed90	LuaSetPlayerGroundVelocity	changed (same prologue)	read:lua-register: registered as SetPlayerGroundVelocity
 0x49ee10	LuaSetPlayerHealth	changed (same prologue)	read:lua-register: registered as SetPlayerHealth
 0x49eeb0	LuaSetPlayerHidden	changed (same prologue)	read:lua-register: registered as SetPlayerHidden
+0x49ef00	LuaSetPlayerHurtSpeedScale	same (re-found: lua registration)	read:lua-register: registered as SetPlayerHurtSpeedScale
 0x49ef60	LuaSetPlayerOrientation	changed (same prologue)	read:lua-register: registered as SetPlayerOrientation
 0x49f010	LuaSetPlayerParam	changed (same prologue)	read:lua-register: registered as SetPlayerParam
+0x49f400	LuaSetPlayerPitch	same (re-found: lua registration)	read:lua-register: registered as SetPlayerPitch
+0x49f490	LuaSetPlayerRegenerationState	same (re-found: lua registration)	read:lua-register: registered as SetPlayerRegenerationState
+0x49f4e0	LuaSetPlayerRig	same (re-found: lua registration)	read:lua-register: registered as SetPlayerRig
 0x49f560	LuaSetPlayerRigLocationLocalTransform	changed (same prologue)	read:lua-register: registered as SetPlayerRigLocationLocalTransform
 0x49f720	LuaSetPlayerRigTags	changed (same prologue)	read:lua-register: registered as SetPlayerRigTags
 0x49f900	LuaSetPlayerRigTransform	changed (same prologue)	read:lua-register: registered as SetPlayerRigTransform
@@ -1171,8 +1294,16 @@
 0x4a0110	LuaSetPostProcessingDefault	same	read:lua-register: registered as SetPostProcessingDefault
 0x4a01b0	LuaSetPostProcessingProperty	changed (same prologue)	read:lua-register: registered as SetPostProcessingProperty
 0x4a06d0	LuaSetProperty	changed (same prologue)	read:lua-register: registered as SetProperty
+0x4a2560	LuaSetRigLocationLocalTransform	same (re-found: lua registration)	read:lua-register: registered as SetRigLocationLocalTransform
+0x4a2710	LuaSetRigLocationWorldTransform	same (re-found: lua registration)	read:lua-register: registered as SetRigLocationWorldTransform
+0x4a28c0	LuaSetRigWorldTransform	same (re-found: lua registration)	read:lua-register: registered as SetRigWorldTransform
+0x4a2a30	LuaSetRopeSlack	same (re-found: lua registration)	read:lua-register: registered as SetRopeSlack
+0x4a2b40	LuaSetScreenEnabled	same (re-found: lua registration)	read:lua-register: registered as SetScreenEnabled
 0x4a2c40	LuaSetShapeBody	changed (same prologue)	read:lua-register: registered as SetShapeBody
 0x4a2fe0	LuaSetShapeCollisionFilter	changed (same prologue)	read:lua-register: registered as SetShapeCollisionFilter
+0x4a3150	LuaSetShapeDensity	same (re-found: lua registration)	read:lua-register: registered as SetShapeDensity
+0x4a32d0	LuaSetShapeEmissiveScale	same (re-found: lua registration)	read:lua-register: registered as SetShapeEmissiveScale
+0x4a3490	LuaSetShapeLocalTransform	same (re-found: lua registration)	read:lua-register: registered as SetShapeLocalTransform
 0x4a3750	LuaSetShapeStrength	same	read:lua-register: registered as SetShapeStrength
 0x4a3910	LuaSetSoundLoopProgress	same	read:lua-register: registered as SetSoundLoopProgress
 0x4a39d0	LuaSetSoundLoopUser	same	read:lua-register: registered as SetSoundLoopUser
@@ -1180,6 +1311,9 @@
 0x4a3b60	LuaSetTag	same	read:lua-register: registered as SetTag
 0x4a3cd0	LuaSetTimeScale	same	read:lua-register: registered as SetTimeScale
 0x4a3d10	LuaSetToolAllowedZoom	same	read:lua-register: registered as SetToolAllowedZoom
+0x4a3e10	LuaSetToolAmmo	same (re-found: lua registration)	read:lua-register: registered as SetToolAmmo
+0x4a3ec0	LuaSetToolAmmoPickupAmount	same (re-found: lua registration)	read:lua-register: registered as SetToolAmmoPickupAmount
+0x4a3f80	LuaSetToolEnabled	same (re-found: lua registration)	read:lua-register: registered as SetToolEnabled
 0x4a4020	LuaSetToolHandPoseLocalTransform	changed (same prologue)	read:lua-register: registered as SetToolHandPoseLocalTransform
 0x4a4240	LuaSetToolHaptic	changed (same prologue)	read:lua-register: registered as SetToolHaptic
 0x4a4330	LuaSetToolOffset	changed (same prologue)	read:lua-register: registered as SetToolOffset
@@ -1188,27 +1322,34 @@
 0x4a4600	LuaSetTriggerTransform	changed (same prologue)	read:lua-register: registered as SetTriggerTransform
 0x4a4850	LuaSetVehicleEngineHealth	changed (same prologue)	read:lua-register: registered as SetVehicleEngineHealth
 0x4a49e0	LuaSetVehicleHealth	changed (same prologue)	read:lua-register: registered as SetVehicleHealth
+0x4a4b90	LuaSetVehicleParam	same (re-found: lua registration)	read:lua-register: registered as SetVehicleParam
 0x4a5340	LuaShakeCamera	changed (same prologue)	read:lua-register: registered as ShakeCamera
 0x4a5370	LuaShoot	changed (same prologue)	read:lua-register: registered as Shoot
 0x4a5960	LuaSpawn	changed (same prologue)	read:lua-register: registered as Spawn
 0x4a5ca0	LuaSpawnFire	changed (same prologue)	read:lua-register: registered as SpawnFire
 0x4a5cf0	LuaSpawnLayer	changed (same prologue)	read:lua-register: registered as SpawnLayer
 0x4a60b0	LuaSpawnParticle	changed (same prologue)	read:lua-register: registered as SpawnParticle
+0x4a68d0	LuaSpawnTool	same (re-found: lua registration)	read:lua-register: registered as SpawnTool
+0x4a6c50	LuaSplitShape	same (re-found: lua registration)	read:lua-register: registered as SplitShape
 0x4a6e70	LuaStopAnimationInstance	changed (same prologue)	read:lua-register: registered as StopAnimationInstance
 0x4a6f50	LuaStopHaptic	changed (same prologue)	read:lua-register: registered as StopHaptic
 0x4a6fc0	LuaStopMusic	changed (same prologue)	read:lua-register: registered as StopMusic
+0x4a7030	LuaStopSound	same (re-found: lua registration)	read:lua-register: registered as StopSound
 0x4a70a0	LuaTornadoBodiesSuctionCPP	changed (same prologue)	read:lua-register: registered as TornadoBodiesSuctionCPP
 0x4a7760	LuaTornadoSpawnParticlesCPP	changed (same prologue)	read:lua-register: registered as TornadoSpawnParticlesCPP
 0x4a8920	LuaTriggerEvent	changed (same prologue)	read:lua-register: registered as TriggerEvent
 0x4a8b10	LuaTrimAnimationClip	changed (same prologue)	read:lua-register: registered as TrimAnimationClip
 0x4a8c80	LuaTrimShape	changed (same prologue)	read:lua-register: registered as TrimShape
 0x4a8ea0	LuaUnRagdoll	changed (same prologue)	read:lua-register: registered as UnRagdoll
+0x4a8ff0	LuaUnloadLoop	same (re-found: lua registration)	read:lua-register: registered as UnloadLoop
+0x4a9050	LuaUnloadSound	same (re-found: lua registration)	read:lua-register: registered as UnloadSound
 0x4a90b0	LuaUnregisterListener	same	read:lua-register: registered as UnregisterListener
 0x4a9190	UnregisterListenerImpl	same	guessed:lua-callee: the only engine function LuaUnregisterListener calls besides the Lua argument helpers
 0x4a9840	LuaWatchBodyHit	same	read:lua-register: registered as WatchBodyHit
 0x4a9950	LuaWinddustSpawnParticlesCPP	same	read:lua-register: registered as WinddustSpawnParticlesCPP
 0x4aaea0	CreateShape	changed (same place)	guessed:msg-case: the one function the case for network message CREATE_SHAPE (id 0x30) calls after reading it; also called elsewhere
 0x4abe00	DrawShapeBox	same	guessed:msg-case: the one function the case for network message DRAW_SHAPE_BOX (id 0x36) calls after reading it; also called elsewhere
+0x4ac250	DrawShapeLine	changed (re-found: references)	guessed:msg-case: the one function the case for network message DRAW_SHAPE_LINE (id 0x37) calls after reading it; also called elsewhere
 0x4ad480	LuaexplosionDebrisCPP	changed (same prologue)	read:lua-register: registered as explosionDebrisCPP
 0x4ada70	LuaexplosionSparksCPP	changed (same prologue)	read:lua-register: registered as explosionSparksCPP
 0x4adf60	ShapeExtrude	changed (same prologue)	guessed:msg-case: the one function the case for network message SHAPE_EXTRUDE (id 0x2b) calls after reading it; also called elsewhere
@@ -1300,6 +1441,7 @@
 0x502cf0	TJobManager::Job::vf0	changed (same place)	read:rtti: virtual slot 0 of TJobManager::Job
 0x502d70	TSyncJob::vf0	changed (same place)	read:rtti: virtual slot 0 of TSyncJob
 0x502df0	TJobManager::WorkerThread::vf0	same	read:rtti: virtual slot 0 of TJobManager::WorkerThread
+0x503020	TSyncJob::vf1	same (re-found: function table)	read:rtti: virtual slot 1 of TSyncJob
 0x503380	JobRelease	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x503680	TJobManager::ExtraWorkerThread::vf1	changed (same prologue)	read:rtti: virtual slot 1 of TJobManager::ExtraWorkerThread
 0x5037c0	TJobManager::WorkerThread::vf1	changed (same prologue)	read:rtti: virtual slot 1 of TJobManager::WorkerThread
@@ -1325,6 +1467,7 @@
 0x508bb0	TdStringFromCStr	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x508d20	TdStringDtor	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x508d70	TdStringCopy	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x5126c0	MutexLock	same (re-found: references)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x513570	TThread::vf0	same	read:rtti: virtual slot 0 of TThread
 0x513a20	TimerElapsed	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x513b40	DeterministicInitBatch	same	guessed:msg-case: the one function the case for network message DETERMINISTIC_INIT_BATCH (id 0x16) calls after reading it; also called elsewhere
@@ -1377,6 +1520,9 @@
 0x525cb0	Triangulator::vf6	same	read:rtti: virtual slot 6 of Triangulator
 0x526760	TRIANGULATOR::CTriangulator::vf0	same	read:rtti: virtual slot 0 of TRIANGULATOR::CTriangulator
 0x526780	TRIANGULATOR::CTriangulator::vf1	same	read:rtti: virtual slot 1 of TRIANGULATOR::CTriangulator
+0x526bd0	TRIANGULATOR::CTriangulator::vf5	same (re-found: function table)	read:rtti: virtual slot 5 of TRIANGULATOR::CTriangulator
+0x526c10	TRIANGULATOR::CTriangulator::vf4	same (re-found: function table)	read:rtti: virtual slot 4 of TRIANGULATOR::CTriangulator
+0x526ed0	TRIANGULATOR::CTriangulator::vf3	same (re-found: function table)	read:rtti: virtual slot 3 of TRIANGULATOR::CTriangulator
 0x526f10	TRIANGULATOR::CTriangulator::vf2	same	read:rtti: virtual slot 2 of TRIANGULATOR::CTriangulator
 0x595f80	D3D12MA::Allocation::vf3	same	read:rtti: virtual slot 3 of D3D12MA::Allocation
 0x595fb0	D3D12MA::Allocator::vf3	same	read:rtti: virtual slot 3 of D3D12MA::Allocator
@@ -1624,6 +1770,7 @@
 0x5cae80	TRendererOpenGL::vf60	changed (same place)	read:rtti: virtual slot 60 of TRendererOpenGL
 0x5cb3a0	TRendererOpenGL::vf67	changed (same prologue)	read:rtti: virtual slot 67 of TRendererOpenGL
 0x5cba40	TRendererOpenGL::vf68	changed (same prologue)	read:rtti: virtual slot 68 of TRendererOpenGL
+0x5cbc80	TRendererOpenGL::vf28	same (re-found: function table)	read:rtti: virtual slot 28 of TRendererOpenGL
 0x5dcfe0	TGPUResourceDeleter::vf2	changed (same place)	read:rtti: virtual slot 2 of TGPUResourceDeleter; also in TGPUResourceDeleterOpenGL
 0x5dd930	TImageDecoder::vf0	same	read:rtti: virtual slot 0 of TImageDecoder
 0x5dd960	TImageEncoder::vf0	same	read:rtti: virtual slot 0 of TImageEncoder
@@ -1865,6 +2012,12 @@
 0x663ad0	TAudioDeviceXAudio2Impl::vf0	same	read:rtti: virtual slot 0 of TAudioDeviceXAudio2Impl
 0x663ae0	TAudioDeviceXAudio2::vf0	same	read:rtti: virtual slot 0 of TAudioDeviceXAudio2
 0x663be0	TAudioDeviceXAudio2::vf1	same	read:rtti: virtual slot 1 of TAudioDeviceXAudio2
+0x663d10	TAudioDeviceXAudio2::vf3	same (re-found: function table)	read:rtti: virtual slot 3 of TAudioDeviceXAudio2
+0x663d20	TAudioDeviceXAudio2::vf2	same (re-found: function table)	read:rtti: virtual slot 2 of TAudioDeviceXAudio2
+0x663d30	TAudioDeviceXAudio2::vf8	same (re-found: function table)	read:rtti: virtual slot 8 of TAudioDeviceXAudio2
+0x663db0	TAudioDeviceXAudio2::vf7	same (re-found: function table)	read:rtti: virtual slot 7 of TAudioDeviceXAudio2
+0x663dd0	TAudioDeviceXAudio2::vf6	same (re-found: function table)	read:rtti: virtual slot 6 of TAudioDeviceXAudio2
+0x663df0	TAudioDeviceXAudio2::vf9	same (re-found: function table)	read:rtti: virtual slot 9 of TAudioDeviceXAudio2
 0x663f90	TAudioDeviceXAudio2::vf5	same	read:rtti: virtual slot 5 of TAudioDeviceXAudio2
 0x664590	TSendBus::vf0	same	read:rtti: virtual slot 0 of TSendBus
 0x665160	TSendBus::vf1	changed (same place)	read:rtti: virtual slot 1 of TSendBus
@@ -1882,6 +2035,7 @@
 0x6725d0	Vehicle::vf2	same	read:rtti: virtual slot 2 of Vehicle
 0x672ad0	Wheel::vf2	same	read:rtti: virtual slot 2 of Wheel
 0x672d90	VehicleFrameUpdate	changed (same prologue)	read:code: per frame: drive, steer, handbrake from DriveVehicle and the driver's keys; direction state (forward, reverse, braking); brake and reverse lights
+0x674740	VehicleTickUpdate	changed (re-found: references)	read:code: per tick from SceneUpdate: steering toward the input by 0.02 per tick, throttle by 0.05 per tick, engine sound and effects
 0x67c290	FileReader::vf0	same	read:rtti: virtual slot 0 of FileReader
 0x67c2f0	FileStreamAnsi::vf0	same	read:rtti: virtual slot 0 of FileStreamAnsi
 0x67c350	FileWriter::vf0	same	read:rtti: virtual slot 0 of FileWriter
@@ -1903,6 +2057,9 @@
 0x67c770	VoxChunk_nTRN::vf0	same	read:rtti: virtual slot 0 of VoxChunk_nTRN
 0x67e670	VoxChunk_MAIN::vf3	same	read:rtti: virtual slot 3 of VoxChunk_MAIN
 0x680580	FileReader::vf5	same	read:rtti: virtual slot 5 of FileReader
+0x6810e0	FileReader::vf2	same (re-found: function table)	read:rtti: virtual slot 2 of FileReader
+0x6810f0	FileWriter::vf2	same (re-found: function table)	read:rtti: virtual slot 2 of FileWriter
+0x681100	FileWriterChecker::vf2	same (re-found: function table)	read:rtti: virtual slot 2 of FileWriterChecker
 0x683530	VoxChunk::vf2	same	read:rtti: virtual slot 2 of VoxChunk; also in VoxChunk_MAIN
 0x6835a0	VoxChunk_IMAP::vf2	same	read:rtti: virtual slot 2 of VoxChunk_IMAP
 0x6835c0	VoxChunk_LAYR::vf2	same	read:rtti: virtual slot 2 of VoxChunk_LAYR
