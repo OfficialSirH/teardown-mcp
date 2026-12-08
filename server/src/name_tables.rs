@@ -2,5 +2,7 @@
 pub const TABLES: &[(&str, u32, &str)] = &[
     ("teardown.exe", 0x6ae468bd, include_str!("../names/teardown.exe-6ae468bd.tsv")),
     ("teardown.exe", 0x6afda5ed, include_str!("../names/teardown.exe-6afda5ed.tsv")),
+    ("teardown.exe", 0x6b17ca11, include_str!("../names/teardown.exe-6b17ca11.tsv")),
     ("teardown_modtest.exe", 0x6afda615, include_str!("../names/teardown_modtest.exe-6afda615.tsv")),
+    ("teardown_modtest.exe", 0x6b17ca5e, include_str!("../names/teardown_modtest.exe-6b17ca5e.tsv")),
 ];
