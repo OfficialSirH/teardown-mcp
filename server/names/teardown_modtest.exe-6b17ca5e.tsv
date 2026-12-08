@@ -1,4 +1,4 @@
-# teardown_modtest.exe build 0x6b17ca5e: ported from teardown_modtest.exe-6afda615.tsv by tools/port_names.py on 2026-12-08 (2505 of  names; aligned runs >= 4; code compared; 157 of them re-found afterwards through script registration, function tables and call sites)
+# teardown_modtest.exe build 0x6b17ca5e: ported from teardown_modtest.exe-6afda615.tsv by tools/port_names.py on 2026-12-08 (2505 of  names; aligned runs >= 4; code compared; 160 of them re-found afterwards through script registration, function tables and call sites)
 # columns: rva, name, how it got to this build (found / same / changed ...), source (method tag: note)
 0x02dad0	QuatMul	same	read:code: multiplies two quaternions (x y z w at +0, +4, +8, +0xc); top frame of the Nov 19/20 crashes, reading the first one
 0x02dc60	ApplyBodyImpulseImpl	same	guessed:lua-callee: the only engine function LuaApplyBodyImpulse calls besides the Lua argument helpers; 10 other caller(s)
@@ -372,6 +372,9 @@
 0x1790d0	NetDispatchPlayerIdMsgs	same (re-found: references)	read:code: switch for REQUEST_KILL_CLIENTS..SET_ACTIVE_PLAYER_ID (0x86-0x8c)
 0x179c20	PlayerApplyInputSlot	changed (re-found: references)	read:prior-session: gives a remote player its slot: frame number, view, keys and their events
 0x17a430	NetApplyRemoteInputs	changed (same prologue)	read:prior-session: each tick: every remote player gets its input slot, then the player update runs (calls PlayerApplyInputSlot)
+0x17a5e0	NetOnInput	changed (re-found: references, and its third call is InputSlotMerge)	read:prior-session: host: a client's INPUT read into a temporary, merged into that member's slot, then passed on to the other members (player-physics.md in the dedicated server repo)
+0x17a730	InputSlotMerge	same (re-found: caller's call order)	read:prior-session: merges one INPUT into the member's slot: newest frame, view, orientation, sway, key down bits; pressed/released or-ed in (leaf function)
+0x17b300	InputSlotClearEvents	changed (re-found: caller's call order; field offsets moved by 0xc)	read:prior-session: after the tick, clears the slot's pressed/released events and keeps down (leaf function)
 0x17cbb0	NetOnPlayerSetInteractShape	same (re-found: references)	read:msg-switch: handles network message PLAYER_SET_INTERACT_SHAPE (id 0x5c); the dispatch switch tail-jumps here
 0x17cc00	NetOnPlayerSetPickShape	same (re-found: references)	read:msg-switch: handles network message PLAYER_SET_PICK_SHAPE (id 0x5d); only called from its case of the dispatch switch
 0x17e1b0	NetworkPlayerStateSync::vf0_sub8	same	read:rtti: virtual slot 0 of NetworkPlayerStateSync (+8 subobject)

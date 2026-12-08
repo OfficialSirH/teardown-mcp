@@ -1,4 +1,4 @@
-# teardown.exe build 0x6b17ca11: ported from teardown.exe-6afda5ed.tsv by tools/port_names.py on 2026-12-08 (2454 of 2536 names; aligned runs >= 4; function tables only)
+# teardown.exe build 0x6b17ca11: ported from teardown.exe-6afda5ed.tsv by tools/port_names.py on 2026-12-08 (2535 of 2536 names; aligned runs >= 4; function tables only; 81 of them through the test exe's table for 0x6b17ca5e, whose 2300 shared names all landed on the same addresses)
 # columns: rva, name, how it got to this build (found / same / changed ...), source (method tag: note)
 0x02df40	QuatMul	same	read:code: multiplies two quaternions (x y z w at +0, +4, +8, +0xc); top frame of the Nov 19/20 crashes, reading the first one
 0x02e0d0	ApplyBodyImpulseImpl	same	guessed:lua-callee: the only engine function LuaApplyBodyImpulse calls besides the Lua argument helpers; 10 other caller(s)
@@ -6,12 +6,15 @@
 0x02ece0	SplitNewBodyUpdate	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x02efc0	BodyUpdateMassProps	changed (same prologue)	read:code: recomputes a body's mass, centre and inertia from its shapes and marks its shapes small (all at most 7x7x7 and 50 voxels) or large
 0x02f570	GetBodyClosestPointImpl	changed (same prologue)	guessed:lua-callee: the only engine function LuaGetBodyClosestPoint calls besides the Lua argument helpers; 2 other caller(s)
+0x02f9a0	GetBodyVelocityAtPosImpl	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	guessed:lua-callee: the only engine function LuaGetBodyVelocityAtPos calls besides the Lua argument helpers; 10 other caller(s)
 0x02fbf0	BodyHasOneShape	same	read:code: true when exactly one child of the body is a shape; the body split skips such bodies
 0x02fc90	Body::vf3	same	read:rtti: virtual slot 3 of Body
 0x031540	BodySleep	same	guessed:msg-case: last of the functions the case for network message BODY_SLEEP (id 0x18) calls
 0x031790	QuatRotateVec	same	read:code: rotates a vector by a quaternion; TransformMul uses it for the position
 0x031a50	Body::vf2	same	read:rtti: virtual slot 2 of Body
 0x031b20	SetBodyDynamicImpl	same	read:code: sets a body dynamic or static and writes BODY_SET_DYNAMIC on the host; the only engine call of LuaSetBodyDynamic and the last call of the BODY_SET_DYNAMIC case; Teardown-PhysX called it SplitBodyOp
+0x033290	SetCameraOffsetTransformImpl	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	guessed:lua-callee: the only engine function LuaSetCameraOffsetTransform calls besides the Lua argument helpers
+0x033570	SetPivotClipBodyImpl	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	guessed:lua-callee: the only engine function LuaSetPivotClipBody calls besides the Lua argument helpers
 0x038380	TransformMul	same	read:code: parent transform x child transform: position = parent pos + parent rot applied to child pos, rotation = parent rot x child rot (QuatRotateVec, QuatMul)
 0x0387b0	DebugLogListener::vf0	same	read:rtti: virtual slot 0 of DebugLogListener
 0x0387f0	TLogListener::vf0	same	read:rtti: virtual slot 0 of TLogListener
@@ -27,6 +30,7 @@
 0x06f870	SceneLoadingThread::vf0	same	read:rtti: virtual slot 0 of SceneLoadingThread
 0x072d10	FrameUpdate	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0764c0	GetPlayerById	same	read:code: scene's player list lookup by player id; used by the message reader of player ids and by Lua player functions
+0x079d10	NetOnRequestKillClients	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:msg-switch: handles network message REQUEST_KILL_CLIENTS (id 0x86); the dispatch switch tail-jumps here
 0x07a2b0	SceneLoadingThread::vf1	same	read:rtti: virtual slot 1 of SceneLoadingThread
 0x07acf0	StateSwitch	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x07b5b0	StartLevel	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -109,6 +113,7 @@
 0x0be220	WakeBodyInBox	same	read:code: per-body part of WakeBodiesInBox; Teardown-PhysX called it PhysicsBodyUpdate
 0x0bff40	BodyDtor	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0c0210	PlayerOwnStateCorrection	changed (same prologue)	read:prior-session: client, own player: history of the last 29 updates; target = state + own changes since; snap beyond 1 m, else 10 % position / 50 % velocity per update
+0x0c0860	PlayerSetTransform	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0c2dd0	PlayerGrab	changed (same place)	guessed:msg-case: the one function the case for network message PLAYER_GRAB (id 0x57) calls after reading it; also called elsewhere
 0x0c3000	PlayerGrabThrow	same	guessed:msg-case: the one function the case for network message PLAYER_GRAB_THROW (id 0x58) calls after reading it; also called elsewhere
 0x0c3080	SplitIslands	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -116,6 +121,11 @@
 0x0c5b80	PlayerConstraints	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0c9780	PlayerReleaseGrab	same	guessed:msg-case: the one function the case for network message PLAYER_RELEASE_GRAB (id 0x59) calls after reading it; also called elsewhere
 0x0c9de0	RespawnPlayerAtTransformImpl	changed (same prologue)	guessed:lua-callee: the only engine function LuaRespawnPlayerAtTransform calls besides the Lua argument helpers; 4 other caller(s)
+0x0ca830	SetPlayerAnimatorImpl	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	guessed:lua-callee: the only engine function LuaSetPlayerAnimator calls besides the Lua argument helpers; 2 other caller(s)
+0x0ca900	SetPlayerCameraOffsetTransformImpl	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	guessed:lua-callee: the only engine function LuaSetPlayerCameraOffsetTransform calls besides the Lua argument helpers
+0x0ca930	SetFlashlightImpl	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	guessed:lua-callee: the only engine function LuaSetFlashlight calls besides the Lua argument helpers; 2 other caller(s)
+0x0caa30	SetPlayerOrientationImpl	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	guessed:lua-callee: the only engine function LuaSetPlayerOrientation calls besides the Lua argument helpers; 1 other caller(s)
+0x0cb110	SetPlayerVehicleImpl	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	guessed:lua-callee: the only engine function LuaSetPlayerVehicle calls besides the Lua argument helpers; 3 other caller(s)
 0x0d6b00	VehicleCtor	same	read:code: sets the Vehicle vtable and the defaults (topspeed 20 m/s, spring, damping, acceleration, strength 1, friction 1.3)
 0x0d6e00	WaterCtor	same	read:code: sets the Water vtable and defaults (drag 0.005 at +0x430)
 0x0d9cf0	TJobManager::VBody::AsyncCall::VCallTask::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::VBody::?$AsyncCall::VCallTask::?$JobGroup
@@ -226,6 +236,8 @@
 0x141990	BreakFinishBody	same	guessed:msg-case: the one function the case for network message BREAK_FINISH_BODY (id 0x23) calls after reading it; also called elsewhere
 0x1423a0	BreakIslandGen	same	guessed:msg-case: the one function the case for network message BREAK_ISLAND_GEN (id 0x1f) calls after reading it; also called elsewhere
 0x1425a0	BreakMarkBodyShapesCloned	same	guessed:msg-case: the one function the case for network message BREAK_MARK_BODY_SHAPES_CLONED (id 0x22) calls after reading it; also called elsewhere
+0x142bb0	BreakReparentShape	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	guessed:msg-case: the one function the case for network message BREAK_REPARENT_SHAPE (id 0x21) calls after reading it; also called elsewhere
+0x142bc0	SetBreakImpulse	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:code: stores the impulse block of BRK_PHS_START (position, direction, strength) for the running break; was listed as BrkPhsStart, the phase handler is 0x139c90
 0x143650	ApplyBreakImpulseToBody	same	read:code: ENTITY_MAKE_LOCAL on a client: pushes the body with the stored break impulse (ApplyBodyImpulseImpl) before it is made local
 0x143870	SplitCollect	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x143930	SplitBreakageJobs	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -367,6 +379,7 @@
 0x17bc70	RequestActivePlayerId	same	guessed:msg-case: the one function the case for network message REQUEST_ACTIVE_PLAYER_ID (id 0x8b) calls after reading it; also called elsewhere
 0x17bd50	RequestAudiblePlayerId	same	guessed:msg-case: the one function the case for network message REQUEST_AUDIBLE_PLAYER_ID (id 0x88) calls after reading it; also called elsewhere
 0x17bdd0	SetActivePlayerId	same	guessed:msg-case: the one function the case for network message SET_ACTIVE_PLAYER_ID (id 0x8c) calls after reading it; also called elsewhere
+0x17c700	NetOnToggleAudiblePlayerId	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:msg-switch: handles network message TOGGLE_AUDIBLE_PLAYER_ID (id 0x8a); the dispatch switch tail-jumps here
 0x17c9b0	IsTestingMpImpl	same	guessed:lua-callee: the only engine function LuaIsTestingMp calls besides the Lua argument helpers; 21 other caller(s)
 0x17d160	NetDispatchAnimatorMsgs	same	read:code: switch on the message type byte for ANIMATOR_PLAYLOOP..ANIMATOR_ROTATEBONE (0x91-0xa2)
 0x17e920	SetAnimatorTransformImpl	same	guessed:lua-callee: the only engine function LuaSetAnimatorTransform calls besides the Lua argument helpers
@@ -382,6 +395,9 @@
 0x182980	NetDispatchPlayerIdMsgs	same	read:code: switch for REQUEST_KILL_CLIENTS..SET_ACTIVE_PLAYER_ID (0x86-0x8c)
 0x1834d0	PlayerApplyInputSlot	changed (same place)	read:prior-session: gives a remote player its slot: frame number, view, keys and their events
 0x183ce0	NetApplyRemoteInputs	same	read:prior-session: each tick: every remote player gets its input slot, then the player update runs (calls PlayerApplyInputSlot)
+0x183e90	NetOnInput	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:msg-switch: handles network message INPUT (id 0x51); the dispatch switch tail-jumps here
+0x183fe0	InputSlotMerge	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:prior-session: merges one INPUT into the member's slot: newest frame, view, orientation, sway, key down bits; pressed/released or-ed in (leaf function)
+0x184bb0	InputSlotClearEvents	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:prior-session: after the tick, clears the slot's pressed/released events and keeps down (leaf function)
 0x186460	NetOnPlayerSetInteractShape	same	read:msg-switch: handles network message PLAYER_SET_INTERACT_SHAPE (id 0x5c); the dispatch switch tail-jumps here
 0x1864b0	NetOnPlayerSetPickShape	same	read:msg-switch: handles network message PLAYER_SET_PICK_SHAPE (id 0x5d); only called from its case of the dispatch switch
 0x187a60	NetworkPlayerStateSync::vf0_sub8	same	read:rtti: virtual slot 0 of NetworkPlayerStateSync (+8 subobject)
@@ -390,6 +406,8 @@
 0x187b10	PacketWriterIface::vf0	same	read:rtti: virtual slot 0 of PacketWriterIface
 0x188740	NetworkPlayerStateSync::vf1_sub8	same	read:rtti: virtual slot 1 of NetworkPlayerStateSync (+8 subobject)
 0x1887c0	NetworkPlayerStateSync::vf3_sub8	changed (same prologue)	read:rtti: virtual slot 3 of NetworkPlayerStateSync (+8 subobject)
+0x188ce0	NetworkPlayerStateSync::vf1	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 1 of NetworkPlayerStateSync
+0x189a40	PlayerStateApply	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:prior-session: client: applies a received player state (calls PlayerStateRead; other players get position/velocity as targets, its own player's state is stored for the correction); also sets flashlight, vehicle, animator
 0x189d60	PlayerStateRead	changed (same prologue)	read:prior-session: reads a player state as changes from the last one of that player (numbers, rotation, half floats, bits)
 0x18b840	NetworkPlayerStateSync::vf2_sub8	same	read:rtti: virtual slot 2 of NetworkPlayerStateSync (+8 subobject)
 0x18c0d0	NetDispatchPlayerMsgs	same	read:code: switch for INPUT..PLAYER_SET_PICK_SHAPE (0x51-0x5d)
@@ -477,6 +495,7 @@
 0x1a0620	NetSendKillRocket	same	guessed:msg-send: builds network message KILL_ROCKET (id 0x7c) and nothing else; may do more than send it
 0x1a0790	NetSendEventPlayerHurt	same	guessed:msg-send: builds network message EVENT_PLAYER_HURT (id 0x7d) and nothing else; may do more than send it
 0x1a0a80	NetSendRemoveAabbFires	changed (same prologue)	guessed:msg-send: builds network message REMOVE_AABB_FIRES (id 0x78) and nothing else; may do more than send it
+0x1a0af0	NetSendShootShotgun	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	guessed:msg-send: builds network message SHOOT_SHOTGUN (id 0x7a) and nothing else; may do more than send it
 0x1a3590	GameInput::vf0	same	read:rtti: virtual slot 0 of GameInput
 0x1a3930	GameInput::vf1	same	read:rtti: virtual slot 1 of GameInput
 0x1a40e0	GetKeyByActionImpl	same	guessed:lua-callee: the only engine function LuaGetKeyByAction calls besides the Lua argument helpers; 13 other caller(s)
@@ -498,6 +517,8 @@
 0x3f66c0	BreakRope	same	guessed:msg-case: the one function the case for network message BREAK_ROPE (id 0x3b) calls after reading it; also called elsewhere
 0x3f6de0	DetachJoint	same	guessed:msg-case: the one function the case for network message DETACH_JOINT (id 0x39) calls after reading it; also called elsewhere
 0x3f6f40	Joint::FillSegmentDataJob::vf1	same	read:rtti: virtual slot 1 of Joint::FillSegmentDataJob
+0x3f7160	Joint::MeshGenerationJob::vf1	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 1 of Joint::MeshGenerationJob
+0x3f8670	JointAddRows	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:code: one call per joint from PhysicsUpdate: adds the joint's solver rows (rope pull, socket, rotstrength, limits, motor); breaks the joint past its break distance
 0x3fb630	JointInitRope	same	read:code: makes a joint a rope (type 4): allocates the rope object, attaches both ends, then RopeInit
 0x3fb9a0	Joint::vf3	same	read:rtti: virtual slot 3 of Joint
 0x3fbc20	RopeSettle	same	read:code: runs RopeSimulate 200 times on a new rope, then a finishing call
@@ -714,6 +735,15 @@
 0x459db0	ShotgunTool::vf17	changed (same place)	read:rtti: virtual slot 17 of ShotgunTool
 0x45a510	SteroidTool::vf17	same	read:rtti: virtual slot 17 of SteroidTool
 0x45a5e0	TurboTool::vf17	same	read:rtti: virtual slot 17 of TurboTool
+0x45b390	BlowtorchTool::vf8	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 8 of BlowtorchTool
+0x45b3a0	CableTool::vf8	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 8 of CableTool
+0x45b3b0	CustomTool::vf8	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 8 of CustomTool
+0x45b3c0	ExtinguisherTool::vf8	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 8 of ExtinguisherTool
+0x45b3d0	LeafblowerTool::vf8	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 8 of LeafblowerTool
+0x45b3e0	PlankTool::vf8	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 8 of PlankTool
+0x45b3f0	SledgeTool::vf8	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 8 of SledgeTool
+0x45b400	SpraycanTool::vf8	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 8 of SpraycanTool
+0x45b410	PlayerTools::Tool::vf8	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 8 of PlayerTools::Tool
 0x45b470	BlowtorchTool::vf15	same	read:rtti: virtual slot 15 of BlowtorchTool
 0x45b4f0	CableTool::vf15	same	read:rtti: virtual slot 15 of CableTool
 0x45b540	PlankTool::vf15	same	read:rtti: virtual slot 15 of PlankTool
@@ -750,18 +780,29 @@
 0x462ac0	SpawnTool	changed (same prologue)	guessed:msg-case: the one function the case for network message SPAWN_TOOL (id 0x44) calls after reading it; also called elsewhere
 0x4635a0	ThrowPipebomb	changed (same prologue)	guessed:msg-case: last of the functions the case for network message THROW_PIPEBOMB (id 0x46) calls
 0x463ae0	BlowtorchTool::vf1	changed (same prologue)	read:rtti: virtual slot 1 of BlowtorchTool
+0x463b70	CableTool::vf1	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 1 of CableTool
+0x4649a0	ExtinguisherTool::vf1	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 1 of ExtinguisherTool
+0x4649f0	LeafblowerTool::vf1	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 1 of LeafblowerTool
+0x464a40	PlankTool::vf1	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 1 of PlankTool
 0x466380	RifleTool::vf1	changed (same prologue)	read:rtti: virtual slot 1 of RifleTool
 0x466550	SledgeTool::vf1	changed (same prologue)	read:rtti: virtual slot 1 of SledgeTool
+0x467c60	SpraycanTool::vf1	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 1 of SpraycanTool
+0x467c90	CustomTool::vf1	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 1 of CustomTool; also in PlayerTools::Tool
 0x46a7b0	BlowtorchTool::vf2	changed (same prologue)	read:rtti: virtual slot 2 of BlowtorchTool
+0x46c440	CableTool::vf2	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 2 of CableTool
 0x46c450	ExtinguisherTool::vf2	changed (same prologue)	read:rtti: virtual slot 2 of ExtinguisherTool
+0x46ce20	LeafblowerTool::vf2	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 2 of LeafblowerTool
 0x46ddf0	SpraycanTool::vf2	changed (same prologue)	read:rtti: virtual slot 2 of SpraycanTool
+0x46e340	SteroidTool::vf2	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 2 of SteroidTool
 0x46edf0	PresenceManagerSteam::vf2	same	read:rtti: virtual slot 2 of PresenceManagerSteam
 0x46eef0	PresenceManagerSteam::vf1	same	read:rtti: virtual slot 1 of PresenceManagerSteam
 0x473c20	Promo::FolderSync::vf0	same	read:rtti: virtual slot 0 of Promo::FolderSync
 0x475670	Promo::FolderSync::vf1	same	read:rtti: virtual slot 1 of Promo::FolderSync
 0x479630	PathResolveLevel	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x47ab30	GetRopePointPositionImpl	same	guessed:lua-callee: the only engine function LuaGetRopePointPosition calls besides the Lua argument helpers; 2 other caller(s)
+0x47ab70	RopeInit	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:code: rope length = end distance + slack; 10 to 256 points (0.2 m apart, 0.4 m from 5 m) on the straight line; stores strength and maxstretch
 0x47afe0	RopeSetSlack	changed (same prologue)	read:code: recomputes rope length and points from two end points and a slack
+0x47b180	RopeSimulate	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:code: one pass of the rope's point simulation (drawing only; the joint row is in JointAddRows)
 0x47c510	TJobManager::VSceneModifier::AsyncRange::VRangeTask::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::VSceneModifier::?$AsyncRange::VRangeTask::?$JobGroup
 0x47cd70	SnowModifier::vf0	same	read:rtti: virtual slot 0 of SnowModifier
 0x47dd70	Screen::vf0	same	read:rtti: virtual slot 0 of Screen
@@ -820,7 +861,30 @@
 0x488d10	LuaEndAnimationGroup	same	read:lua-register: registered as EndAnimationGroup
 0x488dd0	LuaExplosion	same	read:lua-register: registered as Explosion
 0x488e90	LuaExtrudeShape	same	read:lua-register: registered as ExtrudeShape
+0x4890f0	LuaFindAnimator	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindAnimator
+0x489100	LuaFindAnimators	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindAnimators
+0x489110	LuaFindBodies	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindBodies
+0x489120	LuaFindBody	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindBody
+0x489130	LuaFindEntities	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindEntities
+0x4892e0	LuaFindEntity	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindEntity
+0x489460	LuaFindJoint	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindJoint
+0x489470	LuaFindJoints	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindJoints
+0x489480	LuaFindLight	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindLight
+0x489490	LuaFindLights	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindLights
+0x4894a0	LuaFindLocation	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindLocation
+0x4894b0	LuaFindLocations	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindLocations
+0x4894c0	LuaFindRig	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindRig
+0x4894d0	LuaFindScreen	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindScreen
+0x4894e0	LuaFindScreens	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindScreens
+0x4894f0	LuaFindShape	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindShape
+0x489500	LuaFindShapes	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindShapes
+0x489510	LuaFindTrigger	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindTrigger
+0x489520	LuaFindTriggers	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindTriggers
+0x489530	LuaFindVehicle	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindVehicle
+0x489540	LuaFindVehicles	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as FindVehicles
 0x489550	LuaFxEmitSmokeCPP	changed (same prologue)	read:lua-register: registered as FxEmitSmokeCPP
+0x48a100	LuaGetAddedPlayers	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as GetAddedPlayers
+0x48a1f0	LuaGetAllPlayers	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as GetAllPlayers
 0x48a2e0	LuaGetAnimationClipDuration	same	read:lua-register: registered as GetAnimationClipDuration
 0x48a3d0	LuaGetAnimationClipLoopPosition	same	read:lua-register: registered as GetAnimationClipLoopPosition
 0x48a4c0	LuaGetAnimationClipNames	same	read:lua-register: registered as GetAnimationClipNames
@@ -1097,9 +1161,12 @@
 0x49f720	LuaResizeShape	same	read:lua-register: registered as ResizeShape
 0x49fa50	LuaRespawnPlayer	same	read:lua-register: registered as RespawnPlayer
 0x49fa90	LuaRespawnPlayerAtTransform	same	read:lua-register: registered as RespawnPlayerAtTransform
+0x49fb70	LuaRobotAimUpdateCPP	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as RobotAimUpdateCPP
 0x49ffb0	LuaRobotFootStepCPP	changed (same prologue)	read:lua-register: registered as RobotFootStepCPP
 0x4a0500	LuaRobotGetBodyParametersCPP	changed (same prologue)	read:lua-register: registered as RobotGetBodyParametersCPP
 0x4a07d0	LuaRobotGetTransformAndAxesCPP	changed (same prologue)	read:lua-register: registered as RobotGetTransformAndAxesCPP
+0x4a0a00	LuaRobotHoverGetUpCPP	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as RobotHoverGetUpCPP
+0x4a0d70	LuaRobotHoverUprightCPP	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:lua-register: registered as RobotHoverUprightCPP
 0x4a10e0	LuaRobotProcessSamplesCPP	changed (same prologue)	read:lua-register: registered as RobotProcessSamplesCPP
 0x4a1530	LuaRobotRejectAllBodiesCPP	changed (same prologue)	read:lua-register: registered as RobotRejectAllBodiesCPP
 0x4a1590	LuaRobotRemoveTaggedJointsCPP	changed (same prologue)	read:lua-register: registered as RobotRemoveTaggedJointsCPP
@@ -1232,6 +1299,7 @@
 0x4b2bc0	LuaWinddustSpawnParticlesCPP	same	read:lua-register: registered as WinddustSpawnParticlesCPP
 0x4b4110	CreateShape	same	guessed:msg-case: the one function the case for network message CREATE_SHAPE (id 0x30) calls after reading it; also called elsewhere
 0x4b5070	DrawShapeBox	same	guessed:msg-case: the one function the case for network message DRAW_SHAPE_BOX (id 0x36) calls after reading it; also called elsewhere
+0x4b54c0	DrawShapeLine	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	guessed:msg-case: the one function the case for network message DRAW_SHAPE_LINE (id 0x37) calls after reading it; also called elsewhere
 0x4b66f0	LuaexplosionDebrisCPP	changed (same prologue)	read:lua-register: registered as explosionDebrisCPP
 0x4b6ce0	LuaexplosionSparksCPP	changed (same prologue)	read:lua-register: registered as explosionSparksCPP
 0x4b71d0	ShapeExtrude	changed (same prologue)	guessed:msg-case: the one function the case for network message SHAPE_EXTRUDE (id 0x2b) calls after reading it; also called elsewhere
@@ -1404,6 +1472,7 @@
 0x518020	TJobManager::Job::vf0	same	read:rtti: virtual slot 0 of TJobManager::Job
 0x5180a0	TSyncJob::vf0	same	read:rtti: virtual slot 0 of TSyncJob
 0x518120	TJobManager::WorkerThread::vf0	same	read:rtti: virtual slot 0 of TJobManager::WorkerThread
+0x518350	TSyncJob::vf1	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 1 of TSyncJob
 0x5186b0	JobRelease	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x5189b0	TJobManager::ExtraWorkerThread::vf1	changed (same prologue)	read:rtti: virtual slot 1 of TJobManager::ExtraWorkerThread
 0x518af0	TJobManager::WorkerThread::vf1	changed (same prologue)	read:rtti: virtual slot 1 of TJobManager::WorkerThread
@@ -1482,6 +1551,9 @@
 0x53afd0	Triangulator::vf6	same	read:rtti: virtual slot 6 of Triangulator
 0x53ba80	TRIANGULATOR::CTriangulator::vf0	same	read:rtti: virtual slot 0 of TRIANGULATOR::CTriangulator
 0x53baa0	TRIANGULATOR::CTriangulator::vf1	same	read:rtti: virtual slot 1 of TRIANGULATOR::CTriangulator
+0x53bef0	TRIANGULATOR::CTriangulator::vf5	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 5 of TRIANGULATOR::CTriangulator
+0x53bf30	TRIANGULATOR::CTriangulator::vf4	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 4 of TRIANGULATOR::CTriangulator
+0x53c1f0	TRIANGULATOR::CTriangulator::vf3	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 3 of TRIANGULATOR::CTriangulator
 0x53c230	TRIANGULATOR::CTriangulator::vf2	same	read:rtti: virtual slot 2 of TRIANGULATOR::CTriangulator
 0x5ab2a0	D3D12MA::Allocation::vf3	same	read:rtti: virtual slot 3 of D3D12MA::Allocation
 0x5ab2d0	D3D12MA::Allocator::vf3	same	read:rtti: virtual slot 3 of D3D12MA::Allocator
@@ -1971,6 +2043,12 @@
 0x678f70	TAudioDeviceXAudio2Impl::vf0	same	read:rtti: virtual slot 0 of TAudioDeviceXAudio2Impl
 0x678f80	TAudioDeviceXAudio2::vf0	same	read:rtti: virtual slot 0 of TAudioDeviceXAudio2
 0x679080	TAudioDeviceXAudio2::vf1	same	read:rtti: virtual slot 1 of TAudioDeviceXAudio2
+0x6791b0	TAudioDeviceXAudio2::vf3	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 3 of TAudioDeviceXAudio2
+0x6791c0	TAudioDeviceXAudio2::vf2	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 2 of TAudioDeviceXAudio2
+0x6791d0	TAudioDeviceXAudio2::vf8	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 8 of TAudioDeviceXAudio2
+0x679250	TAudioDeviceXAudio2::vf7	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 7 of TAudioDeviceXAudio2
+0x679270	TAudioDeviceXAudio2::vf6	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 6 of TAudioDeviceXAudio2
+0x679290	TAudioDeviceXAudio2::vf9	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 9 of TAudioDeviceXAudio2
 0x679430	TAudioDeviceXAudio2::vf5	same	read:rtti: virtual slot 5 of TAudioDeviceXAudio2
 0x679a30	TSendBus::vf0	same	read:rtti: virtual slot 0 of TSendBus
 0x67a600	TSendBus::vf1	same	read:rtti: virtual slot 1 of TSendBus
@@ -2010,6 +2088,9 @@
 0x691c10	VoxChunk_nTRN::vf0	same	read:rtti: virtual slot 0 of VoxChunk_nTRN
 0x693b10	VoxChunk_MAIN::vf3	same	read:rtti: virtual slot 3 of VoxChunk_MAIN
 0x695a20	FileReader::vf5	same	read:rtti: virtual slot 5 of FileReader
+0x696580	FileReader::vf2	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 2 of FileReader
+0x696590	FileWriter::vf2	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 2 of FileWriter
+0x6965a0	FileWriterChecker::vf2	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	read:rtti: virtual slot 2 of FileWriterChecker
 0x6989d0	VoxChunk::vf2	same	read:rtti: virtual slot 2 of VoxChunk; also in VoxChunk_MAIN
 0x698a40	VoxChunk_IMAP::vf2	same	read:rtti: virtual slot 2 of VoxChunk_IMAP
 0x698a60	VoxChunk_LAYR::vf2	same	read:rtti: virtual slot 2 of VoxChunk_LAYR
