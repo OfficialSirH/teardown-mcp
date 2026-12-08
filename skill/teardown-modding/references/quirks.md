@@ -1906,6 +1906,17 @@ its own account. Facts it relies on that matter for mod work:
 - teardown.exe's code is encrypted on disk (SteamStub) and decrypted at start.
 - A normal exit saves mod lists and options; killing the process does not.
 
+- **A debugger cannot be attached to the multiplayer test exe; reading its memory from outside works**
+  (measured 2026-12-08, 2.2.0, `teardown_modtest.exe` build 6afda615, host window, twice). After
+  `DebugActiveProcess` and one hardware execution breakpoint set in every thread's debug registers
+  (nothing written into the process), the game was gone 0.2 s later with exit code `0x80000004`
+  (single step); no exception event reached the debugger. That fits threads hidden from debuggers,
+  not verified which mechanism. Not worked around. `OpenProcess` with read access and
+  `ReadProcessMemory` are not blocked: polling a vehicle's objects 25,000 times a second for 10 s
+  left the game running, and a state that stays unchanged for 2 ms or more is a state between two
+  physics steps (a step's intermediate states last under 1 ms), which gives one consistent sample
+  per step without stopping the game.
+
 ## 12. Not verified
 
 - Why a `Shoot` in the first second after a level load does nothing (seen twice; an
