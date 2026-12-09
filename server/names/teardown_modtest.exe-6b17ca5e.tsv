@@ -346,6 +346,7 @@
 0x16b3d0	FileManagerWinPc::vf4	same	read:rtti: virtual slot 4 of FileManagerWinPc
 0x16b450	FileManagerWinPc::vf12	same	read:rtti: virtual slot 12 of FileManagerWinPc
 0x16b460	FileManagerWinPc::vf2	same	read:rtti: virtual slot 2 of FileManagerWinPc
+0x16c010	FireHeatSum	found	read:code: for each pair of fires closer than 3 m (pairs from the fire system's lookup object), adds the other fire's sin(pi x age / life) x (1 - (d / 3)^2)^2 to the fire's +0x24 heat; drawing only
 0x16c820	FireSpread	found	read:code: FireUpdate's host-only spread pass: from each fire with progress between 0.5/game.fire.spread and 0.7 and fewer than 2 children, a probe 0.4 m out (random direction + 0.8 x up); a new fire on wood or plastic within 0.2 m of it, none within 0.6 m; at most 4 a tick
 0x16cfd0	TJobManager::Z::QEAAXM::FireSystem::1update::VFirePositioningJob::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::Z::QEAAXM::FireSystem::?1??update::VFirePositioningJob::?$JobGroup
 0x16d090	FireSystem::vf0	same	read:rtti: virtual slot 0 of FireSystem
@@ -691,6 +692,7 @@
 0x43fbf0	ParticleSystem::PostSimulationJob::vf1	same	read:rtti: virtual slot 1 of ParticleSystem::PostSimulationJob
 0x43fc00	ParticleSystem::PreSimulationJob::vf1	same	read:rtti: virtual slot 1 of ParticleSystem::PreSimulationJob
 0x43fc10	ParticleSystem::SetupProximityJob::vf1	same	read:rtti: virtual slot 1 of ParticleSystem::SetupProximityJob
+0x442ee0	ParticleClosestWithFlag	found	read:code: true when a particle whose flag word shares a bit with the mask lies within the radius (plus its own radius) of a point; optional out index and distance of the closest; FireCheckRange calls it with flag 256 and 0.4 m
 0x446ef0	GetPathPointImpl	same	guessed:lua-callee: the only engine function LuaGetPathPoint calls besides the Lua argument helpers
 0x448f80	Platform::vf18	same	read:rtti: virtual slot 18 of Platform; also in PlatformEgs
 0x4490c0	Platform::vf21	same	read:rtti: virtual slot 21 of Platform; also in PlatformEgs
