@@ -576,6 +576,7 @@
 0x3f2320	RelinkJoint	same	guessed:msg-case: the one function the case for network message RELINK_JOINT (id 0x38) calls after reading it; also called elsewhere
 0x3f2510	Joint::vf2	same	read:rtti: virtual slot 2 of Joint
 0x3f2760	JointSetRopeSlack	same	read:code: for a rope joint with another slack value: world end points, then RopeSetSlack
+0x3f29a0	JointWakeBodies	found	read:code: wakes both of a joint's bodies; called by SetJointMotor, SetJointMotorTarget and the ENTITY_STATES reader
 0x3f2d70	Light::vf0	same	read:rtti: virtual slot 0 of Light
 0x3f4390	GetLightShapeImpl	same	guessed:lua-callee: the only engine function LuaGetLightShape calls besides the Lua argument helpers; 4 other caller(s)
 0x3f49a0	IsPointAffectedByLightImpl	same	guessed:lua-callee: the only engine function LuaIsPointAffectedByLight calls besides the Lua argument helpers
@@ -656,7 +657,11 @@
 0x41e3b0	NetworkEntityReplicator::VehicleState::vf0	same	read:rtti: virtual slot 0 of NetworkEntityReplicator::VehicleState
 0x41e410	NetworkEntityReplicator::WaterState::vf0	same	read:rtti: virtual slot 0 of NetworkEntityReplicator::WaterState
 0x41e450	NetworkEntityReplicator::WheelState::vf0	same	read:rtti: virtual slot 0 of NetworkEntityReplicator::WheelState
+0x41e8f0	NetRecvEntityStates	found	read:code: the client's ENTITY_STATES (0x50) reader: entity, kind, then each kind's groups written into the entity; stops at id 0, an unknown id or a kind mismatch
 0x41efe0	NetMarkEntityStateChanged	changed (same place)	read:code: marks an entity for the next ENTITY_STATES; called by the property setters (joint motor, SetProperty, lights, vehicle health), makes the per-kind state record on first use
+0x41faa0	NetRecvEntityDescription	found	read:code: reads the description group (bit, text) into the scene's description table
+0x41fb30	NetRecvRigState	found	read:code: reads a rig's entity state: its transform, then named location transforms (a negative count clears the table)
+0x41fd80	NetRecvVehicleState	found	read:code: reads a vehicle's entity state: health, engine health and parameters, then the rig list (removes local entries not listed)
 0x420280	NetworkEntityReplicator::BodyState::vf1	same	read:rtti: virtual slot 1 of NetworkEntityReplicator::BodyState
 0x420320	NetworkEntityReplicator::EntityState::vf1	same	read:rtti: virtual slot 1 of NetworkEntityReplicator::EntityState
 0x420400	NetworkEntityReplicator::JointState::vf1	same	read:rtti: virtual slot 1 of NetworkEntityReplicator::JointState
@@ -685,7 +690,7 @@
 0x421f80	NetMessageInit	same	read:msg-send: sets up an outgoing network message of the type given in the 2nd argument; every sender calls it
 0x4220e0	MsgReadAnimator	same	read:code: reads an entity handle (sized number) and returns it only if it is an animator (type 12)
 0x422180	MsgReadBody	same	read:code: entity handle, body (type 1) or null
-0x422330	TagsStateSync	same	guessed:msg-case: the one function the case for network message TAGS_STATE_SYNC (id 0x40) calls after reading it; also called elsewhere
+0x422330	MsgReadEntity	same	read:code: reads an entity handle (sized number): positive from the scene's entity list, negative from the local entities; 0 or out of range gives null. The TAGS_STATE_SYNC case and the ENTITY_STATES reader use it
 0x422510	MsgReadJoint	same	read:code: entity handle, joint (type 6) or null
 0x4225b0	ReparentLight	same	guessed:msg-case: the one function the case for network message REPARENT_LIGHT (id 0x3c) calls after reading it; also called elsewhere
 0x4226d0	MsgReadPlayer	changed (same place)	read:code: 32-bit player id -> player (GetPlayerById)
@@ -695,6 +700,7 @@
 0x422c70	MsgReadShape	same	read:code: entity handle, shape (type 2) or null
 0x422d20	MsgReadTransform	same	read:code: position (numbers) then rotation
 0x422ec0	MsgReadVec3Floats	same	read:code: three plain floats
+0x422f50	MsgReadVehicle	found	read:code: reads an entity handle like MsgReadEntity and keeps it only when its kind is 7 (vehicle)
 0x4231e0	NetMsgWriteHalf	found	read:code: writes a float as a half to the message's bit stream
 0x423350	NetMsgWriteVelocity	found	read:code: writes a vector as three numbers, -20 to 20 in 0.01
 0x4233d0	NetMsgWritePosition	found	read:code: writes a vector as three numbers, -4000 to 4000 in 0.001
@@ -2140,7 +2146,7 @@
 0x66d910	VehicleAfterSolve	found	read:code: per vehicle after the solve, only while one of its bodies is awake: on clients moves the vehicle's bodies 5 % a step toward the received states, then the spin after the solve, the wheel-body placement (rest x steer x spin, travel by the kept share) and the second steer assist
 0x66e2b0	VehiclesPhysicsUpdate	changed (same place)	guessed:code: called from PhysicsUpdate, sits among the Vehicle/Wheel methods and reads the vehicle properties "passive" and "customhealth"; calls VehiclePhysicsUpdate
 0x66f390	VehiclePhysicsUpdate	changed (same place)	guessed:code: called only from VehiclesPhysicsUpdate; large (10.8 KB), among the Vehicle methods, moves the vehicle's shapes (ShapeInterpTransform)
-0x672570	PlayerRemoveVehicleRig	same	guessed:msg-case: last of the functions the case for network message PLAYER_REMOVE_VEHICLE_RIG (id 0x5b) calls
+0x672570	VehicleRemoveRigAt	same	read:code: removes the entry at an index from the vehicle's rig list (+0x1b0, 16-byte entries; an index past the end removes the last); called by the PLAYER_REMOVE_VEHICLE_RIG case and the vehicle state reader
 0x6725d0	Vehicle::vf2	same	read:rtti: virtual slot 2 of Vehicle
 0x672ad0	Wheel::vf2	same	read:rtti: virtual slot 2 of Wheel
 0x672d90	VehicleFrameUpdate	changed (same prologue)	read:code: per frame: drive, steer, handbrake from DriveVehicle and the driver's keys; direction state (forward, reverse, braking); brake and reverse lights
