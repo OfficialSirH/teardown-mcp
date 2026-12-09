@@ -129,12 +129,14 @@
 0x0bf930	BodyDtor	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0bfc00	PlayerOwnStateCorrection	changed (same prologue)	read:prior-session: client, own player: history of the last 29 updates; target = state + own changes since; snap beyond 1 m, else 10 % position / 50 % velocity per update
 0x0c0250	PlayerSetTransform	changed (re-found: references)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x0c0440	PlayerOnEntityRemoved	found	read:code: from SceneUnregisterEntity for each player: forgets the entity at +0x900, drops a removed anchor, and lets go of the grab (PLAYER_RELEASE_GRAB on the host) when the held body is the one removed
 0x0c0750	DisablePlayerImpl	found	read:code: sets the player's disable byte +0x768 (the one the shot player test skips); Lua DisablePlayer jumps here
 0x0c0900	PlayerEnterVehicle	found	read:code: enters a vehicle when allowed (no nodrive tag or a free passenger seat, and room): releases the grab, sets +0x9c0, takes a seat (VehicleTakeSeat), starts the engine when the player is the driver; from PlayerFrameUpdate on the interact press and SetPlayerVehicleImpl
 0x0c0a50	PlayerLeaveVehicle	found	read:code: leaves +0x9c0's vehicle: exit point from the exit location, then the -x, +x, -z, +z, +y sides (PlayerExitTryDirection), then upward closest-point tests; drops it with a 0.2 m sphere cast; velocity = the vehicle body's with y = 0; stops the engine for the driver, frees the seat
 0x0c15b0	PlayerExitTryDirection	found	read:code: one side of PlayerLeaveVehicle's exit search: candidates 0.1 to 3.0 m out along a vehicle-frame direction, each tested with a 0.4 m sphere cast 1.2 m up; the vehicle's own bodies ignored within 1 m
 0x0c1860	PlayerGetAnimator	found	read:code: the animator entity of the player's animator handle (+0x2df0), looked up in the scene's handle table (+0xa18 count, +0xa20 entries) for a positive handle (negative handles not read)
 0x0c18c0	PlayerViewTransform	found	read:code: a player's view start and direction: the camera (+0x2cfc, rotation +0x2d08) when the view flag is set (local +0x2cb6, others +0x2cb7), else the eye (+0x640, +0x64c); direction = rotation x (0, 0, -1)
+0x0c1980	PlayerViewPose	found	read:code: pointer to the player's view position and rotation: the eye (+0x640, rotation +0x64c), or the camera (+0x2cfc) when the view flag is set (+0x2cb6 for the machine's own player, +0x2cb7 for others)
 0x0c1a00	PlayerRewindOffset	found	read:code: offset from the current position (+0x570) to where the player was t seconds ago (t capped at 0.2), interpolated in the 20-entry history at +0x430; 0 when t <= 0
 0x0c2700	PlayerHeldToolNumber	found	read:code: the built-in number of the player's held tool (its id looked up in ToolNumberFromId; 0 for none or a custom tool)
 0x0c27c0	PlayerGrab	changed (re-found: references)	guessed:msg-case: the one function the case for network message PLAYER_GRAB (id 0x57) calls after reading it; also called elsewhere
@@ -165,6 +167,7 @@
 0x0cce80	PlayerToolAllowedUpdate	found	read:code: per frame from PlayerFrameUpdate: sets player +0xa2c (may use a tool: alive, no vehicle, no screen, tool out +0x2dc3, +0xa2d, tool slot 16, not grabbing unless plank or wire), then PlayerViewModeUpdate
 0x0cd100	PlayerViewModeUpdate	found	read:code: local player: third-person switch (options.game.thirdperson and other conditions) and its 0.3 s blend timer +0x2db8; any other player: +0x2cb6 and the timer set to 1
 0x0cdaa0	PlayerTickUpdate	found	read:code: a player's per-tick update from GameTick (dt = game +0x200); calls PlayerToolsTick for the current tool
+0x0ce0d0	PlayerGrabControl	found	read:code: per frame from PlayerFrameUpdate, host only: grab on the grab press (dynamic, at most 10,000 kg), let go or throw on the grab / usetool release, wind-up on the usetool press (under 1,000 kg, sends PLAYER_GRAB_THROW), hold distance easing, let go past 3 m from the anchor
 0x0ce8d0	PlayerUpdatePositionHistory	found	read:code: once per frame per player from GameFrameUpdate: entry 0 follows the position and ages by dt; past 0.01 s the 20 entries shift; more than 3 m from entry 0 resets them all
 0x0cefc0	PlayerChooseInteractTarget	found	read:code: from PlayerFrameUpdate for a player not in a vehicle: the 3 m view ray (+0x968, +0x970..+0x980), then the nearest interact-tagged shape or seen vehicle within reach into +0x998; a view-ray hit on an interact-tagged shape wins
 0x0d0070	PlayerCameraUpdate	found	read:code: camera rotation (orientation x yaw x pitch) and offset: fly mode fixed lengths, else up/side/back lengths limited by three sphere casts and smoothed; then PlayerCameraFinish
@@ -240,6 +243,7 @@
 0x105ce0	SoundPlayAt	found	read:code: plays a loaded sound at a position with a volume on this machine; LuaPlaySound and the light update call it
 0x105e00	SoundbankPlayHud	same	guessed:msg-case: the one function the case for network message SOUNDBANK_PLAY_HUD (id 0x61) calls after reading it; also called elsewhere
 0x106500	MusicPlay	same	guessed:msg-case: the one function the case for network message MUSIC_PLAY (id 0x69) calls after reading it; also called elsewhere
+0x106550	SoundbankPlayWorld	found	read:code: sends SOUNDBANK_PLAY_WORLD through the network session (NetSendSoundbankPlayWorld) and plays the sound here; the grab and throw sounds use it
 0x107c40	MusicPaused	same	guessed:msg-case: the one function the case for network message MUSIC_PAUSED (id 0x6a) calls after reading it; also called elsewhere
 0x107ca0	SoundloopSetProgress	same	guessed:msg-case: the one function the case for network message SOUNDLOOP_SET_PROGRESS (id 0x68) calls after reading it; also called elsewhere
 0x10b060	VoxelGridCtor	found	read:code: empty grid: voxel size 0.1 (+0x20), the eight brightness bytes for palette indices 1-8 (+0x24..+0x2b) 255, the rest 0
@@ -479,6 +483,7 @@
 0x1804b0	PlayerStateRead	changed (same prologue)	read:prior-session: reads a player state as changes from the last one of that player (numbers, rotation, half floats, bits)
 0x181f90	NetworkPlayerStateSync::vf2_sub8	same (re-found: function table)	read:rtti: virtual slot 2 of NetworkPlayerStateSync (+8 subobject)
 0x182820	NetDispatchPlayerMsgs	changed (same prologue)	read:code: switch for INPUT..PLAYER_SET_PICK_SHAPE (0x51-0x5d)
+0x1833b0	NetSendPlayerGrab	found	read:code: builds PLAYER_GRAB (type 0x57): player, shape, the point in the shape's frame, the distance; called by PlayerGrab on the host
 0x183470	NetSendPlayerGrabThrow	same	guessed:msg-send: builds network message PLAYER_GRAB_THROW (id 0x58) and nothing else; may do more than send it
 0x1834f0	NetSendPlayerReleaseGrab	same	guessed:msg-send: builds network message PLAYER_RELEASE_GRAB (id 0x59) and nothing else; may do more than send it
 0x183960	NetSendPlayerRemoveVehicleRig	same	guessed:msg-send: builds network message PLAYER_REMOVE_VEHICLE_RIG (id 0x5b) and nothing else; may do more than send it
