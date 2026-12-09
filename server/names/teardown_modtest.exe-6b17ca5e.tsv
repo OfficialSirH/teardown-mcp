@@ -15,6 +15,7 @@
 0x0315e0	Body::vf2	same	read:rtti: virtual slot 2 of Body
 0x0316b0	SetBodyDynamicImpl	changed (same place)	read:code: sets a body dynamic or static and writes BODY_SET_DYNAMIC on the host; the only engine call of LuaSetBodyDynamic and the last call of the BODY_SET_DYNAMIC case; Teardown-PhysX called it SplitBodyOp
 0x031750	EntitySetTransform	found	read:code: sets an entity's transform (+0x40 position, +0x4c rotation) and refreshes the bounds of its child shapes; writes no velocity and wakes nothing; used by the wheel-body placement and the client's body-state reader for static bodies
+0x031a70	BodyWake	found	read:code: sets a dynamic body's sleep counter (+0x140) to 60 (a static one only when forced); a body that was asleep gets its shapes moved to the awake broad-phase trees
 0x032e20	SetCameraOffsetTransformImpl	same (re-found: references)	guessed:lua-callee: the only engine function LuaSetCameraOffsetTransform calls besides the Lua argument helpers
 0x033100	SetPivotClipBodyImpl	same (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetPivotClipBody calls besides the Lua argument helpers
 0x037f10	TransformMul	same	read:code: parent transform x child transform: position = parent pos + parent rot applied to child pos, rotation = parent rot x child rot (QuatRotateVec, QuatMul)
@@ -109,6 +110,7 @@
 0x0b7b50	GetJointedBodiesImpl	changed (same prologue)	guessed:lua-callee: the only engine function LuaGetJointedBodies calls besides the Lua argument helpers; 3 other caller(s)
 0x0b8a00	IsBodyJointedToStaticImpl	changed (same prologue)	guessed:lua-callee: the only engine function LuaIsBodyJointedToStatic calls besides the Lua argument helpers; 1 other caller(s)
 0x0b9150	ShapeTouchTest	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x0b9dc0	BodyUpdateTrees	found	read:code: for each child shape of a body, head first, moves it to the broad-phase tree it belongs in now (static big/small, dynamic asleep/awake, large/small)
 0x0b9f70	TreeUpdateShape	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0ba0f0	PhysicsUpdate	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0bc8c0	PhysicsCollide	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -330,11 +332,13 @@
 0x160fd0	EditorEntities::Water::vf2	changed (same place)	read:rtti: virtual slot 2 of EditorEntities::Water
 0x161b60	EncryptedFileInputStream::vf0	same	read:rtti: virtual slot 0 of EncryptedFileInputStream
 0x161c10	EncryptedFileInputStream::vf2	same	read:rtti: virtual slot 2 of EncryptedFileInputStream
+0x161d60	EntityCtor	found	read:code: the entity base constructor: type, parent (+0x10), added at the end of the parent's children (+0x28 first, +0x30 last; siblings +0x18 next, +0x20 previous)
 0x161ee0	Entity::vf0	same	read:rtti: virtual slot 0 of Entity
 0x1627f0	GetEntityParentImpl	same	guessed:lua-callee: the only engine function LuaGetEntityParent calls besides the Lua argument helpers; 2 other caller(s)
 0x162a40	EntityTypeName	same	read:code: entity type number -> name (1 Body, 2 Shape, 3 Light, 4 Location, 5 Water, 6 Joint, 7 Vehicle, 8 Wheel, 9 Screen, 10 Trigger, 11 Script, 12 Animator, 13 Rig)
 0x162ac0	ListTagsImpl	same	guessed:lua-callee: the only engine function LuaListTags calls besides the Lua argument helpers; 5 other caller(s)
 0x162af0	Entity::vf3	same	read:rtti: virtual slot 3 of Entity
+0x162b00	EntitySetParent	found	read:code: virtual slot 1 of the entity: unlinks it from its parent and puts it at the head of the new parent's children
 0x162b90	RemoveTag	same	guessed:msg-case: the one function the case for network message REMOVE_TAG (id 0x3f) calls after reading it; also called elsewhere
 0x162d40	RemoveTagImpl	same	guessed:lua-callee: the only engine function LuaRemoveTag calls besides the Lua argument helpers; 2 other caller(s)
 0x162d60	Entity::vf2	same	read:rtti: virtual slot 2 of Entity
@@ -1548,6 +1552,11 @@
 0x51d930	TZipFileOutputStreamImpl::vf5	same	read:rtti: virtual slot 5 of TZipFileOutputStreamImpl
 0x520d10	AabbTransform	found	read:code: the box around a box's 8 corners after a transform
 0x520eb0	AabbUnion	found	read:code: grows a box to hold another (min of mins, max of maxes)
+0x524030	TreeQueryBoxImpl	found	read:code: walks a broad-phase tree depth first (right child before left) and lists the leaves whose box strictly overlaps the query box
+0x5246b0	TreeInsert	found	read:code: adds a leaf (box, payload) to a broad-phase tree
+0x524930	TreeInsertLeaf	found	read:code: places a leaf: goes down to the child with the nearer box centre, then a new node with the old leaf left and the new one right; refits the boxes above with a margin
+0x524c40	TreeQueryBox	found	read:code: wrapper of TreeQueryBoxImpl taking min and max vectors
+0x525530	TreeMoveLeaf	found	read:code: updates a leaf's box; when it leaves its parent's box the leaf is taken out and placed again
 0x525c00	TRIANGULATOR::CTriangulator::vf6	same	read:rtti: virtual slot 6 of TRIANGULATOR::CTriangulator
 0x525cb0	Triangulator::vf6	same	read:rtti: virtual slot 6 of Triangulator
 0x526760	TRIANGULATOR::CTriangulator::vf0	same	read:rtti: virtual slot 0 of TRIANGULATOR::CTriangulator
