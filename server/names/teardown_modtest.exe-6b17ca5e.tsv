@@ -4,13 +4,13 @@
 0x02dc60	ApplyBodyImpulseImpl	same	guessed:lua-callee: the only engine function LuaApplyBodyImpulse calls besides the Lua argument helpers; 10 other caller(s)
 0x02e2c0	BodyUpdateShapes	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x02e870	SplitNewBodyUpdate	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
-0x02eb50	BodyUpdateMassProps	changed (same prologue)	read:code: recomputes a body's mass, centre and inertia from its shapes and sets each shape's flag 0x1 or 0x2 from the body's dynamic byte (+0x138); the small/large marking is ShapesMarkDebrisSize
+0x02eb50	BodyUpdateMassProps	changed (same prologue)	read:code: recomputes a body's mass, centre and inertia from its shapes; sets each shape's flag 0x1 or 0x2 from the body's dynamic byte (+0x138); marks its colliding shapes 0x8 (dynamic, all at most 7x7x7 and 50 voxels, one of them a destruction piece, shape +0x104) or else 0x4
 0x02f060	BodyWorldBounds	found	read:code: the union of the world boxes (shape +0xa4) of a body's child shapes; the sleep test's box
 0x02f100	GetBodyClosestPointImpl	changed (same prologue)	guessed:lua-callee: the only engine function LuaGetBodyClosestPoint calls besides the Lua argument helpers; 2 other caller(s)
 0x02f530	GetBodyVelocityAtPosImpl	changed (re-found: references)	guessed:lua-callee: the only engine function LuaGetBodyVelocityAtPos calls besides the Lua argument helpers; 10 other caller(s)
 0x02f780	BodyHasOneShape	same	read:code: true when exactly one child of the body is a shape; the body split skips such bodies
 0x02f820	Body::vf3	same	read:rtti: virtual slot 3 of Body
-0x030ee0	ShapesMarkDebrisSize	found	read:code: after a destruction split: a dynamic body whose shapes are all at most 7x7x7 voxels and 50 filled gets flag 0x8 (small debris) on its colliding shapes, else 0x4
+0x030ee0	ShapesMarkDebrisSize	found	read:code: the split code's second small/large marking of a piece body: a dynamic body whose shapes are all at most 7x7x7 voxels and 50 filled gets flag 0x8 on its colliding shapes, else 0x4
 0x0310d0	BodySleep	same	guessed:msg-case: last of the functions the case for network message BODY_SLEEP (id 0x18) calls
 0x031320	QuatRotateVec	same	read:code: rotates a vector by a quaternion; TransformMul uses it for the position
 0x0315e0	Body::vf2	same	read:rtti: virtual slot 2 of Body
