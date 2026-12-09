@@ -464,9 +464,15 @@ from the code of build 0x6b17ca5e.
   spreading; 20 particles of radius 0.3 put out a small cube's fires in about 0.6 s.
 - **Putting a fire out is per machine and nothing is sent:** particles from a server script
   reach every client, so they act everywhere; particles from a client script act only on that
-  machine; the extinguisher tool sprays on every machine for the player using it, so copies go
-  out at different times (up to 3.5 s apart measured). A fire the host's own checks remove early
-  can keep burning on clients for its full life. New fires and holes do reach clients.
+  machine; the extinguisher tool sprays on every machine for the player using it (the host runs
+  a client player's tool too: same particle count, other places, up to 1.1 m apart on average),
+  so copies go out at different times (up to 3.5 s apart measured). A fire the host's own checks
+  remove early can keep burning on clients for its full life. New fires and holes do reach
+  clients.
+- **A fire goes out when its shape has no voxel within 0.5 m of it**, checked on each machine
+  for its own copy. A hole that leaves the nearest voxel at about 0.5 m can put out the host's
+  copy and not the client's (measured: 0.5000004 m did; the client's copy of the fire's point
+  is a few 1e-5 m off). A gameplay rule that depends on a fire being gone should ask the host.
 - **Fire damage is computed by the host only**, from the host's own fires, for every player:
   `min(2 - d, 1) × 0.2` health a second, d the distance from the player's position + 0.8 m up
   to the closest fire (0.2 a second within 1 m, nothing beyond 2 m; read, and 0.19 to 0.2
