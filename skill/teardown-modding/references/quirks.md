@@ -77,7 +77,18 @@ items are listed at the end. Re-measure after a game update: the probes are in
   another function takes effect the next frame, and putting the old one back works (a gun's
   HUD returned when it was picked up again; a `server.tick` came back from a `ServerCall`).
   With the note above: the engine notes at load which callbacks a script has, then calls
-  whatever value they hold.
+  whatever value they hold. The same holds for `server.update` and `server.postUpdate`
+  (2026-12-10, 2.3.0, multiplayer test host: the bridge defines them at load, sets them to
+  `GetTime` after its first tick and back to a Lua function from `run_lua`; the function then
+  ran 13 times in 0.206 s of game time, and set to `GetTime` again it stopped, with nothing in
+  the log).
+- **At run time each half's Lua state holds only its own callback table** (2026-12-10, 2.3.0,
+  multiplayer test host, `run_lua`): in the server half `type(server)` is `"table"` and
+  `type(client)` is `"nil"`; in the client half the other way round. While the script file
+  loads, both tables exist (the bridge defines `server.*` and `client.*` at load in both
+  halves without an error). Code that runs later and touches the other half's table
+  (`client.update = f` from a server-side function) fails with "attempt to index global
+  'client' (a nil value)"; check `if client then ... end`.
 - **Every per-frame callback costs a few microseconds per call, even if it returns at once**
   (same project, `profiler_ab`, 6 to 8 rounds of 3 s): about 4 to 8 µs per entry, against
   about 0.02 µs for a plain engine call (20,000 `GetTime()` a frame: +0.4 ±0.5 ms) and about

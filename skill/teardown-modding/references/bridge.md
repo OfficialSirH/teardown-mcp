@@ -212,6 +212,25 @@ profiler_read { "seconds": 5 }          which script / engine system costs it (p
 **Longer experiments.** Write a `.lua` file that returns a string or table and pass it as
 `file`. Results over about 240 000 characters are refused; return less.
 
+**Code that must run every physics step** (driving `DriveVehicle` each frame, `Constrain*`
+calls, which belong in `update`, per-step measurements). `run_lua` cannot add `server.update`:
+the engine only calls callbacks a script had when it loaded. The bridge defines `update` and
+`postUpdate` on both halves for this and parks them on `GetTime` (about free) until a hook is
+set. In `run_lua`, in the half the hook is for:
+
+```lua
+mcpHook("update", function(dt)           -- also "postUpdate" and "tick"
+  DriveVehicle(car, 1, 0, false)         -- once per 1/60 s physics step
+end)
+-- later
+mcpHook("update", nil)                   -- removes it and parks the callback again
+```
+
+A hook's Lua errors are caught and counted: `mcpHookErrors.update` = `{count, last}` (read it
+with `run_lua`). Hooks live until the level reloads. `record` is the simpler choice for
+sampling values over time. Measured 2026-12-10 (one-window multiplayer test): 13 `update` and
+13 `postUpdate` calls in 0.206 s of game time on each half, 22 ticks.
+
 **Starting in a mod's game level.** `mp_test_start { "mod": "My Mod", "level": "levels/x.xml" }`
 skips the mod's `main.xml` (often a menu). Whatever the menu would have written to the savegame
 or registry is then missing; write it with `registry_set` first if the level needs it.

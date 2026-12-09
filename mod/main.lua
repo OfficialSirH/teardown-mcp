@@ -730,7 +730,67 @@ end
 
 local sTicks, sTimer, cTimer = 0, 0, 0
 
+-- Hooks for run_lua code. The engine calls only the callbacks a script had when it loaded
+-- (quirks.md section 1), so code run later cannot add server.update. The bridge defines
+-- update and postUpdate on both halves here, and after the first tick parks them on GetTime
+-- (an engine function: about free per call; never nil, which floods the log). Set one from
+-- run_lua in the half it is for:
+--   mcpHook("update", function(dt) ... end)   -- also "postUpdate", "tick"
+--   mcpHook("update", nil)                    -- remove it, park the callback again
+-- A hook's Lua errors are caught: mcpHookErrors[name] = { count = n, last = message }.
+mcpHooks = {}
+mcpHookErrors = {}
+
+local function runHook(name, dt)
+	local h = mcpHooks[name]
+	if not h then return end
+	local ok, err = pcall(h, dt)
+	if not ok then
+		local e = mcpHookErrors[name] or { count = 0 }
+		e.count, e.last = e.count + 1, tostring(err)
+		mcpHookErrors[name] = e
+	end
+end
+
+local callers = {
+	update = function(dt) runHook("update", dt) end,
+	postUpdate = function(dt) runHook("postUpdate", dt) end,
+}
+
+function server.update(dt) runHook("update", dt) end
+function server.postUpdate(dt) runHook("postUpdate", dt) end
+function client.update(dt) runHook("update", dt) end
+function client.postUpdate(dt) runHook("postUpdate", dt) end
+
+-- Each half is its own Lua state, and only that half's table exists there (`client` is nil
+-- in the server half and `server` in the client half; seen 2026-12-10).
+local function setCallback(name, on)
+	local f = on and callers[name] or GetTime
+	if server then server[name] = f end
+	if client then client[name] = f end
+end
+
+function mcpHook(name, fn)
+	if name ~= "update" and name ~= "postUpdate" and name ~= "tick" then
+		error("mcpHook: name must be update, postUpdate or tick", 2)
+	end
+	if fn ~= nil and type(fn) ~= "function" then error("mcpHook: a function or nil", 2) end
+	mcpHooks[name] = fn
+	mcpHookErrors[name] = nil
+	if callers[name] then setCallback(name, fn ~= nil) end
+	return fn ~= nil
+end
+
+local parked = false
+local function parkOnce()
+	if parked then return end
+	parked = true
+	for name in pairs(callers) do setCallback(name, mcpHooks[name] ~= nil) end
+end
+
 function server.tick(dt)
+	parkOnce()
+	runHook("tick", dt)
 	sTicks = sTicks + 1
 	if sTicks < 3 then return end
 	if sTicks == 3 then
@@ -759,6 +819,8 @@ local reported = false
 local cTicks, ticksAtRender, idleRenders, rTimer, pausedFlag = 0, -1, 0, 0, true
 
 function client.tick(dt)
+	parkOnce()
+	runHook("tick", dt)
 	cTicks = cTicks + 1
 	if pausedFlag then
 		pausedFlag = false
