@@ -243,6 +243,7 @@
 0x107c40	MusicPaused	same	guessed:msg-case: the one function the case for network message MUSIC_PAUSED (id 0x6a) calls after reading it; also called elsewhere
 0x107ca0	SoundloopSetProgress	same	guessed:msg-case: the one function the case for network message SOUNDLOOP_SET_PROGRESS (id 0x68) calls after reading it; also called elsewhere
 0x10b060	VoxelGridCtor	found	read:code: empty grid: voxel size 0.1 (+0x20), the eight brightness bytes for palette indices 1-8 (+0x24..+0x2b) 255, the rest 0
+0x10dac0	CountNonZeroBytes	found	read:code: the number of bytes in a range that are not 0 (the range's length minus its zero bytes, counted 16 at a time); VoxelGridCountVoxels runs it over a grid's palette indices
 0x10e600	VoxWholeA	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x10e950	VoxelGridMarkBricksDirty	found	read:code: marks the grid's brick data (+0x30, sized to the grid rounded up to 4 on each axis) for a rebuild: +0x38 = 1, and +0x39 = 1 when that size no longer matches; an empty grid frees it
 0x10e9e0	VoxelGridRebuildRows	found	read:code: rebuilds a grid's derived data: the row table (+0x60, via 0x10f170), the open-face bytes (+0x18: 0x80 for a voxel whose palette material is not unphysical, plus a bit per face open to empty, unphysical or outside), the voxel count (+0x5c) and the most used index (+0x58)
@@ -252,6 +253,7 @@
 0x111a10	VoxelGridIsEmpty	found	read:code: true when the grid size x*y*z is 0
 0x113560	VoxelGridMarkSolidBox	found	read:code: in a box: open-face byte 0x80 for each voxel whose palette material is not unphysical (14), else 0
 0x1137b0	VoxelGridRaycast	found	read:code: marches a ray through a voxel grid; a voxel counts when its palette index is not 0 (and not above a cut from one argument); with the filter's transparent switch only voxels whose palette alpha is 1
+0x113d70	VoxelGridCountVoxels	found	read:code: sets a voxel grid's +0x5c to its number of non-empty voxels (CountNonZeroBytes over the indices; 0 for an empty grid); after VoxelGridRefillRowTable in the serial open-face rebuild and as a job of BreakIslandsMT
 0x114c70	VoxBoundsScan	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x114f00	VoxelGridOpenFacesBox	found	read:code: in a box: adds the open-face bits to each byte with the top bit (face open toward a voxel without it or the grid edge)
 0x1150a0	VoxRegionUpdate	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
