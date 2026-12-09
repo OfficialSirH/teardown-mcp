@@ -127,6 +127,9 @@
 0x0bfc00	PlayerOwnStateCorrection	changed (same prologue)	read:prior-session: client, own player: history of the last 29 updates; target = state + own changes since; snap beyond 1 m, else 10 % position / 50 % velocity per update
 0x0c0250	PlayerSetTransform	changed (re-found: references)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0c0750	DisablePlayerImpl	found	read:code: sets the player's disable byte +0x768 (the one the shot player test skips); Lua DisablePlayer jumps here
+0x0c0900	PlayerEnterVehicle	found	read:code: enters a vehicle when allowed (no nodrive tag or a free passenger seat, and room): releases the grab, sets +0x9c0, takes a seat (VehicleTakeSeat), starts the engine when the player is the driver; from PlayerFrameUpdate on the interact press and SetPlayerVehicleImpl
+0x0c0a50	PlayerLeaveVehicle	found	read:code: leaves +0x9c0's vehicle: exit point from the exit location, then the -x, +x, -z, +z, +y sides (PlayerExitTryDirection), then upward closest-point tests; drops it with a 0.2 m sphere cast; velocity = the vehicle body's with y = 0; stops the engine for the driver, frees the seat
+0x0c15b0	PlayerExitTryDirection	found	read:code: one side of PlayerLeaveVehicle's exit search: candidates 0.1 to 3.0 m out along a vehicle-frame direction, each tested with a 0.4 m sphere cast 1.2 m up; the vehicle's own bodies ignored within 1 m
 0x0c18c0	PlayerViewTransform	found	read:code: a player's view start and direction: the camera (+0x2cfc, rotation +0x2d08) when the view flag is set (local +0x2cb6, others +0x2cb7), else the eye (+0x640, +0x64c); direction = rotation x (0, 0, -1)
 0x0c1a00	PlayerRewindOffset	found	read:code: offset from the current position (+0x570) to where the player was t seconds ago (t capped at 0.2), interpolated in the 20-entry history at +0x430; 0 when t <= 0
 0x0c2700	PlayerHeldToolNumber	found	read:code: the built-in number of the player's held tool (its id looked up in ToolNumberFromId; 0 for none or a custom tool)
@@ -136,6 +139,7 @@
 0x0c2b70	PlayerShotHitTest	found	guessed:code: one player against a shot ray for QueryShotImpl: -1 (no hit) when the player's byte +0x768 is set, else hands over to 0x44b670 with the player's +0x2e18 object; the test itself not read
 0x0c3600	PlayerIsLocal	found	read:code: true when the player is the game's local player (players[game +0x168])
 0x0c3620	PlayerIsThirdPerson	found	read:code: the local player's byte +0x2cb6, any other player's +0x2cb7 (copied from the last bit of its INPUT)
+0x0c3bc0	PlayerPostStepUpdate	found	read:code: per player once per tick from GameTick after SceneUpdate; a seated player is put on VehicleSeatTransform with the vehicle body's velocity, eye 1.7 m higher; a player at health 0 leaves its vehicle
 0x0c4e00	PlayerPhysicsUpdate	changed (same prologue)	guessed:code: called from PhysicsUpdate; runs the own-player correction and impact damage (DAMAGE_CAUSE_IMPACT)
 0x0c5570	PlayerConstraints	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0c8b70	ToolAimRay	found	read:code: fills an aim block (origin, hit point, direction, distance) by a scene raycast with the given filter and length, and a rope raycast of radius 0.04 unless told not to
@@ -158,6 +162,7 @@
 0x0cd100	PlayerViewModeUpdate	found	read:code: local player: third-person switch (options.game.thirdperson and other conditions) and its 0.3 s blend timer +0x2db8; any other player: +0x2cb6 and the timer set to 1
 0x0cdaa0	PlayerTickUpdate	found	read:code: a player's per-tick update from GameTick (dt = game +0x200); calls PlayerToolsTick for the current tool
 0x0ce8d0	PlayerUpdatePositionHistory	found	read:code: once per frame per player from GameFrameUpdate: entry 0 follows the position and ages by dt; past 0.01 s the 20 entries shift; more than 3 m from entry 0 resets them all
+0x0cefc0	PlayerChooseInteractTarget	found	read:code: from PlayerFrameUpdate for a player not in a vehicle: the 3 m view ray (+0x968, +0x970..+0x980), then the nearest interact-tagged shape or seen vehicle within reach into +0x998; a view-ray hit on an interact-tagged shape wins
 0x0d0070	PlayerCameraUpdate	found	read:code: camera rotation (orientation x yaw x pitch) and offset: fly mode fixed lengths, else up/side/back lengths limited by three sphere casts and smoothed; then PlayerCameraFinish
 0x0d0e40	PlayerCameraFinish	found	read:code: camera position = anchor (entity +0x2df0 or player position) + offset, blended from the eye by the view timer; offset in the eye's frame to +0x2cd0
 0x0d64f0	VehicleCtor	same	read:code: sets the Vehicle vtable and the defaults (topspeed 20 m/s, spring, damping, acceleration, strength 1, friction 1.3)
@@ -2218,13 +2223,19 @@
 0x667630	Trigger::vf3	changed (same place)	read:rtti: virtual slot 3 of Trigger
 0x667880	Trigger::vf2	same	read:rtti: virtual slot 2 of Trigger
 0x668160	VehicleEngineStart	found	read:code: engine start: on flag +0x13c = 1, joints' bodies tagged autobreak, lights below on, emissive bytes of palette 1-5 = 255, start sound, stall 1; called for driven=true at load
+0x6684c0	VehicleHasFreePassengerSeat	found	read:code: a seat-list entry not tagged driver, rig present, seat/stand point not deeper in water than +0x360, no player in it (+4 = 0)
+0x6686c0	VehicleHasRoom	found	read:code: any seat free by VehicleSeatFree, or no seat list and no driver
 0x6687b0	SpawnCraneHookJoint	same	guessed:msg-case: the one function the case for network message SPAWN_CRANE_HOOK_JOINT (id 0x4c) calls after reading it; also called elsewhere
 0x668980	VehicleEngineStop	found	read:code: engine stop: stop sound, on flag 0, autobreak removed, lights below off, emissive bytes of palette 1-5 = 0, nodrive handling
 0x668fe0	GetVehicleAvailableSeatPosImpl	same	guessed:lua-callee: the only engine function LuaGetVehicleAvailableSeatPos calls besides the Lua argument helpers
+0x6690d0	VehicleGetDriver	found	read:code: the player (by id) of the first seat-list entry tagged driver; with no seat list, the first player whose +0x9c0 is the vehicle
+0x669e40	VehicleSeatTransform	found	read:code: world transform of the seat whose entry holds the player: its rig's seat (else stand) location; no seat list and the player is the driver: the player point 0.7 m lower with the vehicle's rotation; else identity
 0x66a680	VehicleStart	found	read:code: vehicle start: bodies, wheels with own bodies, location tags (exhaust, camera, player, exit, propeller, vital), the driver rig, steer scale pi/6, noroll, brokenthreshold
 0x66ca80	VehicleSeatFree	found	read:code: seat i of the vehicle's seat list (+0x1b0): free when the rig exists, has a seat (else stand) location whose point is not deeper in water than vehicle +0x360 (0.3), and the entry's +4 is 0; writes the location point
 0x66cc50	Vehicle::vf3	same	read:rtti: virtual slot 3 of Vehicle
 0x66d570	Wheel::vf3	same	read:rtti: virtual slot 3 of Wheel
+0x66d740	VehicleTakeSeat	found	read:code: gives the player a seat: the last free driver seat unless nodrive, else the first free passenger seat; writes the player's id into the entry's +4
+0x66d8a0	VehicleReleaseSeat	found	read:code: clears +4 of the seat-list entry that holds the player's id
 0x66d910	VehicleAfterSolve	found	read:code: per vehicle after the solve, only while one of its bodies is awake: on clients moves the vehicle's bodies 5 % a step toward the received states, then the spin after the solve, the wheel-body placement (rest x steer x spin, travel by the kept share) and the second steer assist
 0x66e2b0	VehiclesPhysicsUpdate	changed (same place)	guessed:code: called from PhysicsUpdate, sits among the Vehicle/Wheel methods and reads the vehicle properties "passive" and "customhealth"; calls VehiclePhysicsUpdate
 0x66f390	VehiclePhysicsUpdate	changed (same place)	guessed:code: called only from VehiclesPhysicsUpdate; large (10.8 KB), among the Vehicle methods, moves the vehicle's shapes (ShapeInterpTransform)
