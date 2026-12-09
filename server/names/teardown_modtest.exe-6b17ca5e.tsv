@@ -2213,6 +2213,7 @@
 0x668980	VehicleEngineStop	found	read:code: engine stop: stop sound, on flag 0, autobreak removed, lights below off, emissive bytes of palette 1-5 = 0, nodrive handling
 0x668fe0	GetVehicleAvailableSeatPosImpl	same	guessed:lua-callee: the only engine function LuaGetVehicleAvailableSeatPos calls besides the Lua argument helpers
 0x66a680	VehicleStart	found	read:code: vehicle start: bodies, wheels with own bodies, location tags (exhaust, camera, player, exit, propeller, vital), the driver rig, steer scale pi/6, noroll, brokenthreshold
+0x66ca80	VehicleSeatFree	found	read:code: seat i of the vehicle's seat list (+0x1b0): free when the rig exists, has a seat (else stand) location whose point is not deeper in water than vehicle +0x360 (0.3), and the entry's +4 is 0; writes the location point
 0x66cc50	Vehicle::vf3	same	read:rtti: virtual slot 3 of Vehicle
 0x66d570	Wheel::vf3	same	read:rtti: virtual slot 3 of Wheel
 0x66d910	VehicleAfterSolve	found	read:code: per vehicle after the solve, only while one of its bodies is awake: on clients moves the vehicle's bodies 5 % a step toward the received states, then the spin after the solve, the wheel-body placement (rest x steer x spin, travel by the kept share) and the second steer assist
