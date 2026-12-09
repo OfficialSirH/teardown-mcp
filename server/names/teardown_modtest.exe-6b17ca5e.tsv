@@ -129,6 +129,7 @@
 0x0c0750	DisablePlayerImpl	found	read:code: sets the player's disable byte +0x768 (the one the shot player test skips); Lua DisablePlayer jumps here
 0x0c18c0	PlayerViewTransform	found	read:code: a player's view start and direction: the camera (+0x2cfc, rotation +0x2d08) when the view flag is set (local +0x2cb6, others +0x2cb7), else the eye (+0x640, +0x64c); direction = rotation x (0, 0, -1)
 0x0c1a00	PlayerRewindOffset	found	read:code: offset from the current position (+0x570) to where the player was t seconds ago (t capped at 0.2), interpolated in the 20-entry history at +0x430; 0 when t <= 0
+0x0c2700	PlayerHeldToolNumber	found	read:code: the built-in number of the player's held tool (its id looked up in ToolNumberFromId; 0 for none or a custom tool)
 0x0c27c0	PlayerGrab	changed (re-found: references)	guessed:msg-case: the one function the case for network message PLAYER_GRAB (id 0x57) calls after reading it; also called elsewhere
 0x0c29f0	PlayerGrabThrow	changed (same prologue)	guessed:msg-case: the one function the case for network message PLAYER_GRAB_THROW (id 0x58) calls after reading it; also called elsewhere
 0x0c2a70	SplitIslands	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -153,6 +154,7 @@
 0x0caac0	PlayerSetTransformAndView	found	read:code: PlayerSetTransform, then PlayerSetView with the player's own pitch, yaw and orientation; from LuaSetPlayerTransform and LuaSetPlayerTransformWithPitch
 0x0cab00	SetPlayerVehicleImpl	same (re-found: references)	guessed:lua-callee: the only engine function LuaSetPlayerVehicle calls besides the Lua argument helpers; 3 other caller(s)
 0x0cad00	PlayerFrameUpdate	found	read:code: called once per frame for every player by GameFrameUpdate with the frame dt; sets the eye rotation (+0x64c) to orientation (+0x730) x yaw (+0x704) x pitch (+0x700)
+0x0cce80	PlayerToolAllowedUpdate	found	read:code: per frame from PlayerFrameUpdate: sets player +0xa2c (may use a tool: alive, no vehicle, no screen, tool out +0x2dc3, +0xa2d, tool slot 16, not grabbing unless plank or wire), then PlayerViewModeUpdate
 0x0cd100	PlayerViewModeUpdate	found	read:code: local player: third-person switch (options.game.thirdperson and other conditions) and its 0.3 s blend timer +0x2db8; any other player: +0x2cb6 and the timer set to 1
 0x0cdaa0	PlayerTickUpdate	found	read:code: a player's per-tick update from GameTick (dt = game +0x200); calls PlayerToolsTick for the current tool
 0x0ce8d0	PlayerUpdatePositionHistory	found	read:code: once per frame per player from GameFrameUpdate: entry 0 follows the position and ages by dt; past 0.01 s the 20 entries shift; more than 3 m from entry 0 resets them all
@@ -882,6 +884,8 @@
 0x44d240	Rig::vf3	same	read:rtti: virtual slot 3 of Rig
 0x44d3c0	Rig::vf2	same	read:rtti: virtual slot 2 of Rig
 0x44d5e0	SetRigLocationWorldTransformImpl	same	guessed:lua-callee: the only engine function LuaSetRigLocationWorldTransform calls besides the Lua argument helpers
+0x44d970	AmmoToolCtor	found	read:code: ammo tool constructor: interval +0x134, empty switch +0x138, two shot values +0x13c/+0x140, empty click +0x144, ammo +0x148 = 6
+0x44da00	PlayerToolsCreateBuiltin	found	read:code: builds a player's built-in tools in order (sledge, spraycan, ... steroid) with their intervals and names
 0x44f060	AmmoTool::vf0	same	read:rtti: virtual slot 0 of AmmoTool
 0x44f0a0	BlowtorchTool::vf0	same	read:rtti: virtual slot 0 of BlowtorchTool
 0x44f0e0	BombTool::vf0	same	read:rtti: virtual slot 0 of BombTool
@@ -932,6 +936,7 @@
 0x453b20	CustomTool::vf9	same	read:rtti: virtual slot 9 of CustomTool
 0x453e50	GetToolAmmoImpl	same	guessed:lua-callee: the only engine function LuaGetToolAmmo calls besides the Lua argument helpers
 0x453ee0	GetToolAmmoPickupAmountImpl	same	guessed:lua-callee: the only engine function LuaGetToolAmmoPickupAmount calls besides the Lua argument helpers
+0x4541e0	ToolNumberFromId	found	read:code: built-in tool number (1 sledge .. 17 steroid) from a tool id string, 0 if not built in
 0x454750	CustomTool::vf14	same	read:rtti: virtual slot 14 of CustomTool
 0x454780	IsToolEnabledImpl	same	guessed:lua-callee: the only engine function LuaIsToolEnabled calls besides the Lua argument helpers
 0x454910	BlowtorchTool::vf13	same	read:rtti: virtual slot 13 of BlowtorchTool
@@ -1530,6 +1535,9 @@
 0x4b8300	LuatrailUpdateCPP	changed (same place)	read:lua-register: registered as trailUpdateCPP
 0x4b89f0	SoundbankUnload	same	guessed:msg-case: the one function the case for network message SOUNDBANK_UNLOAD (id 0x5f) calls after reading it; also called elsewhere
 0x4b8b90	ScriptsUpdate	same	read:code: runs one script core's update callback (the script's update name string) with a time step; per tick for level scripts (ScriptEntityUpdate), also per frame for some game cores
+0x4c2550	LuaInputDown	found	read:code: Lua InputDown (from the Lua function table): action entry byte +4 at input +0xd60 + 8*id
+0x4c2840	LuaInputPressed	found	read:code: Lua InputPressed (from the Lua function table): action entry byte +5
+0x4c2a40	LuaInputReleased	found	read:code: Lua InputReleased (from the Lua function table): action entry byte +6
 0x4c3640	LuaLastInputDevice	found	read:code: Lua LastInputDevice, from the Lua function table: the input device field (player +0x121c) of the given or held player
 0x4ca6d0	TTextRenderer::TIconRenderer::vf3	same	read:rtti: virtual slot 3 of TTextRenderer::TIconRenderer
 0x4ca700	ScriptUi::TUiIconRenderer::vf3	same	read:rtti: virtual slot 3 of ScriptUi::TUiIconRenderer
@@ -1972,6 +1980,7 @@
 0x5def10	TPngDecoder::vf3	same	read:rtti: virtual slot 3 of TPngDecoder
 0x5def20	TPngDecoder::vf2	same	read:rtti: virtual slot 2 of TPngDecoder
 0x5def40	TPngDecoder::vf1	same	read:rtti: virtual slot 1 of TPngDecoder
+0x5deff0	PngDecoderOpen	found	read:code: libpng 1.2.34 read setup: signature, read info, palette/gray/tRNS expand, gray to RGB, interlace, filler 0xff when alpha is wanted, strip alpha otherwise, no strip-16; stores width, height, depth, channels
 0x5df1f0	TPngEncoder::vf1	same	read:rtti: virtual slot 1 of TPngEncoder
 0x5e8fb0	TShaderCode::vf1	same	read:rtti: virtual slot 1 of TShaderCode
 0x5f6290	RandomUnitVector	found	read:code: three seed steps (seed += 0xdc769, Wang hash) mapped to [-1, 1], normalised
