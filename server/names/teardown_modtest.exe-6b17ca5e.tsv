@@ -1496,6 +1496,7 @@
 0x4b3e60	MergeShapeImpl	same	guessed:lua-callee: the only engine function LuaMergeShape calls besides the Lua argument helpers
 0x4b4120	ShapeMerge	changed (same place)	guessed:msg-case: the one function the case for network message SHAPE_MERGE (id 0x2d) calls after reading it; also called elsewhere
 0x4b4f00	ScriptCore::vf3	same	read:code: ScriptCore slot 3: runs the core's postUpdate callback
+0x4b5080	PhysicsApplyScriptRequests	found	read:code: from PhysicsUpdate before the solve: adds the scripts' queued velocity constraints (scene +0x25b8, types 1 and 2) and marks the bodies queued by WatchBodyHit (scene +0x25a8, awake ones only); empties both queues
 0x4b5820	ScriptCore::vf4	same	read:code: ScriptCore slot 4: runs the core's render callback
 0x4b62d0	LuaRegisterFunction	same	read:lua-register: called with (name, C function) for every Lua API function
 0x4b66e0	SoundbankLoad	same	guessed:msg-case: last of the functions the case for network message SOUNDBANK_LOAD (id 0x5e) calls
@@ -1958,10 +1959,17 @@
 0x5f84c0	TTcpSocket::vf1_sub32	same	read:rtti: virtual slot 1 of TTcpSocket (+32 subobject)
 0x5fb5e0	TSolver::TSolverJob::vf0	same	read:rtti: virtual slot 0 of TSolver::TSolverJob
 0x5fbbd0	JobSolver	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x5fbfc0	HitMapGetOrAdd	found	read:code: open-addressing map keyed by an int (entries of 0x44 bytes): returns the value for a key, adding it when missing
 0x5fc190	SolverIslands	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x5fc840	SolverGetBodyHits	found	read:code: end of PhysicsUpdate, per awake body: moves its hit records to body +0x158, dropping those with bodies already in contact (+0x168) and updating that list
 0x5fd2b0	SolverIslandBodies	found	read:code: appends the engine bodies of one solver island to a list (solver body +0xb0)
 0x5fd3c0	SolverIslandCount	found	read:code: the number of solver islands (solver +0x88410)
+0x5fe710	SolverContactPrepare	found	read:code: prepares contact records for the solve: point, separation, row directions (-n for A, +n for B) in each body's principal frame, targets and denominators
 0x5ffd20	SolverAddBody	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x5ffeb0	SolverWatchBody	found	read:code: marks a solver body entry for hit reports (entry +0x90) and counts it (solver +0x88)
+0x5ffed0	SolverAddContact	found	read:code: appends a type 0 (contact) record to the calling thread's list: bodies, key (top bit for an unlimited row), point, normal, separation
+0x6020b0	SolverContactSolve	found	read:code: one iteration of a contact's rows: normal (accumulated impulse at record +0x54), then the two tangents limited by mu times it
+0x6024f0	SolverIslandHitReports	found	read:code: after an island's solve, writes one record per contact side whose body is marked: point, normal row direction, both bodies' velocities, -(mu x normal impulse); keyed by the other body
 0x603210	Lua51_os_execute	same	read:lua-lib: Lua 5.1 library function os.execute (from its luaL_Reg table)
 0x603280	Lua51_os_remove	same	read:lua-lib: Lua 5.1 library function os.remove (from its luaL_Reg table)
 0x6032d0	Lua51_os_rename	same	read:lua-lib: Lua 5.1 library function os.rename (from its luaL_Reg table)
