@@ -32,6 +32,7 @@
 0x06f370	FileManager::IWriteJobCallable::vf0	same	read:rtti: virtual slot 0 of FileManager::IWriteJobCallable
 0x06f3a0	SceneLoadingThread::vf0	same	read:rtti: virtual slot 0 of SceneLoadingThread
 0x072840	FrameUpdate	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x075600	GameStateName	found	read:code: the name of a game state number for the "State switch" log line: 0 NONE, 1 SPLASH, 2 MENU, 3 UI, 4 LOADING, 5 MENU_LOADING, 6 PLAY, 7 EDIT, 8 QUIT
 0x075f50	GetPlayerById	same	read:code: scene's player list lookup by player id; used by the message reader of player ids and by Lua player functions
 0x079700	NetOnRequestKillClients	same (re-found: references)	read:msg-switch: handles network message REQUEST_KILL_CLIENTS (id 0x86); the dispatch switch tail-jumps here
 0x079ca0	SceneLoadingThread::vf1	same	read:rtti: virtual slot 1 of SceneLoadingThread
@@ -133,12 +134,15 @@
 0x0c8b70	ToolAimRay	found	read:code: fills an aim block (origin, hit point, direction, distance) by a scene raycast with the given filter and length, and a rope raycast of radius 0.04 unless told not to
 0x0c9170	PlayerReleaseGrab	changed (same prologue)	guessed:msg-case: the one function the case for network message PLAYER_RELEASE_GRAB (id 0x59) calls after reading it; also called elsewhere
 0x0c96a0	PlayerClearDisableFlags	found	read:code: clears player bytes +0x767, +0x768 (DisablePlayer) and +0x769; called once per frame from SceneFrameUpdate
+0x0c96c0	PlayerSetPitchYaw	found	read:code: sets pitch and yaw and, on the host, raises the first two view counters; nothing calls or points to it in this build
+0x0c9720	PlayerSetView	found	read:code: sets pitch, yaw and orientation; on the host raises all three view counters
 0x0c97d0	RespawnPlayerAtTransformImpl	changed (same prologue)	guessed:lua-callee: the only engine function LuaRespawnPlayerAtTransform calls besides the Lua argument helpers; 4 other caller(s)
 0x0c9ba0	ToolAimFromMuzzle	found	read:code: re-aims from the muzzle to the aim block's hit point (muzzle moved back when the hit point is behind it), length + 0.1, ToolAimRay again; the tools use the result for effects only
 0x0ca220	SetPlayerAnimatorImpl	same (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetPlayerAnimator calls besides the Lua argument helpers; 2 other caller(s)
 0x0ca2f0	SetPlayerCameraOffsetTransformImpl	same (re-found: references)	guessed:lua-callee: the only engine function LuaSetPlayerCameraOffsetTransform calls besides the Lua argument helpers
 0x0ca320	SetFlashlightImpl	same (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetFlashlight calls besides the Lua argument helpers; 2 other caller(s)
 0x0ca420	SetPlayerOrientationImpl	changed (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetPlayerOrientation calls besides the Lua argument helpers; 1 other caller(s)
+0x0caac0	PlayerSetTransformAndView	found	read:code: PlayerSetTransform, then PlayerSetView with the player's own pitch, yaw and orientation; from LuaSetPlayerTransform and LuaSetPlayerTransformWithPitch
 0x0cab00	SetPlayerVehicleImpl	same (re-found: references)	guessed:lua-callee: the only engine function LuaSetPlayerVehicle calls besides the Lua argument helpers; 3 other caller(s)
 0x0cad00	PlayerFrameUpdate	found	read:code: called once per frame for every player by GameFrameUpdate with the frame dt; sets the eye rotation (+0x64c) to orientation (+0x730) x yaw (+0x704) x pitch (+0x700)
 0x0cd100	PlayerViewModeUpdate	found	read:code: local player: third-person switch (options.game.thirdperson and other conditions) and its 0.3 s blend timer +0x2db8; any other player: +0x2cb6 and the timer set to 1
@@ -489,7 +493,7 @@
 0x1910c0	NetSendEffectsToJoiner	found	read:code: at a join: one SPAWN_FIRE with every fire on a shape with a handle >= 0, SPAWN_ROCKET per rocket, TIMESCALE, GRAVITY; to the given member, or to all when none
 0x192af0	NetOnRemoveAabbFires	found	read:code: reads REMOVE_AABB_FIRES' box (two float vectors) and removes the fires in it (RemoveAabbFiresImpl)
 0x192b50	NetOnShootShotgun	found	read:code: reads SHOOT_SHOTGUN (origin, direction, range, strength, spread, optional player, seed), then ShotgunShoot; the effects replicator's switch has the same reading inline (case at 0x191f30); how this copy is reached was not read
-0x193620	SetGravityImpl	changed (same place)	guessed:lua-callee: the only engine function LuaSetGravity calls besides the Lua argument helpers
+0x193620	NetSendGravity	changed (same place)	read:code: writes and sends a GRAVITY (0x81) message (u32 from +0x94, then the gravity); the port had named it SetGravityImpl, which LuaSetGravity calls at 0x194070 in this build
 0x193840	NetSendKillRocket	same	guessed:msg-send: builds network message KILL_ROCKET (id 0x7c) and nothing else; may do more than send it
 0x1939b0	NetSendEventPlayerHurt	same	guessed:msg-send: builds network message EVENT_PLAYER_HURT (id 0x7d) and nothing else; may do more than send it
 0x193be0	NetSendProjectileTravel	found	guessed:msg-send: builds network message PROJECTILE_TRAVEL (id 0x80) and nothing else; called by GunShoot on the host when its caller asks for the tracer
@@ -497,6 +501,7 @@
 0x193d10	NetSendShootShotgun	changed (re-found: references)	guessed:msg-send: builds network message SHOOT_SHOTGUN (id 0x7a) and nothing else; may do more than send it
 0x193e90	NetQueueSpawnFire	found	read:code: adds a new fire to the per-frame SPAWN_FIRE message when its shape handle is >= 0 and marks the message for sending; SpawnFireImpl and FireUpdate call it
 0x193ed0	NetSendSpawnRocket	found	read:code: SPAWN_ROCKET (0x7b): position, velocity, three half floats, shooter id, rocket number; to all or to one member
+0x194070	SetGravityImpl	found	read:code: the engine half of LuaSetGravity; turns every player to the new gravity with SetPlayerOrientationImpl
 0x194540	NetEffectsFlush	found	read:code: once a frame: when fires were queued, ends the SPAWN_FIRE list with a 0 handle, sends it to everyone and starts a new one; then the other queued effect messages
 0x194600	NetWriteFireRecord	found	read:code: writes one fire to a SPAWN_FIRE message: shape handle, point in the body's frame, life and age (0..10 in thousandths), scorched and holed bits, spread count
 0x1967b0	GameInput::vf0	same	read:rtti: virtual slot 0 of GameInput
@@ -580,6 +585,12 @@
 0x3fe360	ModParity::CalcHashEvaluationJob::vf1	same	read:rtti: virtual slot 1 of ModParity::CalcHashEvaluationJob
 0x3fe3b0	ModParity::EntryEvaluationJob::vf1	same	read:rtti: virtual slot 1 of ModParity::EntryEvaluationJob
 0x400560	ModById	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x400980	ModDataOverrideLookup	found	read:code: for a missing data/ path in LOADING or PLAY, the first mod of the override list that holds the file under its own data folder (or with .tde) gives the path
+0x401c00	ModScanFolder	found	read:code: reads a mod folder's kind flags: main.xml (level mod), characters.txt, gamemodes.txt, and global (a data folder, main.lua or gamemodes.txt)
+0x404500	ModHasDataFile	found	read:code: whether a mod's data folder file list has the name (or the name with .tde) and the file exists; gives its full path
+0x4087e0	ModSetActive	found	read:code: makes a global mod active or not (not a level mod): the manager's active list and registry mods.available.<id>.active
+0x4094c0	ModRebuildOverrideList	found	read:code: the data override list: the level's mod, then every active global mod; lists each one's data folder files
+0x409a10	ModSetLevelMod	found	read:code: stores the level's mod in the mod manager, then ModRebuildOverrideList
 0x414ab0	DeterministicReplayBatch	same	guessed:msg-case: the one function the case for network message DETERMINISTIC_REPLAY_BATCH (id 0x15) calls after reading it; also called elsewhere
 0x415bd0	NetRecvClearShape	found	read:code: the CLEAR_SHAPE (0x31) case: reads the shape; if it has a grid: SceneQueueChangedBox, zeroes every voxel, VoxelGridMarkBricksDirty, VoxelGridRebuildRows, ShapeUpdateBounds without sweep and with the tree update, then the body's mass update (the same steps as LuaClearShape)
 0x416530	NetOnDeterministicFrameBatch	same	read:msg-switch: handles network message DETERMINISTIC_FRAME_BATCH (id 0x14); only called from its case of the dispatch switch
@@ -920,6 +931,10 @@
 0x46ac20	Promo::FolderSync::vf0	same	read:rtti: virtual slot 0 of Promo::FolderSync
 0x46c670	Promo::FolderSync::vf1	same	read:rtti: virtual slot 1 of Promo::FolderSync
 0x4700d0	PathResolveLevel	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x470100	PathResolve	found	read:code: the file path resolver body: MOD/, LEVEL/, BUILT-IN/, CREATIVE/, LOCAL/, RAW:, otherwise data/<kind>/; a missing result goes to ModDataOverrideLookup
+0x470570	PathDataFolder	found	read:code: the string data (the game's data folder, relative)
+0x470660	PathInUserDocuments	found	read:code: the game's documents folder (Documents/Teardown) joined with a name: mods, movies, screenshots, creativemode
+0x470720	PathInLocalData	found	read:code: the game's local data folder (%LOCALAPPDATA%/Teardown) joined with a name: options.xml, log.txt, mods.xml, clipboard.xml
 0x4715d0	GetRopePointPositionImpl	same	guessed:lua-callee: the only engine function LuaGetRopePointPosition calls besides the Lua argument helpers; 2 other caller(s)
 0x471610	RopeInit	same (re-found: references)	read:code: rope length = end distance + slack; 10 to 256 points (0.2 m apart, 0.4 m from 5 m) on the straight line; stores strength and maxstretch
 0x471a80	RopeSetSlack	changed (same prologue)	read:code: recomputes rope length and points from two end points and a slack
@@ -1441,6 +1456,7 @@
 0x4b8300	LuatrailUpdateCPP	changed (same place)	read:lua-register: registered as trailUpdateCPP
 0x4b89f0	SoundbankUnload	same	guessed:msg-case: the one function the case for network message SOUNDBANK_UNLOAD (id 0x5f) calls after reading it; also called elsewhere
 0x4b8b90	ScriptsUpdate	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x4c3640	LuaLastInputDevice	found	read:code: Lua LastInputDevice, from the Lua function table: the input device field (player +0x121c) of the given or held player
 0x4ca6d0	TTextRenderer::TIconRenderer::vf3	same	read:rtti: virtual slot 3 of TTextRenderer::TIconRenderer
 0x4ca700	ScriptUi::TUiIconRenderer::vf3	same	read:rtti: virtual slot 3 of ScriptUi::TUiIconRenderer
 0x4dd280	ScriptUi::TUiIconRenderer::vf0	changed (same place)	read:rtti: virtual slot 0 of ScriptUi::TUiIconRenderer
