@@ -145,6 +145,7 @@
 0x0c9720	PlayerSetView	found	read:code: sets pitch, yaw and orientation; on the host raises all three view counters
 0x0c97d0	RespawnPlayerAtTransformImpl	changed (same prologue)	guessed:lua-callee: the only engine function LuaRespawnPlayerAtTransform calls besides the Lua argument helpers; 4 other caller(s)
 0x0c9ba0	ToolAimFromMuzzle	found	read:code: re-aims from the muzzle to the aim block's hit point (muzzle moved back when the hit point is behind it), length + 0.1, ToolAimRay again; the tools use the result for effects only
+0x0c9fd0	PlayerSetAnimatorShapes	found	read:code: from SetPlayerAnimatorImpl: when the player's animator (player +0x2df0) changes, clears shape flag 0x100 on the old one's shapes and sets it on the new one's
 0x0ca220	SetPlayerAnimatorImpl	same (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetPlayerAnimator calls besides the Lua argument helpers; 2 other caller(s)
 0x0ca2f0	SetPlayerCameraOffsetTransformImpl	same (re-found: references)	guessed:lua-callee: the only engine function LuaSetPlayerCameraOffsetTransform calls besides the Lua argument helpers
 0x0ca320	SetFlashlightImpl	same (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetFlashlight calls besides the Lua argument helpers; 2 other caller(s)
