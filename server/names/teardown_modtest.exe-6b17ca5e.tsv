@@ -183,6 +183,7 @@
 0x0da1e0	Vehicle::vf0	same	read:rtti: virtual slot 0 of Vehicle
 0x0da220	Water::vf0	changed (same place)	read:rtti: virtual slot 0 of Water
 0x0da300	Wheel::vf0	same	read:rtti: virtual slot 0 of Wheel
+0x0da610	SceneRegisterEntity	found	read:code: from EntityCtor: handle (forced +0xa28, else next of +0xa18, or minus the local count +0x208), appended to the handle table, its kind's list (scene +0x128 + 16*kind) and, without a parent, the root list (+0x218)
 0x0da720	AddSnow	same	guessed:msg-case: last of the functions the case for network message ADD_SNOW (id 0x27) calls
 0x0dca10	QuickSaveClear	found	read:code: clears the quick save files of a base name; logs "Quick save base name is empty, cannot clear quick save files"
 0x0dd7a0	SceneQueryShapes	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -208,6 +209,7 @@
 0x0f2450	SceneRaycast	found	read:code: the scene raycast LuaQueryRaycast, ToolAimRay, PlayerConstraints and the snow pass call: broadphase candidates, QueryFilterAcceptsShape, then ShapeRaycast per shape
 0x0f29c0	QueryRaycastRopeImpl	changed (same place)	guessed:lua-callee: the only engine function LuaQueryRaycastRope calls besides the Lua argument helpers; 6 other caller(s)
 0x0f2af0	QueryRaycastWaterImpl	changed (same place)	guessed:lua-callee: the only engine function LuaQueryRaycastWater calls besides the Lua argument helpers; 4 other caller(s)
+0x0f3300	SceneUnregisterEntity	found	read:code: from the entity destructor: kind-specific cleanup (joints detached from a removed body or shape, wheels, ...), then leaves its kind's list by swapping the last entry in (vehicles and scripts shift down instead), the root list likewise, and its handle slot is cleared
 0x0f4ac0	SceneMergeChangedBoxes	found	guessed:code: a job that merges the scene's queued changed boxes (+0xc8) into the list at +0xd8 and empties the queue; who uses the merged list was not read
 0x0f5af0	SaveWriteTdbin	found	read:code: writes a save stream: "TDBIN" header and version "2.3.0", the scene through its virtual slot 1, scene +0xa70, the registry's savegame and options subtrees; called by Scene::quicksave
 0x0f66d0	Scene::vf1	changed (same prologue)	read:rtti: virtual slot 1 of Scene
