@@ -115,7 +115,7 @@
 0x0be800	PlayerOwnStateCorrection	found	read:prior-session: client, own player: history of the last 29 updates; target = state + own changes since; snap beyond 1 m, else 10 % position / 50 % velocity per update
 0x0c1230	PlayerGrab	found	guessed:msg-case: the one function the case for network message PLAYER_GRAB (id 0x57) calls after reading it; also called elsewhere
 0x0c1440	PlayerGrabThrow	found	guessed:msg-case: the one function the case for network message PLAYER_GRAB_THROW (id 0x58) calls after reading it; also called elsewhere
-0x0c14c0	SplitIslands	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x0c14c0	PtrListReserve	same	read:code: grows a list of 8-byte entries (count +0, capacity +4, data +8, inline storage at +0x10) to the given capacity, copying the entries; about 60 callers (was SplitIslands, the Teardown-PhysX name ported from build 0x6ae468bd, which does not fit this code)
 0x0c36e0	PlayerPhysicsUpdate	found	guessed:code: called from PhysicsUpdate; runs the own-player correction and impact damage (DAMAGE_CAUSE_IMPACT)
 0x0c3e50	PlayerConstraints	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0c79c0	PlayerReleaseGrab	found	guessed:msg-case: the one function the case for network message PLAYER_RELEASE_GRAB (id 0x59) calls after reading it; also called elsewhere

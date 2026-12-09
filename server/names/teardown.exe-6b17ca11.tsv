@@ -116,7 +116,7 @@
 0x0c0860	PlayerSetTransform	changed (re-found: ported from teardown_modtest.exe 0x6b17ca5e, function tables)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0c2dd0	PlayerGrab	changed (same place)	guessed:msg-case: the one function the case for network message PLAYER_GRAB (id 0x57) calls after reading it; also called elsewhere
 0x0c3000	PlayerGrabThrow	same	guessed:msg-case: the one function the case for network message PLAYER_GRAB_THROW (id 0x58) calls after reading it; also called elsewhere
-0x0c3080	SplitIslands	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x0c3080	PtrListReserve	same	read:code: grows a list of 8-byte entries (count +0, capacity +4, data +8, inline storage at +0x10) to the given capacity, copying the entries; about 60 callers (was SplitIslands, the Teardown-PhysX name ported from build 0x6ae468bd, which does not fit this code)
 0x0c5410	PlayerPhysicsUpdate	changed (same prologue)	guessed:code: called from PhysicsUpdate; runs the own-player correction and impact damage (DAMAGE_CAUSE_IMPACT)
 0x0c5b80	PlayerConstraints	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0c9780	PlayerReleaseGrab	same	guessed:msg-case: the one function the case for network message PLAYER_RELEASE_GRAB (id 0x59) calls after reading it; also called elsewhere

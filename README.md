@@ -181,8 +181,8 @@ is `BroadPhaseJob::vf1`, ...). Seven Teardown-PhysX or guessed names turned out 
 `RandomInt` (`SpawnParticleImpl`). On 2026-12-09 `NetEffectsReplicatorReset` (was `NetSendSpawnFire`: it
 only starts the empty per-frame SPAWN_FIRE message) in all four tables. On 2026-12-09 also
 `SceneQueueChangedBox` (was `ClearShape`: it only queues the shape's world box; its callers do the clearing)
-in all four tables. Names are not
-verified at run time.
+in all four tables. On 2026-12-10 `PtrListReserve` (was `SplitIslands`: it only grows a list of 8-byte
+entries, the same code in the three saved builds) in all four tables. Names are not verified at run time.
 
 ## The skill
 
