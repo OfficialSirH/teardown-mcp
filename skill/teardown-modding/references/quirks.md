@@ -449,6 +449,29 @@ Read by the dedicated-server project from `teardown_modtest.exe` (build 0x6afda6
 - The engine's own world sounds always register their volume (what `PlaySound`'s
   `registerVolume` does for a script's sound).
 
+### Fire (measured 2026-12-09, 2.3.0, multiplayer test host and joined client)
+
+Measured with read-only memory reads of both windows (the fire list, the particles), and read
+from the code of build 0x6b17ca5e.
+
+- Defaults: `game.fire.maxcount` 200, `game.fire.spread` 1. A fire lives 10 s (its age grows
+  1/60 a tick): a scorch mark at 3 s, a hole at 6 s (host only), new fires nearby from 5 to 7 s,
+  at most 2 per fire, on wood or plastic.
+- **`ParticleFlags(256)` puts fires out only for smoke particles:** call `ParticleType("smoke")`
+  first. Particles of the default type go to a particle system the fire code never reads, so
+  they do nothing (checked: 90 of them on a fire, no effect). With the smoke type, each tick a
+  particle lies within 0.4 m plus its radius of a fire, the fire ages 0.1 s more and stops
+  spreading; 20 particles of radius 0.3 put out a small cube's fires in about 0.6 s.
+- **Putting a fire out is per machine and nothing is sent:** particles from a server script
+  reach every client, so they act everywhere; particles from a client script act only on that
+  machine; the extinguisher tool sprays on every machine for the player using it, so copies go
+  out at different times (up to 3.5 s apart measured). A fire the host's own checks remove early
+  can keep burning on clients for its full life. New fires and holes do reach clients.
+- **Fire damage is computed by the host only**, from the host's own fires, for every player:
+  `min(2 - d, 1) × 0.2` health a second, d the distance from the player's position + 0.8 m up
+  to the closest fire (0.2 a second within 1 m, nothing beyond 2 m; read, and 0.19 to 0.2
+  measured). A fire that only a client still has never hurts anyone.
+
 ### Engine events (`GetEventCount` / `GetEvent`)
 
 Measured 2026-11-21 (2.2.0, multiplayer test, MCP Playground) with a script that reads every
