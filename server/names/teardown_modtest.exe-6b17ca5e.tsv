@@ -434,6 +434,10 @@
 0x183470	NetSendPlayerGrabThrow	same	guessed:msg-send: builds network message PLAYER_GRAB_THROW (id 0x58) and nothing else; may do more than send it
 0x1834f0	NetSendPlayerReleaseGrab	same	guessed:msg-send: builds network message PLAYER_RELEASE_GRAB (id 0x59) and nothing else; may do more than send it
 0x183960	NetSendPlayerRemoveVehicleRig	same	guessed:msg-send: builds network message PLAYER_REMOVE_VEHICLE_RIG (id 0x5b) and nothing else; may do more than send it
+0x1844a0	ScreenStatesApplyPending	found	read:code: applies each kept SCREEN_STATE record to its screen once the screen's UI runs: enabled (through ScreenSetEnabled when it differs), mouse position (unless the local player uses the screen), the UI stream
+0x184c90	NetDispatchScreenMsgs	found	read:code: switch for SCREEN_STATE and SCREEN_MOUSE_POS (0x8e-0x8f); the mouse position is stored on the screen (+0x4c4, +0x4c8) only while playing
+0x184da0	NetRecvScreenState	found	read:code: the client's SCREEN_STATE case: keeps the record per screen (UI stream difference applied) and applies pending records
+0x1858e0	NetScreensFrameUpdate	found	read:code: the screen step of the network session's frame update; applies pending SCREEN_STATE records (the rest not read)
 0x186540	NetSendScriptInitBatch	same	guessed:msg-send: builds network message SCRIPT_INIT_BATCH (id 0x71) and nothing else; may do more than send it
 0x186bd0	NetDispatchScriptMsgs	changed (same place)	read:code: switch for SCRIPT_INIT..REGISTRY_ENTRIES (0x70-0x76)
 0x1876f0	NetSendRegistryEntries_17e8d0	same	guessed:msg-send: builds network message REGISTRY_ENTRIES (id 0x76) and nothing else; may do more than send it
@@ -955,6 +959,8 @@
 0x474810	Screen::vf0	changed (same prologue)	read:rtti: virtual slot 0 of Screen
 0x475100	Screen::vf3	changed (same prologue)	read:rtti: virtual slot 3 of Screen
 0x475250	Screen::vf2	changed (same prologue)	read:rtti: virtual slot 2 of Screen
+0x475330	ScreenSetEnabled	found	read:code: sets a screen's enabled byte (+0xb8), plays the on or off sound, clears the screen's UI state when switched off; sends nothing
+0x475440	ScreenSetMousePos	found	read:code: stores two numbers at screen +0x40 and +0x44 (the mouse position from SCREEN_STATE)
 0x4768f0	Script::vf0	same	read:rtti: virtual slot 0 of Script
 0x476db0	Script::vf3	changed (same place)	read:rtti: virtual slot 3 of Script
 0x477340	Script::vf2	same	read:rtti: virtual slot 2 of Script
