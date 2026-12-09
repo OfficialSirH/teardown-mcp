@@ -170,7 +170,7 @@
 0x0f4a10	Scene::vf1	found	read:rtti: virtual slot 1 of Scene
 0x0f5620	ScriptDisable	found	guessed:msg-case: last of the functions the case for network message SCRIPT_DISABLE (id 0x75) calls
 0x0f5670	ShapeLocalTransform	found	guessed:msg-case: the one function the case for network message SHAPE_LOCAL_TRANSFORM (id 0x28) calls after reading it; also called elsewhere
-0x0f5790	ClearShape	found	guessed:msg-case: the one function the case for network message CLEAR_SHAPE (id 0x31) calls after reading it; also called elsewhere
+0x0f5790	SceneQueueChangedBox	found	read:code (as in teardown_modtest.exe 0x6b17ca5e): appends the shape's world box (+0xa4, 24 bytes) to the scene's changed-box list (+0xc8), in multiplayer or when a game flag is set; called by Lua ClearShape and the CLEAR_SHAPE case before they empty the shape, MakeHoleCore, ShapeLocalTransform (old and new box) and others (was ClearShape)
 0x0f95c0	SceneUpdate	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0fc9f0	SoundLoadTask::vf0	found	read:rtti: virtual slot 0 of SoundLoadTask
 0x0fca50	TAudioEffect::vf0	found	read:rtti: virtual slot 0 of TAudioEffect
