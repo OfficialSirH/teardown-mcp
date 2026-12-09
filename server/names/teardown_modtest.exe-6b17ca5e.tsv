@@ -232,6 +232,7 @@
 0x114c70	VoxBoundsScan	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x1150a0	VoxRegionUpdate	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x115320	VoxRegionFinish	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x115400	VolumeResize	found	read:code: (volume, out offset, x0, y0, z0, x1, y1, z1): new grid of that box, old voxels copied at index - minimum
 0x11a7e0	VoxLoadFile	found	read:code: loads the objects of a .vox file as volumes (object, layer, scale, mirror); a $TINT layer changes how layer is used
 0x11cd90	AchievementManager::vf6	same (re-found: function table)	read:rtti: virtual slot 6 of AchievementManager; also in AchievementManagerNull
 0x11cda0	AchievementManager::vf8	same (re-found: function table)	read:rtti: virtual slot 8 of AchievementManager; also in AchievementManagerNull
@@ -979,7 +980,10 @@
 0x471a80	RopeSetSlack	changed (same prologue)	read:code: recomputes rope length and points from two end points and a slack
 0x471c20	RopeSimulate	same (re-found: references)	read:code: one pass of the rope's point simulation (drawing only; the joint row is in JointAddRows)
 0x472fb0	TJobManager::VSceneModifier::AsyncRange::VRangeTask::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::VSceneModifier::?$AsyncRange::VRangeTask::?$JobGroup
-0x473810	SnowModifier::vf0	changed (same prologue)	read:rtti: virtual slot 0 of SnowModifier
+0x473070	SnowApplyJob	found	read:code: parallel worker: resizes the shape's volume to the box, moves the shape by the offset, writes palette 254 at the kept places
+0x4735e0	SnowPass	found	read:code: the level load's snow (snowonground): runs SnowCollectJob over every shape in parallel, then SnowApplyJob over the results
+0x473810	SnowModifier::vf0	changed (same prologue)	read:code: virtual slot 0 of SnowModifier (rtti): per shape (not tagged nosnow), 32 directions from the shape-handle seed, a neighbour per filled voxel, a 30 m raycast; keeps places for palette 254
+0x473ef0	SnowCollectJob	found	read:code: parallel worker: runs SnowModifier::vf0 per shape, then the box to grow to (capped) and the kept places shifted by its minimum
 0x474810	Screen::vf0	changed (same prologue)	read:rtti: virtual slot 0 of Screen
 0x475100	Screen::vf3	changed (same prologue)	read:rtti: virtual slot 3 of Screen
 0x475250	Screen::vf2	changed (same prologue)	read:rtti: virtual slot 2 of Screen
@@ -1943,6 +1947,7 @@
 0x5def40	TPngDecoder::vf1	same	read:rtti: virtual slot 1 of TPngDecoder
 0x5df1f0	TPngEncoder::vf1	same	read:rtti: virtual slot 1 of TPngEncoder
 0x5e8fb0	TShaderCode::vf1	same	read:rtti: virtual slot 1 of TShaderCode
+0x5f6290	RandomUnitVector	found	read:code: three seed steps (seed += 0xdc769, Wang hash) mapped to [-1, 1], normalised
 0x5f6cc0	RandomDirection	found	read:code: a random vector in the cube -1..1 on each axis (RandomFloat), normalized and scaled by the given length
 0x5f8164	TTcpSocket::vf0_sub32	same	read:rtti: virtual slot 0 of TTcpSocket (+32 subobject)
 0x5f8170	TTcpSocket::vf0	same	read:rtti: virtual slot 0 of TTcpSocket
