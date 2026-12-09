@@ -502,13 +502,15 @@
 0x1967b0	GameInput::vf0	same	read:rtti: virtual slot 0 of GameInput
 0x196b50	GameInput::vf1	same	read:rtti: virtual slot 1 of GameInput
 0x197300	GetKeyByActionImpl	same	guessed:lua-callee: the only engine function LuaGetKeyByAction calls besides the Lua argument helpers; 13 other caller(s)
-0x19b0f0	AddHeatImpl	same	guessed:lua-callee: the only engine function LuaAddHeat calls besides the Lua argument helpers; 1 other caller(s)
+0x19b0f0	AddHeatImpl	same	read:code: heats the 27 voxels around a world point by amount x (1 - 0.5 x distance in voxels), adding to an existing entry of the heat list or appending one; callers LuaAddHeat and BlowtorchTool::vf2
 0x19b6f0	QueryShotImpl	changed (same place)	guessed:lua-callee: the only engine function LuaQueryShot calls besides the Lua argument helpers; 5 other caller(s)
 0x19c720	GunShoot	found	read:code: the bullet routine of GunTool and Lua Shoot "bullet"/"gun": QueryShotImpl, water splash; host only: PROJECTILE_TRAVEL, player damage, push of a dynamic body hit (dir x 3000, 15 m/s), MakeHole(hit, soft, medium, 0) with impulse block {hit, dir x 1500, 15}
 0x19d120	RifleShoot	found	read:code: the rifle's shot: QueryShotImpl, then MakeHole with radii 0.4, 0.3, 0
 0x19ddd0	RocketShoot	found	read:code: Lua Shoot "rocket" and RocketTool call it; normalizes the direction, adds a rocket record (velocity = direction x speed) and sends SPAWN_ROCKET (0x193ed0)
 0x19df60	ShotgunShoot	found	read:code: 24 pellets; seed byte RandomInt(0, 256) on the host, else from SHOOT_SHOTGUN; pellet i: Wang hash of seed + (i+1) x 0xdc769 gives the turn, i/24 the angle; hits push dir x 250, 10 m/s everywhere; host merges holes (0.7 x larger radius), one MakeHoleCore per 2 m cluster, then NetSendShootShotgun
 0x1a0b20	ExplosiveTagUpdate	found	read:code: host only (role 1): shapes tagged explosive whose box centre has a fire within 0.3 + 0.015 x (voxel counts summed) m heat up; past 3 the body explodes with the tag's strength and the tag is removed
+0x1a1af0	ToolEffectsUpdate	found	read:code: per tick from SceneUpdate, the scene +0x110 object: rockets (RocketUpdate, dead ones removed), the heat pass, then the booster and turbo shapes (push, particles, light, haptics)
+0x1a2f70	HeatPassUpdate	found	read:code: host only: each heated voxel's heat -= dt; burns wood or plastic past 0.3 (hole and fire), foliage or ice past 0.1, metal past 0.7, glass past 1.5
 0x1a9fb0	FrustumCulling::CullLightJob::vf0	changed (same place)	read:rtti: virtual slot 0 of FrustumCulling::CullLightJob
 0x1a9ff0	FrustumCulling::CullShapeJob::vf0	changed (same place)	read:rtti: virtual slot 0 of FrustumCulling::CullShapeJob
 0x1aab90	FrustumCulling::CullLightJob::vf1	same	read:rtti: virtual slot 1 of FrustumCulling::CullLightJob
@@ -728,12 +730,14 @@
 0x43f000	ParticleSystem::PostSimulationJob::vf0	same	read:rtti: virtual slot 0 of ParticleSystem::PostSimulationJob
 0x43f040	ParticleSystem::PreSimulationJob::vf0	same	read:rtti: virtual slot 0 of ParticleSystem::PreSimulationJob
 0x43f080	ParticleSystem::SetupProximityJob::vf0	same	read:rtti: virtual slot 0 of ParticleSystem::SetupProximityJob
+0x43f0c0	ParticleSystemNewParticle	found	read:code: appends a 0xa8-byte particle (count +0, capacity +4, data +8) with default fields and returns it
 0x43fb20	ParticleSystem::FluidSetupJob::vf1	same	read:rtti: virtual slot 1 of ParticleSystem::FluidSetupJob
 0x43fbb0	ParticleSystem::MeshGenerationTask::vf1	same	read:rtti: virtual slot 1 of ParticleSystem::MeshGenerationTask
 0x43fbf0	ParticleSystem::PostSimulationJob::vf1	same	read:rtti: virtual slot 1 of ParticleSystem::PostSimulationJob
 0x43fc00	ParticleSystem::PreSimulationJob::vf1	same	read:rtti: virtual slot 1 of ParticleSystem::PreSimulationJob
 0x43fc10	ParticleSystem::SetupProximityJob::vf1	same	read:rtti: virtual slot 1 of ParticleSystem::SetupProximityJob
 0x442ee0	ParticleClosestWithFlag	found	read:code: true when a particle whose flag word shares a bit with the mask lies within the radius (plus its own radius) of a point; optional out index and distance of the closest; FireCheckRange calls it with flag 256 and 0.4 m
+0x444e20	ParticleSpawn	found	read:code: below 0xffff particles: stores the emitter settings and adds a particle at the given position and velocity; the scene has three systems, +0x20 (smoke), +0x28, +0x30
 0x446ef0	GetPathPointImpl	same	guessed:lua-callee: the only engine function LuaGetPathPoint calls besides the Lua argument helpers
 0x448f80	Platform::vf18	same	read:rtti: virtual slot 18 of Platform; also in PlatformEgs
 0x4490c0	Platform::vf21	same	read:rtti: virtual slot 21 of Platform; also in PlatformEgs
