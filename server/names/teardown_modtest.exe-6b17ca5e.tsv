@@ -120,20 +120,26 @@
 0x0bf930	BodyDtor	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0bfc00	PlayerOwnStateCorrection	changed (same prologue)	read:prior-session: client, own player: history of the last 29 updates; target = state + own changes since; snap beyond 1 m, else 10 % position / 50 % velocity per update
 0x0c0250	PlayerSetTransform	changed (re-found: references)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x0c18c0	PlayerViewTransform	found	read:code: a player's view start and direction: the camera (+0x2cfc, rotation +0x2d08) when the view flag is set (local +0x2cb6, others +0x2cb7), else the eye (+0x640, +0x64c); direction = rotation x (0, 0, -1)
+0x0c1a00	PlayerRewindOffset	found	read:code: offset from the current position (+0x570) to where the player was t seconds ago (t capped at 0.2), interpolated in the 20-entry history at +0x430; 0 when t <= 0
 0x0c27c0	PlayerGrab	changed (re-found: references)	guessed:msg-case: the one function the case for network message PLAYER_GRAB (id 0x57) calls after reading it; also called elsewhere
 0x0c29f0	PlayerGrabThrow	changed (same prologue)	guessed:msg-case: the one function the case for network message PLAYER_GRAB_THROW (id 0x58) calls after reading it; also called elsewhere
 0x0c2a70	SplitIslands	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0c2b70	PlayerShotHitTest	found	guessed:code: one player against a shot ray for QueryShotImpl: -1 (no hit) when the player's byte +0x768 is set, else hands over to 0x44b670 with the player's +0x2e18 object; the test itself not read
+0x0c3620	PlayerIsThirdPerson	found	read:code: the local player's byte +0x2cb6, any other player's +0x2cb7 (copied from the last bit of its INPUT)
 0x0c4e00	PlayerPhysicsUpdate	changed (same prologue)	guessed:code: called from PhysicsUpdate; runs the own-player correction and impact damage (DAMAGE_CAUSE_IMPACT)
 0x0c5570	PlayerConstraints	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x0c8b70	ToolAimRay	found	read:code: fills an aim block (origin, hit point, direction, distance) by a scene raycast with the given filter and length, and a rope raycast of radius 0.04 unless told not to
 0x0c9170	PlayerReleaseGrab	changed (same prologue)	guessed:msg-case: the one function the case for network message PLAYER_RELEASE_GRAB (id 0x59) calls after reading it; also called elsewhere
 0x0c97d0	RespawnPlayerAtTransformImpl	changed (same prologue)	guessed:lua-callee: the only engine function LuaRespawnPlayerAtTransform calls besides the Lua argument helpers; 4 other caller(s)
+0x0c9ba0	ToolAimFromMuzzle	found	read:code: re-aims from the muzzle to the aim block's hit point (muzzle moved back when the hit point is behind it), length + 0.1, ToolAimRay again; the tools use the result for effects only
 0x0ca220	SetPlayerAnimatorImpl	same (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetPlayerAnimator calls besides the Lua argument helpers; 2 other caller(s)
 0x0ca2f0	SetPlayerCameraOffsetTransformImpl	same (re-found: references)	guessed:lua-callee: the only engine function LuaSetPlayerCameraOffsetTransform calls besides the Lua argument helpers
 0x0ca320	SetFlashlightImpl	same (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetFlashlight calls besides the Lua argument helpers; 2 other caller(s)
 0x0ca420	SetPlayerOrientationImpl	changed (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetPlayerOrientation calls besides the Lua argument helpers; 1 other caller(s)
 0x0cab00	SetPlayerVehicleImpl	same (re-found: references)	guessed:lua-callee: the only engine function LuaSetPlayerVehicle calls besides the Lua argument helpers; 3 other caller(s)
 0x0cad00	PlayerFrameUpdate	found	read:code: called once per frame for every player by GameFrameUpdate with the frame dt; sets the eye rotation (+0x64c) to orientation (+0x730) x yaw (+0x704) x pitch (+0x700)
+0x0ce8d0	PlayerUpdatePositionHistory	found	read:code: once per frame per player from GameFrameUpdate: entry 0 follows the position and ages by dt; past 0.01 s the 20 entries shift; more than 3 m from entry 0 resets them all
 0x0d64f0	VehicleCtor	same	read:code: sets the Vehicle vtable and the defaults (topspeed 20 m/s, spring, damping, acceleration, strength 1, friction 1.3)
 0x0d67f0	WaterCtor	changed (same place)	read:code: sets the Water vtable and defaults (drag 0.005 at +0x430)
 0x0d96e0	TJobManager::VBody::AsyncCall::VCallTask::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::VBody::?$AsyncCall::VCallTask::?$JobGroup
@@ -476,6 +482,7 @@
 0x191030	NetEffectsReplicatorReset	changed (same prologue)	read:code: sets up the effects replicator: clears its flags and starts the empty per-frame SPAWN_FIRE message at +0xa0 (was guessed NetSendSpawnFire; the fires are written by NetWriteFireRecord and sent by NetEffectsFlush)
 0x1910c0	NetSendEffectsToJoiner	found	read:code: at a join: one SPAWN_FIRE with every fire on a shape with a handle >= 0, SPAWN_ROCKET per rocket, TIMESCALE, GRAVITY; to the given member, or to all when none
 0x192af0	NetOnRemoveAabbFires	found	read:code: reads REMOVE_AABB_FIRES' box (two float vectors) and removes the fires in it (RemoveAabbFiresImpl)
+0x192b50	NetOnShootShotgun	found	read:code: reads SHOOT_SHOTGUN (origin, direction, range, strength, spread, optional player, seed), then ShotgunShoot; the effects replicator's switch has the same reading inline (case at 0x191f30); how this copy is reached was not read
 0x193620	SetGravityImpl	changed (same place)	guessed:lua-callee: the only engine function LuaSetGravity calls besides the Lua argument helpers
 0x193840	NetSendKillRocket	same	guessed:msg-send: builds network message KILL_ROCKET (id 0x7c) and nothing else; may do more than send it
 0x1939b0	NetSendEventPlayerHurt	same	guessed:msg-send: builds network message EVENT_PLAYER_HURT (id 0x7d) and nothing else; may do more than send it
@@ -789,6 +796,9 @@
 0x44ac10	PresenceManagerNull::vf1	same	read:rtti: virtual slot 1 of PresenceManagerNull
 0x44ac20	PlatformEgs::vf10	same	read:rtti: virtual slot 10 of PlatformEgs
 0x44ac30	PlatformEgs::vf9	same	read:rtti: virtual slot 9 of PlatformEgs
+0x44b160	CapsuleRayTest	found	read:code: a ray against a capsule between two points, radius 0.25 + the ray's radius (the segment shortened by min(0.25, half its length) at each end, via 0x44aca0)
+0x44b670	PlayerShotHitTestRig	found	read:code: rewinds the player by PlayerRewindOffset with the shooter's ping, then the upper-body capsule (pelvis to head, 1.0) and the legs capsule (feet to pelvis, 0.65); no bones: one 1.8 m capsule, 1.0
+0x44c130	PlayerShotCapsules	found	read:code: the two hit capsules from the bones foot_l, foot_r, head, pelvis: feet midpoint - 0.15 to pelvis + 0.15, pelvis - 0.15 to head + 0.3; false without the four bones
 0x44c690	Rig::vf0	same	read:rtti: virtual slot 0 of Rig
 0x44c8d0	GetRigLocationLocalTransformImpl	same	guessed:lua-callee: the only engine function LuaGetRigLocationLocalTransform calls besides the Lua argument helpers
 0x44d240	Rig::vf3	same	read:rtti: virtual slot 3 of Rig
