@@ -590,6 +590,14 @@ teardown.exe, next to each other): `playerhurt`, `playerhit`, `playerdied`, `exp
   vehicle's with y = 0. Both cases matched the engine's rule (read from its code) to 1.5 mm.
   Seated, the player stands exactly on the seat rig's `seat` location, the eye 1.7 m above
   it. A driver's left key (A) makes `GetVehicleSteering` positive.
+- **`DriveVehicle` has to be called in every frame, from `server.tick`, not from
+  `server.update`** (measured 2026-12-10, 2.3.0, build 0x6b17ca5e, multiplayer test, a spawned
+  vehicle with a light: the engine start switches a vehicle's lights on and its stop off, and
+  `IsLightActive` reads that state). The engine of a vehicle without a driver runs only while a
+  frame has a `DriveVehicle` call; a frame without one stops it. Called only from a spawned
+  script's `server.update`, the engine was on in exactly the frames that had a physics step and
+  off in all the others (about half at that frame rate); each restart begins the 0.2 s start
+  hold again, so the vehicle hardly moves. Also called from `server.tick`, it stayed on.
 
 ### Tags the engine reads (measured 2026-11-21, 2.2.0, multiplayer test, MCP Playground)
 
