@@ -13,6 +13,7 @@
 0x030ee0	ShapesMarkDebrisSize	found	read:code: the split code's second small/large marking of a piece body: a dynamic body whose shapes are all at most 7x7x7 voxels and 50 filled gets flag 0x8 on its colliding shapes, else 0x4
 0x0310d0	BodySleep	same	guessed:msg-case: last of the functions the case for network message BODY_SLEEP (id 0x18) calls
 0x031320	QuatRotateVec	same	read:code: rotates a vector by a quaternion; TransformMul uses it for the position
+0x031480	QuatRotateVecInverse	found	read:code: rotates a vector by the inverse of a quaternion (its use in TransformToLocal)
 0x0315e0	Body::vf2	same	read:rtti: virtual slot 2 of Body
 0x0316b0	SetBodyDynamicImpl	changed (same place)	read:code: sets a body dynamic or static and writes BODY_SET_DYNAMIC on the host; the only engine call of LuaSetBodyDynamic and the last call of the BODY_SET_DYNAMIC case; Teardown-PhysX called it SplitBodyOp
 0x031750	EntitySetTransform	found	read:code: sets an entity's transform (+0x40 position, +0x4c rotation) and refreshes the bounds of its child shapes; writes no velocity and wakes nothing; used by the wheel-body placement and the client's body-state reader for static bodies
@@ -29,6 +30,7 @@
 0x043890	EditorEntities::VoxObj::vf0	same	read:rtti: virtual slot 0 of EditorEntities::VoxObj
 0x055dc0	Editor::vf1	same	read:rtti: virtual slot 1 of Editor
 0x05f810	Editor::vf2	changed (same place)	read:rtti: virtual slot 2 of Editor
+0x06a520	TransformToLocal	found	read:code: (parent, out, child): conjugate(parent rot) x child rot, inverse-rotate(parent rot, child pos - parent pos)
 0x06ce60	LevelDescCtor	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x06f370	FileManager::IWriteJobCallable::vf0	same	read:rtti: virtual slot 0 of FileManager::IWriteJobCallable
 0x06f3a0	SceneLoadingThread::vf0	same	read:rtti: virtual slot 0 of SceneLoadingThread
@@ -192,11 +194,13 @@
 0x0e1510	MaterialFromName	found	read:code: material name -> material number by its place in the name list (an unknown name gives 0, none)
 0x0e4670	ScenePointInWater	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0e4750	QueryFilterAcceptsShape	found	read:code: true when a shape passes a query filter: a layer bit (+0xc8) in the include mask, every required bit, no excluded bit, its collision byte (+0xca) in the mask, shape and body not rejected
+0x0e49b0	SceneLoadLevel	found	read:code: loads a level: the XML walk, the cut, then lights, rigs, vehicles, animators, the game's own scripts, snow, collision data; logs "Loaded in %.2f seconds"
 0x0e6c40	Scene::vf2	same (re-found: function table)	read:rtti: virtual slot 2 of Scene
 0x0e76d0	EntityMakeLocal	changed (same prologue)	read:code: takes an entity out of the networked table and writes ENTITY_MAKE_LOCAL on the host; last call of the ENTITY_MAKE_LOCAL case; Teardown-PhysX called it SceneShapesChanged
 0x0e7b00	PaintScene	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0e7fa0	PaintApply	found	read:code: applies a paint spot to the shapes PaintScene found (type, radius and probability bytes, seed); on the host (role 1) with at least one shape it also sends APPLY_PAINT through NetSendApplyPaint
 0x0e9460	SceneLoadXmlElements	found	read:code: the scene loader's element walk for a level or a spawn (vox, voxbox, compound and the rest); reads <vox> attributes by number (VoxAttrName) and loads the file with VoxLoadFile
+0x0f0b70	SceneBuildCollisionData	found	read:code: called near the end of SceneLoadLevel (after the snow pass) and by another loader (0xf1a20); runs CollisionDataTask jobs over the shapes (the place of mt 0xef160)
 0x0f1e70	Scene::quicksave	changed (same place)	read:fn-string: uses the string "Scene::quicksave"
 0x0f29c0	QueryRaycastRopeImpl	changed (same place)	guessed:lua-callee: the only engine function LuaQueryRaycastRope calls besides the Lua argument helpers; 6 other caller(s)
 0x0f2af0	QueryRaycastWaterImpl	changed (same place)	guessed:lua-callee: the only engine function LuaQueryRaycastWater calls besides the Lua argument helpers; 4 other caller(s)
@@ -206,6 +210,7 @@
 0x0f72e0	ScriptDisable	same	guessed:msg-case: last of the functions the case for network message SCRIPT_DISABLE (id 0x75) calls
 0x0f7330	ShapeLocalTransform	same	guessed:msg-case: the one function the case for network message SHAPE_LOCAL_TRANSFORM (id 0x28) calls after reading it; also called elsewhere
 0x0f7450	SceneQueueChangedBox	same	read:code: appends the shape's world box (+0xa4, 24 bytes) to the scene's changed-box list (+0xc8), in multiplayer or when a game flag is set; called by Lua ClearShape and the CLEAR_SHAPE case before they empty the shape, MakeHoleCore, ShapeLocalTransform (old and new box) and others (was ClearShape)
+0x0f74d0	LevelSetModKeys	found	read:code: sets game.mod, game.mod.title, game.mod.titleoriginal, game.mod.description from the level's mod
 0x0f86a0	SceneSphereCastFree	found	guessed:caller: the camera calls it with start, direction, radius and length and reads back the free distance; not read
 0x0f9820	SceneFrameUpdate	found	read:code: the scene's per-frame update; among other things copies every body's transform (+0x40) to its sleep reference (+0x5c)
 0x0fb280	SceneUpdate	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -214,6 +219,7 @@
 0x0fe740	TAudioStream::vf0	same	read:rtti: virtual slot 0 of TAudioStream
 0x103a60	SoundLoadTask::vf1	same	read:rtti: virtual slot 1 of SoundLoadTask
 0x103fb0	GetSoundLoopProgressImpl	same	guessed:lua-callee: the only engine function LuaGetSoundLoopProgress calls besides the Lua argument helpers
+0x105ce0	SoundPlayAt	found	read:code: plays a loaded sound at a position with a volume on this machine; LuaPlaySound and the light update call it
 0x105e00	SoundbankPlayHud	same	guessed:msg-case: the one function the case for network message SOUNDBANK_PLAY_HUD (id 0x61) calls after reading it; also called elsewhere
 0x106500	MusicPlay	same	guessed:msg-case: the one function the case for network message MUSIC_PLAY (id 0x69) calls after reading it; also called elsewhere
 0x107c40	MusicPaused	same	guessed:msg-case: the one function the case for network message MUSIC_PAUSED (id 0x6a) calls after reading it; also called elsewhere
@@ -250,6 +256,7 @@
 0x128980	GetAnimationClipLoopPositionImpl	same	guessed:lua-callee: the only engine function LuaGetAnimationClipLoopPosition calls besides the Lua argument helpers
 0x128a60	GetAnimationInstancePositionImpl	same	guessed:lua-callee: the only engine function LuaGetAnimationInstancePosition calls besides the Lua argument helpers
 0x128ac0	GetAnimatorAdjustTransformIKImpl	same	guessed:lua-callee: the only engine function LuaGetAnimatorAdjustTransformIK calls besides the Lua argument helpers
+0x12c890	StringMapGetOrAdd	found	read:code: open-addressing table keyed by string; returns the entry's value, making it when missing; logs "Warning: more than 100 jumps"
 0x12e3e0	Animator::vf3	same	read:rtti: virtual slot 3 of Animator
 0x12ed10	AnimatorMakeragdoll	same	guessed:msg-case: the one function the case for network message ANIMATOR_MAKERAGDOLL (id 0x41) calls after reading it; also called elsewhere
 0x12f340	AnimatorPlayinstances	same	guessed:msg-case: the one function the case for network message ANIMATOR_PLAYINSTANCES (id 0x96) calls after reading it; also called elsewhere
@@ -364,6 +371,7 @@
 0x161d60	EntityCtor	found	read:code: the entity base constructor: type, parent (+0x10), added at the end of the parent's children (+0x28 first, +0x30 last; siblings +0x18 next, +0x20 previous)
 0x161ee0	Entity::vf0	same	read:rtti: virtual slot 0 of Entity
 0x1627f0	GetEntityParentImpl	same	guessed:lua-callee: the only engine function LuaGetEntityParent calls besides the Lua argument helpers; 2 other caller(s)
+0x1628f0	EntityFindAncestor	found	read:code: nearest ancestor (parent chain at +0x10) whose kind (+0x8) is the given one, or null
 0x162a40	EntityTypeName	same	read:code: entity type number -> name (1 Body, 2 Shape, 3 Light, 4 Location, 5 Water, 6 Joint, 7 Vehicle, 8 Wheel, 9 Screen, 10 Trigger, 11 Script, 12 Animator, 13 Rig)
 0x162ac0	ListTagsImpl	same	guessed:lua-callee: the only engine function LuaListTags calls besides the Lua argument helpers; 5 other caller(s)
 0x162af0	Entity::vf3	same	read:rtti: virtual slot 3 of Entity
@@ -590,10 +598,13 @@
 0x3f2760	JointSetRopeSlack	same	read:code: for a rope joint with another slack value: world end points, then RopeSetSlack
 0x3f29a0	JointWakeBodies	found	read:code: wakes both of a joint's bodies; called by SetJointMotor, SetJointMotorTarget and the ENTITY_STATES reader
 0x3f2d70	Light::vf0	same	read:rtti: virtual slot 0 of Light
+0x3f2e20	LightComputeBounds	found	read:code: the light's bounds by its type (+0x44) for drawing
 0x3f4390	GetLightShapeImpl	same	guessed:lua-callee: the only engine function LuaGetLightShape calls besides the Lua argument helpers; 4 other caller(s)
+0x3f4470	LightSetup	found	read:code: at load and spawn: light transform made relative to its shape's body; on a vehicle, tied to the nearest emissive voxel; then its draw bounds (0x3f2e20)
 0x3f49a0	IsPointAffectedByLightImpl	same	guessed:lua-callee: the only engine function LuaIsPointAffectedByLight calls besides the Lua argument helpers
 0x3f4cc0	Light::vf3	same	read:rtti: virtual slot 3 of Light
 0x3f4ea0	Light::vf2	same	read:rtti: virtual slot 2 of Light
+0x3f5000	LightFrameUpdate	found	read:code: per frame (SceneFrameUpdate) and after SetLightEnabled / DisableAllLights: switches the light off when its emissive voxel changed or its shape broke (plays its sound), else copies the brightness factor
 0x3f8fa0	Location::vf3	same	read:rtti: virtual slot 3 of Location
 0x3f8fd0	Location::vf2	same	read:rtti: virtual slot 2 of Location
 0x3fc460	ModParity::CalcHashEvaluationJob::vf0	same	read:rtti: virtual slot 0 of ModParity::CalcHashEvaluationJob
@@ -851,6 +862,7 @@
 0x44c130	PlayerShotCapsules	found	read:code: the two hit capsules from the bones foot_l, foot_r, head, pelvis: feet midpoint - 0.15 to pelvis + 0.15, pelvis - 0.15 to head + 0.3; false without the four bones
 0x44c690	Rig::vf0	same	read:rtti: virtual slot 0 of Rig
 0x44c8d0	GetRigLocationLocalTransformImpl	same	guessed:lua-callee: the only engine function LuaGetRigLocationLocalTransform calls besides the Lua argument helpers
+0x44cec0	RigSetup	found	read:code: names the locations below a rig (name, or its only tag) and stores them relative to the rig; then the rig relative to its body (relative_parent) or vehicle
 0x44d240	Rig::vf3	same	read:rtti: virtual slot 3 of Rig
 0x44d3c0	Rig::vf2	same	read:rtti: virtual slot 2 of Rig
 0x44d5e0	SetRigLocationWorldTransformImpl	same	guessed:lua-callee: the only engine function LuaSetRigLocationWorldTransform calls besides the Lua argument helpers
@@ -2157,8 +2169,10 @@
 0x6670e0	GetTriggerDistanceImpl	same	guessed:lua-callee: the only engine function LuaGetTriggerDistance calls besides the Lua argument helpers; 2 other caller(s)
 0x667630	Trigger::vf3	changed (same place)	read:rtti: virtual slot 3 of Trigger
 0x667880	Trigger::vf2	same	read:rtti: virtual slot 2 of Trigger
+0x668160	VehicleStartDriven	found	guessed:caller: called by SceneLoadLevel for a vehicle with driven=true (+0x13c) right after VehicleStart; body not read
 0x6687b0	SpawnCraneHookJoint	same	guessed:msg-case: the one function the case for network message SPAWN_CRANE_HOOK_JOINT (id 0x4c) calls after reading it; also called elsewhere
 0x668fe0	GetVehicleAvailableSeatPosImpl	same	guessed:lua-callee: the only engine function LuaGetVehicleAvailableSeatPos calls besides the Lua argument helpers
+0x66a680	VehicleStart	found	read:code: vehicle start: bodies, wheels with own bodies, location tags (exhaust, camera, player, exit, propeller, vital), the driver rig, steer scale pi/6, noroll, brokenthreshold
 0x66cc50	Vehicle::vf3	same	read:rtti: virtual slot 3 of Vehicle
 0x66d570	Wheel::vf3	same	read:rtti: virtual slot 3 of Wheel
 0x66d910	VehicleAfterSolve	found	read:code: per vehicle after the solve, only while one of its bodies is awake: on clients moves the vehicle's bodies 5 % a step toward the received states, then the spin after the solve, the wheel-body placement (rest x steer x spin, travel by the kept share) and the second steer assist
