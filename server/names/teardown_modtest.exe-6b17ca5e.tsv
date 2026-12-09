@@ -120,6 +120,7 @@
 0x0bf930	BodyDtor	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0bfc00	PlayerOwnStateCorrection	changed (same prologue)	read:prior-session: client, own player: history of the last 29 updates; target = state + own changes since; snap beyond 1 m, else 10 % position / 50 % velocity per update
 0x0c0250	PlayerSetTransform	changed (re-found: references)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x0c0750	DisablePlayerImpl	found	read:code: sets the player's disable byte +0x768 (the one the shot player test skips); Lua DisablePlayer jumps here
 0x0c18c0	PlayerViewTransform	found	read:code: a player's view start and direction: the camera (+0x2cfc, rotation +0x2d08) when the view flag is set (local +0x2cb6, others +0x2cb7), else the eye (+0x640, +0x64c); direction = rotation x (0, 0, -1)
 0x0c1a00	PlayerRewindOffset	found	read:code: offset from the current position (+0x570) to where the player was t seconds ago (t capped at 0.2), interpolated in the 20-entry history at +0x430; 0 when t <= 0
 0x0c27c0	PlayerGrab	changed (re-found: references)	guessed:msg-case: the one function the case for network message PLAYER_GRAB (id 0x57) calls after reading it; also called elsewhere
@@ -131,6 +132,7 @@
 0x0c5570	PlayerConstraints	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0c8b70	ToolAimRay	found	read:code: fills an aim block (origin, hit point, direction, distance) by a scene raycast with the given filter and length, and a rope raycast of radius 0.04 unless told not to
 0x0c9170	PlayerReleaseGrab	changed (same prologue)	guessed:msg-case: the one function the case for network message PLAYER_RELEASE_GRAB (id 0x59) calls after reading it; also called elsewhere
+0x0c96a0	PlayerClearDisableFlags	found	read:code: clears player bytes +0x767, +0x768 (DisablePlayer) and +0x769; called once per frame from SceneFrameUpdate
 0x0c97d0	RespawnPlayerAtTransformImpl	changed (same prologue)	guessed:lua-callee: the only engine function LuaRespawnPlayerAtTransform calls besides the Lua argument helpers; 4 other caller(s)
 0x0c9ba0	ToolAimFromMuzzle	found	read:code: re-aims from the muzzle to the aim block's hit point (muzzle moved back when the hit point is behind it), length + 0.1, ToolAimRay again; the tools use the result for effects only
 0x0ca220	SetPlayerAnimatorImpl	same (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetPlayerAnimator calls besides the Lua argument helpers; 2 other caller(s)
@@ -139,7 +141,10 @@
 0x0ca420	SetPlayerOrientationImpl	changed (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetPlayerOrientation calls besides the Lua argument helpers; 1 other caller(s)
 0x0cab00	SetPlayerVehicleImpl	same (re-found: references)	guessed:lua-callee: the only engine function LuaSetPlayerVehicle calls besides the Lua argument helpers; 3 other caller(s)
 0x0cad00	PlayerFrameUpdate	found	read:code: called once per frame for every player by GameFrameUpdate with the frame dt; sets the eye rotation (+0x64c) to orientation (+0x730) x yaw (+0x704) x pitch (+0x700)
+0x0cd100	PlayerViewModeUpdate	found	read:code: local player: third-person switch (options.game.thirdperson and other conditions) and its 0.3 s blend timer +0x2db8; any other player: +0x2cb6 and the timer set to 1
 0x0ce8d0	PlayerUpdatePositionHistory	found	read:code: once per frame per player from GameFrameUpdate: entry 0 follows the position and ages by dt; past 0.01 s the 20 entries shift; more than 3 m from entry 0 resets them all
+0x0d0070	PlayerCameraUpdate	found	read:code: camera rotation (orientation x yaw x pitch) and offset: fly mode fixed lengths, else up/side/back lengths limited by three sphere casts and smoothed; then PlayerCameraFinish
+0x0d0e40	PlayerCameraFinish	found	read:code: camera position = anchor (entity +0x2df0 or player position) + offset, blended from the eye by the view timer; offset in the eye's frame to +0x2cd0
 0x0d64f0	VehicleCtor	same	read:code: sets the Vehicle vtable and the defaults (topspeed 20 m/s, spring, damping, acceleration, strength 1, friction 1.3)
 0x0d67f0	WaterCtor	changed (same place)	read:code: sets the Water vtable and defaults (drag 0.005 at +0x430)
 0x0d96e0	TJobManager::VBody::AsyncCall::VCallTask::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::VBody::?$AsyncCall::VCallTask::?$JobGroup
@@ -189,6 +194,7 @@
 0x0f72e0	ScriptDisable	same	guessed:msg-case: last of the functions the case for network message SCRIPT_DISABLE (id 0x75) calls
 0x0f7330	ShapeLocalTransform	same	guessed:msg-case: the one function the case for network message SHAPE_LOCAL_TRANSFORM (id 0x28) calls after reading it; also called elsewhere
 0x0f7450	SceneQueueChangedBox	same	read:code: appends the shape's world box (+0xa4, 24 bytes) to the scene's changed-box list (+0xc8), in multiplayer or when a game flag is set; called by Lua ClearShape and the CLEAR_SHAPE case before they empty the shape, MakeHoleCore, ShapeLocalTransform (old and new box) and others (was ClearShape)
+0x0f86a0	SceneSphereCastFree	found	guessed:caller: the camera calls it with start, direction, radius and length and reads back the free distance; not read
 0x0f9820	SceneFrameUpdate	found	read:code: the scene's per-frame update; among other things copies every body's transform (+0x40) to its sleep reference (+0x5c)
 0x0fb280	SceneUpdate	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0fe6b0	SoundLoadTask::vf0	same	read:rtti: virtual slot 0 of SoundLoadTask
@@ -490,6 +496,7 @@
 0x193ca0	NetSendRemoveAabbFires	changed (same prologue)	guessed:msg-send: builds network message REMOVE_AABB_FIRES (id 0x78) and nothing else; may do more than send it
 0x193d10	NetSendShootShotgun	changed (re-found: references)	guessed:msg-send: builds network message SHOOT_SHOTGUN (id 0x7a) and nothing else; may do more than send it
 0x193e90	NetQueueSpawnFire	found	read:code: adds a new fire to the per-frame SPAWN_FIRE message when its shape handle is >= 0 and marks the message for sending; SpawnFireImpl and FireUpdate call it
+0x193ed0	NetSendSpawnRocket	found	read:code: SPAWN_ROCKET (0x7b): position, velocity, three half floats, shooter id, rocket number; to all or to one member
 0x194540	NetEffectsFlush	found	read:code: once a frame: when fires were queued, ends the SPAWN_FIRE list with a 0 handle, sends it to everyone and starts a new one; then the other queued effect messages
 0x194600	NetWriteFireRecord	found	read:code: writes one fire to a SPAWN_FIRE message: shape handle, point in the body's frame, life and age (0..10 in thousandths), scorched and holed bits, spread count
 0x1967b0	GameInput::vf0	same	read:rtti: virtual slot 0 of GameInput
@@ -499,7 +506,7 @@
 0x19b6f0	QueryShotImpl	changed (same place)	guessed:lua-callee: the only engine function LuaQueryShot calls besides the Lua argument helpers; 5 other caller(s)
 0x19c720	GunShoot	found	read:code: the bullet routine of GunTool and Lua Shoot "bullet"/"gun": QueryShotImpl, water splash; host only: PROJECTILE_TRAVEL, player damage, push of a dynamic body hit (dir x 3000, 15 m/s), MakeHole(hit, soft, medium, 0) with impulse block {hit, dir x 1500, 15}
 0x19d120	RifleShoot	found	read:code: the rifle's shot: QueryShotImpl, then MakeHole with radii 0.4, 0.3, 0
-0x19ddd0	RocketShoot	found	guessed:caller: Lua Shoot's "rocket" case calls it; normalizes the direction, then 0x19be50 and 0x193ed0 (not read)
+0x19ddd0	RocketShoot	found	read:code: Lua Shoot "rocket" and RocketTool call it; normalizes the direction, adds a rocket record (velocity = direction x speed) and sends SPAWN_ROCKET (0x193ed0)
 0x19df60	ShotgunShoot	found	read:code: 24 pellets; seed byte RandomInt(0, 256) on the host, else from SHOOT_SHOTGUN; pellet i: Wang hash of seed + (i+1) x 0xdc769 gives the turn, i/24 the angle; hits push dir x 250, 10 m/s everywhere; host merges holes (0.7 x larger radius), one MakeHoleCore per 2 m cluster, then NetSendShootShotgun
 0x1a0b20	ExplosiveTagUpdate	found	read:code: host only (role 1): shapes tagged explosive whose box centre has a fire within 0.3 + 0.015 x (voxel counts summed) m heat up; past 3 the body explodes with the tag's strength and the tag is removed
 0x1a9fb0	FrustumCulling::CullLightJob::vf0	changed (same place)	read:rtti: virtual slot 0 of FrustumCulling::CullLightJob
@@ -672,6 +679,10 @@
 0x422c70	MsgReadShape	same	read:code: entity handle, shape (type 2) or null
 0x422d20	MsgReadTransform	same	read:code: position (numbers) then rotation
 0x422ec0	MsgReadVec3Floats	same	read:code: three plain floats
+0x4231e0	NetMsgWriteHalf	found	read:code: writes a float as a half to the message's bit stream
+0x423350	NetMsgWriteVelocity	found	read:code: writes a vector as three numbers, -20 to 20 in 0.01
+0x4233d0	NetMsgWritePosition	found	read:code: writes a vector as three numbers, -4000 to 4000 in 0.001
+0x423810	NetMsgWriteU32	found	read:code: writes 32 bits to the message's bit stream
 0x424a20	NetSelectBodyStatesForMember	changed (same place)	read:code: per member and frame: priority per networked body (first send, own vehicle, held body, distance, speed, frames waited), sorts, writes channel 1 until about 1 KB
 0x4251e4	NetworkBodyReplicator::vf0_sub8	same	read:rtti: virtual slot 0 of NetworkBodyReplicator (+8 subobject)
 0x425270	NetworkBodyReplicator::vf0	same	read:rtti: virtual slot 0 of NetworkBodyReplicator
@@ -898,6 +909,10 @@
 0x464a10	LeafblowerTool::vf2	same (re-found: function table)	read:rtti: virtual slot 2 of LeafblowerTool
 0x4659e0	SpraycanTool::vf2	changed (same prologue)	read:rtti: virtual slot 2 of SpraycanTool
 0x465f30	SteroidTool::vf2	same (re-found: function table)	read:rtti: virtual slot 2 of SteroidTool
+0x46a270	RocketSerialize	found	guessed:code: passes a rocket's fields in order (position, velocity, travelled, max distance, size, number, shooter, dead) to a field visitor; what uses it was not read
+0x46a2f0	RocketKill	found	read:code: marks a rocket dead and sends KILL_ROCKET on the host; no direct caller found
+0x46a400	RocketUpdate	found	read:code: one tick of a rocket: step, 0.2 x gravity, trail, shot ray; on a hit the host sends KILL_ROCKET and explodes at the pre-step position; past max distance KILL_ROCKET
+0x46a790	RocketTrailEffects	found	guessed:code: particles along the rocket's step (random sizes and directions, easing names); effects only
 0x46ac20	Promo::FolderSync::vf0	same	read:rtti: virtual slot 0 of Promo::FolderSync
 0x46c670	Promo::FolderSync::vf1	same	read:rtti: virtual slot 1 of Promo::FolderSync
 0x4700d0	PathResolveLevel	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
