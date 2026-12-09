@@ -13,6 +13,7 @@
 0x031320	QuatRotateVec	same	read:code: rotates a vector by a quaternion; TransformMul uses it for the position
 0x0315e0	Body::vf2	same	read:rtti: virtual slot 2 of Body
 0x0316b0	SetBodyDynamicImpl	changed (same place)	read:code: sets a body dynamic or static and writes BODY_SET_DYNAMIC on the host; the only engine call of LuaSetBodyDynamic and the last call of the BODY_SET_DYNAMIC case; Teardown-PhysX called it SplitBodyOp
+0x031750	EntitySetTransform	found	read:code: sets an entity's transform (+0x40 position, +0x4c rotation) and refreshes the bounds of its child shapes; writes no velocity and wakes nothing; used by the wheel-body placement and the client's body-state reader for static bodies
 0x032e20	SetCameraOffsetTransformImpl	same (re-found: references)	guessed:lua-callee: the only engine function LuaSetCameraOffsetTransform calls besides the Lua argument helpers
 0x033100	SetPivotClipBodyImpl	same (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetPivotClipBody calls besides the Lua argument helpers
 0x037f10	TransformMul	same	read:code: parent transform x child transform: position = parent pos + parent rot applied to child pos, rotation = parent rot x child rot (QuatRotateVec, QuatMul)
@@ -646,6 +647,7 @@
 0x424a20	NetSelectBodyStatesForMember	changed (same place)	read:code: per member and frame: priority per networked body (first send, own vehicle, held body, distance, speed, frames waited), sorts, writes channel 1 until about 1 KB
 0x4251e4	NetworkBodyReplicator::vf0_sub8	same	read:rtti: virtual slot 0 of NetworkBodyReplicator (+8 subobject)
 0x425270	NetworkBodyReplicator::vf0	same	read:rtti: virtual slot 0 of NetworkBodyReplicator
+0x425a00	NetApplyBodyState	found	read:code: client side of one channel-1 body state: stores the transform as the body's target (+0x17c), copies the velocities, sets the transform for a dynamic body (a static one only when it moved), leaves awake bodies under a vehicle to VehicleAfterSolve; wakes or sleeps the body as the state says
 0x426200	NetworkBodyReplicator::vf1_sub8	same	read:rtti: virtual slot 1 of NetworkBodyReplicator (+8 subobject)
 0x426350	NetworkBodyReplicator::vf3_sub8	same	read:rtti: virtual slot 3 of NetworkBodyReplicator (+8 subobject)
 0x426b20	NetworkBodyReplicator::vf1	same	read:rtti: virtual slot 1 of NetworkBodyReplicator
@@ -2050,6 +2052,7 @@
 0x668fe0	GetVehicleAvailableSeatPosImpl	same	guessed:lua-callee: the only engine function LuaGetVehicleAvailableSeatPos calls besides the Lua argument helpers
 0x66cc50	Vehicle::vf3	same	read:rtti: virtual slot 3 of Vehicle
 0x66d570	Wheel::vf3	same	read:rtti: virtual slot 3 of Wheel
+0x66d910	VehicleAfterSolve	found	read:code: per vehicle after the solve, only while one of its bodies is awake: on clients moves the vehicle's bodies 5 % a step toward the received states, then the spin after the solve, the wheel-body placement (rest x steer x spin, travel by the kept share) and the second steer assist
 0x66e2b0	VehiclesPhysicsUpdate	changed (same place)	guessed:code: called from PhysicsUpdate, sits among the Vehicle/Wheel methods and reads the vehicle properties "passive" and "customhealth"; calls VehiclePhysicsUpdate
 0x66f390	VehiclePhysicsUpdate	changed (same place)	guessed:code: called only from VehiclesPhysicsUpdate; large (10.8 KB), among the Vehicle methods, moves the vehicle's shapes (ShapeInterpTransform)
 0x672570	PlayerRemoveVehicleRig	same	guessed:msg-case: last of the functions the case for network message PLAYER_REMOVE_VEHICLE_RIG (id 0x5b) calls
