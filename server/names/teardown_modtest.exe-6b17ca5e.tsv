@@ -130,6 +130,7 @@
 0x0ca320	SetFlashlightImpl	same (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetFlashlight calls besides the Lua argument helpers; 2 other caller(s)
 0x0ca420	SetPlayerOrientationImpl	changed (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetPlayerOrientation calls besides the Lua argument helpers; 1 other caller(s)
 0x0cab00	SetPlayerVehicleImpl	same (re-found: references)	guessed:lua-callee: the only engine function LuaSetPlayerVehicle calls besides the Lua argument helpers; 3 other caller(s)
+0x0cad00	PlayerFrameUpdate	found	read:code: called once per frame for every player by GameFrameUpdate with the frame dt; sets the eye rotation (+0x64c) to orientation (+0x730) x yaw (+0x704) x pitch (+0x700)
 0x0d64f0	VehicleCtor	same	read:code: sets the Vehicle vtable and the defaults (topspeed 20 m/s, spring, damping, acceleration, strength 1, friction 1.3)
 0x0d67f0	WaterCtor	changed (same place)	read:code: sets the Water vtable and defaults (drag 0.005 at +0x430)
 0x0d96e0	TJobManager::VBody::AsyncCall::VCallTask::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::VBody::?$AsyncCall::VCallTask::?$JobGroup
@@ -166,6 +167,7 @@
 0x0e0810	QueryClosestPointImpl	same	guessed:lua-callee: the only engine function LuaQueryClosestPoint calls besides the Lua argument helpers; 15 other caller(s)
 0x0e0f20	IsPointInBoundariesImpl	changed (same place)	guessed:lua-callee: the only engine function LuaIsPointInBoundaries calls besides the Lua argument helpers
 0x0e4670	ScenePointInWater	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x0e4750	QueryFilterAcceptsShape	found	read:code: true when a shape passes a query filter: a layer bit (+0xc8) in the include mask, every required bit, no excluded bit, its collision byte (+0xca) in the mask, shape and body not rejected
 0x0e6c40	Scene::vf2	same (re-found: function table)	read:rtti: virtual slot 2 of Scene
 0x0e76d0	EntityMakeLocal	changed (same prologue)	read:code: takes an entity out of the networked table and writes ENTITY_MAKE_LOCAL on the host; last call of the ENTITY_MAKE_LOCAL case; Teardown-PhysX called it SceneShapesChanged
 0x0e7b00	PaintScene	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -190,6 +192,7 @@
 0x107ca0	SoundloopSetProgress	same	guessed:msg-case: the one function the case for network message SOUNDLOOP_SET_PROGRESS (id 0x68) calls after reading it; also called elsewhere
 0x10e600	VoxWholeA	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x10edc0	VoxWholeB	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x111a10	VoxelGridIsEmpty	found	read:code: true when the grid size x*y*z is 0
 0x114c70	VoxBoundsScan	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x1150a0	VoxRegionUpdate	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x115320	VoxRegionFinish	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -1372,6 +1375,7 @@
 0x4a9190	UnregisterListenerImpl	same	guessed:lua-callee: the only engine function LuaUnregisterListener calls besides the Lua argument helpers
 0x4a9840	LuaWatchBodyHit	same	read:lua-register: registered as WatchBodyHit
 0x4a9950	LuaWinddustSpawnParticlesCPP	same	read:lua-register: registered as WinddustSpawnParticlesCPP
+0x4aa7b0	ParseQueryLayers	found	read:code: turns a space-separated layer list into bits (static 1, dynamic 2, large 4, small 8, physical 0x10, visible 0x20, tool 0x40, animator 0x80, player 0x100); used by LuaQueryRequire and LuaQueryInclude
 0x4aaea0	CreateShape	changed (same place)	guessed:msg-case: the one function the case for network message CREATE_SHAPE (id 0x30) calls after reading it; also called elsewhere
 0x4abe00	DrawShapeBox	same	guessed:msg-case: the one function the case for network message DRAW_SHAPE_BOX (id 0x36) calls after reading it; also called elsewhere
 0x4ac250	DrawShapeLine	changed (re-found: references)	guessed:msg-case: the one function the case for network message DRAW_SHAPE_LINE (id 0x37) calls after reading it; also called elsewhere
@@ -1542,6 +1546,8 @@
 0x51d8a0	TFileOutputStream::vf1	same	read:rtti: virtual slot 1 of TFileOutputStream
 0x51d8c0	TRealFileOutputStreamImpl::vf5	same	read:rtti: virtual slot 5 of TRealFileOutputStreamImpl
 0x51d930	TZipFileOutputStreamImpl::vf5	same	read:rtti: virtual slot 5 of TZipFileOutputStreamImpl
+0x520d10	AabbTransform	found	read:code: the box around a box's 8 corners after a transform
+0x520eb0	AabbUnion	found	read:code: grows a box to hold another (min of mins, max of maxes)
 0x525c00	TRIANGULATOR::CTriangulator::vf6	same	read:rtti: virtual slot 6 of TRIANGULATOR::CTriangulator
 0x525cb0	Triangulator::vf6	same	read:rtti: virtual slot 6 of Triangulator
 0x526760	TRIANGULATOR::CTriangulator::vf0	same	read:rtti: virtual slot 0 of TRIANGULATOR::CTriangulator
