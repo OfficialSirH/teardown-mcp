@@ -44,6 +44,7 @@
 0x07b520	GameFrameUpdate	found	read:code: once per rendered frame, before the tick loop: per-player frame updates, then the scene's frame update
 0x07cee0	GameTick	same	read:code: the game part of a tick, from the tick loop: each player's tick update (PlayerTickUpdate) with the tick step game +0x200 (1/60 s, set every frame by FrameUpdate); the Teardown-PhysX name holds
 0x07de90	GameRunTicks	found	read:code: the tick loop: while the accumulator (game +0x214) is at least the tick dt (game +0x200), GameTick and subtract; stores the remainder fraction at game +0x21c
+0x07e900	GameSetRegistryKeys	found	read:code: sets this machine's game.* registry keys (version, savegamepath, test, workshop, paused, state, network.active, input bindings ...); end of a level load
 0x08a890	TJobManager::FrustumCulling::VCullLightJob::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::FrustumCulling::VCullLightJob::?$JobGroup
 0x08a910	TJobManager::FrustumCulling::VCullShapeJob::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::FrustumCulling::VCullShapeJob::?$JobGroup
 0x08a990	TJobManager::Joint::VFillSegmentDataJob::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::Joint::VFillSegmentDataJob::?$JobGroup
@@ -990,6 +991,7 @@
 0x475330	ScreenSetEnabled	found	read:code: sets a screen's enabled byte (+0xb8), plays the on or off sound, clears the screen's UI state when switched off; sends nothing
 0x475440	ScreenSetMousePos	found	read:code: stores two numbers at screen +0x40 and +0x44 (the mouse position from SCREEN_STATE)
 0x4768f0	Script::vf0	same	read:rtti: virtual slot 0 of Script
+0x476d60	ScriptLoadFiles	found	read:code: loads the script's file (+0xa8) into its client half (+0x48) and server half (+0x40) with ScriptHalfLoad; true when both loaded
 0x476db0	Script::vf3	changed (same place)	read:rtti: virtual slot 3 of Script
 0x477340	Script::vf2	same	read:rtti: virtual slot 2 of Script
 0x477b60	ScriptEntityTick	found	read:code: a level script entity's tick: the server core (+0x48), then the client core (+0x40); from SceneFrameUpdate after the DisablePlayer clear
@@ -1490,6 +1492,7 @@
 0x4adf60	ShapeExtrude	changed (same prologue)	guessed:msg-case: the one function the case for network message SHAPE_EXTRUDE (id 0x2b) calls after reading it; also called elsewhere
 0x4b0360	LuafireUpdateCPP	same	read:lua-register: registered as fireUpdateCPP
 0x4b2900	ScriptCore::vf0	same	read:rtti: virtual slot 0 of ScriptCore
+0x4b2a80	ScriptHalfLoad	found	read:code: loads a script file into one half's Lua state; handles the local- mod prefix and sets up the server and client tables
 0x4b3e60	MergeShapeImpl	same	guessed:lua-callee: the only engine function LuaMergeShape calls besides the Lua argument helpers
 0x4b4120	ShapeMerge	changed (same place)	guessed:msg-case: the one function the case for network message SHAPE_MERGE (id 0x2d) calls after reading it; also called elsewhere
 0x4b4f00	ScriptCore::vf3	same	read:code: ScriptCore slot 3: runs the core's postUpdate callback
