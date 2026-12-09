@@ -36,6 +36,11 @@ A reload command carries `wait_scene=true` in the inbox. The mod acknowledges it
 `mcp_scene` on its third server tick. The server waits for that (default 1800 s, `timeout_secs`
 per call, up to 7200). In the multiplayer test the new scene announces itself in the log instead.
 
+Every joined test client reads the same inbox. A `side="remote"` command for one of several clients
+carries `client=<player id>`; the other clients look past it (each answers in its own log file,
+`log_1.txt`, `log_2.txt`, ...). With more than one client window open the server refuses a remote
+command without it.
+
 ## Setup
 
 1. Build: `cargo build --release` in `server/`.

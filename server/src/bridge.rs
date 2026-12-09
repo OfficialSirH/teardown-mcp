@@ -14,6 +14,8 @@ pub struct Cmd {
     pub action: String,
     pub args: Value,
     pub side: String,
+    /// side "remote" with several test clients: the player id whose game runs it.
+    pub client: Option<i64>,
     /// The command reloads the scene; wait until the mod reports the new scene running.
     pub wait_scene: bool,
 }
@@ -60,6 +62,9 @@ pub struct Bridge {
     /// (`true`: the multiplayer test's client too)? A crashed game then fails the call at once
     /// instead of after the response timeout.
     pub windows_check: fn(bool) -> Result<(), String>,
+    /// How many multiplayer test client windows are open: with more than one, a remote command
+    /// must name its client, or every client would run it and answer under the same id.
+    pub client_count: fn() -> usize,
     /// When the game last answered or the outside check last passed; None: check first.
     last_alive: Option<Instant>,
     /// When the game last really answered (for the message).
@@ -179,6 +184,7 @@ impl Bridge {
             last_side_error: None,
             alive_check: || Ok(()),
             windows_check: |_| Ok(()),
+            client_count: || 0,
             last_alive: None,
             last_answer: None,
             side_re: Regex::new(r"(\S+: )?(\w+) is not available in (client|server) script").unwrap(),
@@ -232,6 +238,9 @@ impl Bridge {
             lua_str(&c.action, &mut s);
             s.push_str(",side=");
             lua_str(&c.side, &mut s);
+            if let Some(p) = c.client {
+                let _ = write!(s, ",client={p}");
+            }
             let _ = write!(s, ",wait_scene={},args=", c.wait_scene);
             if c.args.is_object() {
                 lua(&c.args, &mut s);
@@ -379,6 +388,12 @@ impl Bridge {
         if cmds.iter().any(|c| c.side == "remote") {
             if let Err(e) = (self.windows_check)(true) {
                 return Err(format!("{e}. Nothing was sent."));
+            }
+            let n = (self.client_count)();
+            if n > 1 && cmds.iter().any(|c| c.side == "remote" && c.client.is_none()) {
+                return Err(format!(
+                    "{n} multiplayer test clients are open: a side=remote command needs client: <player id> (mp_test_start / mp_test_join list them). Nothing was sent."
+                ));
             }
         }
         // Watch the host window while waiting only if it is there now (right after

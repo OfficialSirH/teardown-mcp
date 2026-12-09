@@ -131,28 +131,14 @@ pub struct Raw {
     pub title: String,
 }
 
-/// Capture the client area of the window `window` (default: "TD - Host", then "Teardown").
+/// Capture the client area of the window `window` (a title or `pid:N`; default: "TD - Host",
+/// then "Teardown").
 pub fn grab_raw(window: Option<&str>) -> Result<Raw, String> {
     unsafe {
         // Real pixels, not DPI-scaled ones (-4 = per-monitor aware v2).
         SetProcessDpiAwarenessContext(-4);
-        let titles: Vec<&str> = match window {
-            Some(t) => vec![t],
-            None => DEFAULT_TITLES.to_vec(),
-        };
-        let mut hwnd: HANDLE = std::ptr::null_mut();
-        let mut title = "";
-        for t in &titles {
-            let wide: Vec<u16> = t.encode_utf16().chain(std::iter::once(0)).collect();
-            hwnd = FindWindowW(std::ptr::null(), wide.as_ptr());
-            if !hwnd.is_null() {
-                title = t;
-                break;
-            }
-        }
-        if hwnd.is_null() {
-            return Err(format!("no window titled {titles:?} found; is the game running?"));
-        }
+        let g = crate::diag::one(window, &DEFAULT_TITLES)?;
+        let (hwnd, title): (HANDLE, String) = (g.hwnd, g.title);
         if IsIconic(hwnd) != 0 {
             return Err("the Teardown window is minimized".into());
         }
@@ -169,7 +155,7 @@ pub fn grab_raw(window: Option<&str>) -> Result<Raw, String> {
             px = grab(hwnd, w, h, true);
         }
         let bgra = px.ok_or("capturing the window failed")?;
-        Ok(Raw { bgra, width: w as u32, height: h as u32, method, title: title.to_string() })
+        Ok(Raw { bgra, width: w as u32, height: h as u32, method, title })
     }
 }
 

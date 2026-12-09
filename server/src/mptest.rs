@@ -170,13 +170,62 @@ pub fn find_folder(mod_arg: &str, game_dir: &Path, local_mods: &Path, appdata: &
 }
 
 pub fn running() -> bool {
-    Command::new("tasklist")
-        .args(["/FI", &format!("IMAGENAME eq {EXE}"), "/NH", "/FO", "CSV"])
+    !pids(EXE).is_empty()
+}
+
+/// Process ids of every running process with this image name (`tasklist`, CSV rows
+/// `"name","pid",...`; no match prints an INFO line instead).
+fn pids(image: &str) -> Vec<u32> {
+    let Ok(o) = Command::new("tasklist")
+        .args(["/FI", &format!("IMAGENAME eq {image}"), "/NH", "/FO", "CSV"])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).to_lowercase().contains(EXE))
-        .unwrap_or(false)
+    else {
+        return Vec::new();
+    };
+    parse_tasklist(&String::from_utf8_lossy(&o.stdout), image)
+}
+
+fn parse_tasklist(out: &str, image: &str) -> Vec<u32> {
+    out.lines()
+        .filter_map(|l| {
+            let mut f = l.trim().trim_matches('"').split("\",\"");
+            let name = f.next()?;
+            if !name.eq_ignore_ascii_case(image) {
+                return None;
+            }
+            f.next()?.parse().ok()
+        })
+        .collect()
+}
+
+/// Seen 2026-12-08: with Steam closed the test exe asks Steam to launch the app and exits (the
+/// call reported the windows closing after ~2 s); Steam then came up and started the normal
+/// game next to the following test host. The server never starts Steam itself.
+pub fn require_steam() -> Result<(), String> {
+    if pids("steam.exe").is_empty() {
+        return Err("Steam is not running: ask the user to start Steam first. Nothing was started or closed. (Starting the test without Steam makes Steam start up and open the normal game next to the test window.)".into());
+    }
+    Ok(())
+}
+
+/// The normal game's processes (`teardown.exe`), to notice one that Steam started next to a
+/// test window.
+pub fn main_game_pids() -> Vec<u32> {
+    pids("teardown.exe")
+}
+
+/// A note for the tool's answer when a normal game process appeared since `before`; empty
+/// otherwise. The process is left alone: it may be the user's own.
+pub fn new_main_game_note(before: &[u32]) -> String {
+    let new: Vec<u32> = main_game_pids().into_iter().filter(|p| !before.contains(p)).collect();
+    if new.is_empty() {
+        return String::new();
+    }
+    format!(
+        "\nNote: the normal game (teardown.exe, pid {new:?}) started during this call, probably launched by Steam next to the test window. It was left open; tell the user (close it in its window, not by image name)."
+    )
 }
 
 /// Close the test windows. They never write the savegame, so nothing is lost.
@@ -228,6 +277,7 @@ fn spawn_exe(game_dir: &Path, args: Vec<String>) -> Result<u32, String> {
     if !exe.is_file() {
         return Err(format!("{} not found (set TEARDOWN_DIR to the game folder)", exe.display()));
     }
+    require_steam()?;
     Command::new(&exe)
         .args(&args)
         .current_dir(game_dir)
@@ -243,12 +293,19 @@ fn spawn_exe(game_dir: &Path, args: Vec<String>) -> Result<u32, String> {
         .map_err(|e| format!("cannot start {}: {e}", exe.display()))
 }
 
-/// The client window alone, to join a host that is already running (a late join). Returns
-/// the client's process id.
-pub fn start_client(game_dir: &Path, appdata: &Path) -> Result<u32, String> {
+/// The log file of the test's client number `n` (1, 2, ...): `log_<n>.txt`.
+pub fn client_log(n: usize) -> String {
+    format!("log_{n}.txt")
+}
+
+/// One client window, to join a host that is already running (a late join). `n` numbers the
+/// client and picks its log file; every client is named "Client1" in the game and its window
+/// titled "TD - Client1" (measured 2026-12-09), so only the process id tells them apart.
+/// Returns the client's process id.
+pub fn start_client(game_dir: &Path, appdata: &Path, n: usize) -> Result<u32, String> {
     spawn_exe(
         game_dir,
-        ["-half_screen", "2", "-mod_test_client", "-logfile", &fwd(&appdata.join("log_1.txt"))]
+        ["-half_screen", "2", "-mod_test_client", "-logfile", &fwd(&appdata.join(client_log(n)))]
             .iter()
             .map(|s| s.to_string())
             .collect(),
@@ -287,5 +344,18 @@ pub fn start(l: &Launch, game_dir: &Path, appdata: &Path) -> Result<Option<u32>,
     if !l.client {
         return Ok(None);
     }
-    start_client(game_dir, appdata).map(Some)
+    start_client(game_dir, appdata, 1).map(Some)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_tasklist;
+
+    #[test]
+    fn tasklist_rows() {
+        let out = "\r\n\"steam.exe\",\"17632\",\"Console\",\"1\",\"142.380 K\"\r\n\"Steam.exe\",\"9\",\"Console\",\"1\",\"1 K\"\r\n";
+        assert_eq!(parse_tasklist(out, "steam.exe"), vec![17632, 9]);
+        assert!(parse_tasklist("INFO: No tasks are running which match the specified criteria.\r\n", "steam.exe").is_empty());
+        assert!(parse_tasklist(out, "teardown.exe").is_empty());
+    }
 }

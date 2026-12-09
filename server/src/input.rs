@@ -69,7 +69,6 @@ struct InputKey {
 
 #[link(name = "user32")]
 extern "system" {
-    fn FindWindowW(class: *const u16, title: *const u16) -> HANDLE;
     fn GetForegroundWindow() -> HANDLE;
     fn SetForegroundWindow(hwnd: HANDLE) -> i32;
     fn IsIconic(hwnd: HANDLE) -> i32;
@@ -137,11 +136,6 @@ unsafe fn mouse(flags: u32, dx: i32, dy: i32, data: u32) {
     SendInput(1, &input as *const _ as *const c_void, std::mem::size_of::<InputMouse>() as i32);
 }
 
-fn find(title: &str) -> HANDLE {
-    let wide: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
-    unsafe { FindWindowW(std::ptr::null(), wide.as_ptr()) }
-}
-
 /// Bring `hwnd` to the front. Windows refuses a plain SetForegroundWindow from a background
 /// process; a tap of Alt lifts that restriction.
 unsafe fn focus(hwnd: HANDLE) -> bool {
@@ -175,14 +169,7 @@ pub fn send(actions: &[Value], window: Option<&str>, restore: bool) -> Result<St
     }
     unsafe {
         SetProcessDpiAwarenessContext(-4);
-        let titles: Vec<&str> = match window {
-            Some(t) => vec![t],
-            None => vec!["TD - Host", "Teardown"],
-        };
-        let hwnd = titles.iter().map(|t| find(t)).find(|h| !h.is_null()).unwrap_or(std::ptr::null_mut());
-        if hwnd.is_null() {
-            return Err(format!("no window titled {titles:?} found"));
-        }
+        let hwnd: HANDLE = crate::diag::one(window, &["TD - Host", "Teardown"])?.hwnd;
         if IsIconic(hwnd) != 0 {
             return Err("the game window is minimized".into());
         }

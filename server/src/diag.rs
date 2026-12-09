@@ -92,7 +92,9 @@ extern "system" {
 
 #[link(name = "user32")]
 extern "system" {
-    fn FindWindowW(class: *const u16, title: *const u16) -> HANDLE;
+    fn EnumWindows(cb: unsafe extern "system" fn(HANDLE, isize) -> i32, lparam: isize) -> i32;
+    fn GetWindowTextW(h: HANDLE, buf: *mut u16, n: i32) -> i32;
+    fn IsWindowVisible(h: HANDLE) -> i32;
     fn GetWindowThreadProcessId(h: HANDLE, pid: *mut u32) -> u32;
     fn IsHungAppWindow(h: HANDLE) -> i32;
 }
@@ -119,8 +121,60 @@ const TITLES: [&str; 3] = ["TD - Host", "TD - Client1", "Teardown"];
 pub struct Game {
     pub title: String,
     pub pid: u32,
-    hwnd: HANDLE,
+    pub hwnd: HANDLE,
     pub exe: String,
+}
+
+/// Every visible top-level window with a title: (handle, title).
+fn top_windows() -> Vec<(HANDLE, String)> {
+    unsafe extern "system" fn each(h: HANDLE, out: isize) -> i32 {
+        let out = &mut *(out as *mut Vec<(HANDLE, String)>);
+        if IsWindowVisible(h) != 0 {
+            let mut buf = [0u16; 256];
+            let n = GetWindowTextW(h, buf.as_mut_ptr(), buf.len() as i32);
+            if n > 0 {
+                out.push((h, String::from_utf16_lossy(&buf[..n as usize])));
+            }
+        }
+        1
+    }
+    let mut out: Vec<(HANDLE, String)> = Vec::new();
+    unsafe { EnumWindows(each, &mut out as *mut _ as isize) };
+    out
+}
+
+/// `pid:N` in a window argument: that process's game window.
+fn pid_spec(spec: &str) -> Option<u32> {
+    spec.strip_prefix("pid:").and_then(|n| n.trim().parse().ok())
+}
+
+/// The one game window `spec` names (a title or `pid:N`); without one, the first of `defaults`
+/// that is open. Several windows with the given title (the multiplayer test's clients are all
+/// "TD - Client1") are an error that lists their process ids.
+pub fn one(spec: Option<&str>, defaults: &[&str]) -> Result<Game, String> {
+    if let Some(w) = spec {
+        if let Some(id) = w.strip_prefix("client:") {
+            return Err(format!(
+                "player {id} is not a test client this MCP server started, so its window is not known: pass window \"pid:N\" (game_health lists the pids)"
+            ));
+        }
+        let mut gs = games(Some(w));
+        return match gs.len() {
+            0 => Err(format!("no Teardown window \"{w}\" is open")),
+            1 => Ok(gs.remove(0)),
+            _ => Err(format!(
+                "{} windows are titled \"{w}\" (pids {:?}): pick one with client: <player id> (mp_test_start / mp_test_join list them) or window: \"pid:N\"",
+                gs.len(),
+                gs.iter().map(|g| g.pid).collect::<Vec<_>>()
+            )),
+        };
+    }
+    for t in defaults {
+        if let Some(g) = games(Some(t)).into_iter().next() {
+            return Ok(g);
+        }
+    }
+    Err(format!("no window titled {defaults:?} found; is the game running?"))
 }
 
 fn exe_name(pid: u32) -> String {
@@ -243,28 +297,35 @@ fn exit_of_now(titles: &[&str]) -> Option<(String, u32, u32)> {
         .map(|(_, x)| x)
 }
 
-/// Game windows, found by title; a window only counts when its process is a Teardown exe
-/// (a File Explorer window on the "Teardown" folder has the same title).
+/// Game windows, found by title (`only`: one title, or `pid:N` for that process's window; by
+/// default the titles in TITLES, in that order). Every window with the title is listed: the
+/// multiplayer test's clients all have the same one. A window only counts when its process is a
+/// Teardown exe (a File Explorer window on the "Teardown" folder has the same title).
 pub fn games(only: Option<&str>) -> Vec<Game> {
+    let pid_only = only.and_then(pid_spec);
     let titles: Vec<&str> = match only {
-        Some(t) => vec![t],
-        None => TITLES.to_vec(),
+        Some(t) if pid_only.is_none() => vec![t],
+        _ => TITLES.to_vec(),
     };
+    let wins = top_windows();
     let mut out = Vec::new();
     for t in titles {
-        let w = wide(t);
-        let hwnd = unsafe { FindWindowW(std::ptr::null(), w.as_ptr()) };
-        if hwnd.is_null() {
-            continue;
+        for (hwnd, title) in &wins {
+            if title != t {
+                continue;
+            }
+            let mut pid = 0;
+            unsafe { GetWindowThreadProcessId(*hwnd, &mut pid) };
+            if pid_only.is_some_and(|p| p != pid) {
+                continue;
+            }
+            let exe = exe_name(pid);
+            if !exe.to_lowercase().starts_with("teardown") {
+                continue;
+            }
+            remember(pid, t, &exe);
+            out.push(Game { title: t.to_string(), pid, hwnd: *hwnd, exe });
         }
-        let mut pid = 0;
-        unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
-        let exe = exe_name(pid);
-        if !exe.to_lowercase().starts_with("teardown") {
-            continue;
-        }
-        remember(pid, t, &exe);
-        out.push(Game { title: t.to_string(), pid, hwnd, exe });
     }
     out
 }

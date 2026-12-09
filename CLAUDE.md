@@ -99,7 +99,11 @@ facts, `references/bridge.md` for the tools.
   update"), then rebuild. The saved code (`%LOCALAPPDATA%\Teardown\mcp_code\`) is the game's:
   never copy it into the repository or share it.
 - Steam will not start the normal game while a multiplayer test window is open (it counts as
-  Teardown running): stop the test first. `dump_game` and `perf_sample` were tested on the
+  Teardown running): stop the test first. The other way round, a test started while Steam is
+  closed exits, and Steam then opens the normal game next to the next test window (seen
+  2026-12-08): `mp_test_start` / `mp_test_join` refuse without a `steam.exe` process and note
+  a `teardown.exe` that appeared during the call. Never start Steam from the server; ask the
+  user. `dump_game` and `perf_sample` were tested on the
   multiplayer test; `game_health` remembers processes per server process (a new
   `tools/mcp_call.py` run starts fresh).
 - New engine facts go into `skill/teardown-modding/references/quirks.md` with date, game

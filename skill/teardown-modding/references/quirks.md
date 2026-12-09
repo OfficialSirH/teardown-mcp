@@ -1287,6 +1287,14 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   `getfenv`, `coroutine`, `string`, `table`, `math`, `newproxy`, `_G` (wrapping API globals
   through `_G[name]` works). Absent: `io`, `os`, `debug`, `require`, `package`, `ffi`. A
   script cannot write a file and mods cannot load native code.
+- Voxscripts run on the same Lua 5.1 (strings in the 2.2.0 test exe read by the
+  dedicated-server project, 2026-12: 5.1's version text and error messages, `%.14g` number
+  format; nothing of LuaJIT). The exe also holds Luau's type checker, but only for the editor's
+  optional "Luau Analyze", which checks a script's text against `script_defs.luau` /
+  `voxscript_defs.luau`; no script is run by Luau. A later check by that project found it
+  unpatched stock Lua 5.1: all 263 probe lines gave what an unchanged Lua 5.1.5 gives, apart
+  from the missing libraries and printed addresses (5.1.1 ruled out; 5.1.3 and 5.1.4 not told
+  apart). A plain Lua 5.1.5 is a faithful stand-in for testing script logic.
 - `collectgarbage("count" / "stop" / "restart" / "setpause", n)` work, per Lua state (each
   script half has its own). Many small tables per frame on a small heap mean many full
   collection cycles: a pause of 500 instead of the default 200 cut a heavy script's tick time
@@ -1492,6 +1500,22 @@ compared with Lua versions over 200 to 1500 random cases):
   49 s after its shutdown with `steam://run/1167630//` and the test host's own arguments, so the
   exe probably asks Steam to start it again. `SteamAppId` is set by that project's starter
   too (read in its source), so it does not replace a running Steam.
+  Seen again 2026-12-08 (another session, through `mp_test_start`): with Steam closed the host
+  reached PLAYING in its log and then the process was gone ("closed after 2 s"); Steam came up
+  and, at the next `mp_test_start`, started the **normal game** (`teardown.exe`, main menu)
+  in the same second as the new test host. Cause not verified. Since then `mp_test_start` and
+  `mp_test_join` refuse to start without a `steam.exe` process, and say so when a
+  `teardown.exe` process appeared during the call.
+- **More than one client** (2026-12-09, game 2.3.0; first by hand in another session, then through
+  `mp_test_start players: 3` and `mp_test_join`): starting `teardown_modtest.exe` again with the
+  client's arguments (`-half_screen 2 -mod_test_client -logfile <own log file>`) joins the same
+  host as the next player (ids 2, 3; a client started after one left got 4). Every client is
+  named "Client1" and every client window is titled "TD - Client1", so only the process id tells
+  the windows apart; `GetLocalPlayer()` in each client's game gives its own id. Input sent to
+  one client window moved only that player. A late client's `GetTime()` counts from its own
+  join (3.5 s while the host's was at 19.7 s). With host and two clients on one laptop,
+  `server.tick` and each game's `client.tick` all ran about 41 times a second (bridge `record`,
+  interval 0), not 60.
 - The host hashes each mod's folder and compares with the client ("Calculated hash for mod").
   A file that changes in a mod folder during start-up gets the client kicked: host log
   `Detected mod mismatch, will kick player`.

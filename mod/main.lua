@@ -298,6 +298,58 @@ function A.run_lua(a)
 	return res
 end
 
+-- Recorder: samples Lua expressions on this side every `interval` seconds of game time (0:
+-- every tick) for `seconds`, inside the tick callbacks, so the rate does not depend on the
+-- command polling. record_fetch pages the samples out. One recording per side at a time.
+local REC = {}
+
+local function recordTick(side)
+	local r = REC[side]
+	if not r or r.stopped then return end
+	local now = GetTime()
+	if now - r.t0 > r.seconds then r.stopped = true return end
+	r.ticks = r.ticks + 1
+	if r.last and now - r.last < r.interval then return end
+	r.last = now
+	if #r.samples >= r.max then r.stopped = true r.full = true return end
+	local vals = {}
+	for i, f in ipairs(r.fns) do
+		local ok, v = pcall(f)
+		if not ok then v = { error = tostring(v) } elseif v == nil then v = "<nil>" end
+		vals[i] = v
+	end
+	r.samples[#r.samples + 1] = { t = now - r.t0, tick = r.ticks, v = vals }
+end
+
+function A.record_start(a, side)
+	local fns = {}
+	for i, e in ipairs(a.exprs or {}) do
+		local f, err = loadstring("return " .. e, "=record")
+		if not f then error("expression " .. i .. ": " .. tostring(err), 0) end
+		fns[i] = f
+	end
+	if #fns == 0 then error("exprs is empty", 0) end
+	REC[side] = { fns = fns, exprs = a.exprs, interval = a.interval or 0, seconds = a.seconds or 5,
+		max = a.max or 20000, t0 = GetTime(), ticks = 0, samples = {} }
+	return { t0 = REC[side].t0, player = try(GetLocalPlayer) }
+end
+
+function A.record_fetch(a, side)
+	local r = REC[side]
+	if not r then error("no recording on side " .. side, 0) end
+	local from, n = a.from or 1, a.max or 150
+	local out = {}
+	for i = from, math.min(#r.samples, from + n - 1) do out[#out + 1] = r.samples[i] end
+	return { samples = out, total = #r.samples, done = r.stopped == true, full = r.full == true,
+		t0 = r.t0, now = GetTime() - r.t0 }
+end
+
+function A.record_stop(a, side)
+	local r = REC[side]
+	if r then r.stopped = true end
+	return { total = r and #r.samples or 0 }
+end
+
 function A.call(a)
 	local f = _G
 	for part in string.gmatch(a.fn, "[^%.]+") do
@@ -624,9 +676,11 @@ local function pump(side, paused)
 		local cside = cmd.side or "server"
 		if cmd.id <= ack then
 			-- done already
-		elseif (side == "remote") ~= (cside == "remote") then
-			-- Another game's command. A joined client just looks past it; the host steps
-			-- over it so its own later commands are not held up.
+		elseif (side == "remote") ~= (cside == "remote")
+			or (side == "remote" and cmd.client and cmd.client ~= GetLocalPlayer()) then
+			-- Another game's command (or one for another joined client: with several clients
+			-- the server names the player whose game runs it). A joined client just looks past
+			-- it; the host steps over it so its own later commands are not held up.
 			if side ~= "remote" then
 				ack = cmd.id
 				SetInt(P .. "ack", ack)
@@ -681,6 +735,7 @@ function server.tick(dt)
 		SetInt(P .. "waiting", 0)
 		SetInt(P .. "announce", 1)
 	end
+	recordTick("server")
 	sTimer = sTimer + dt
 	if sTimer < POLL then return end
 	sTimer = 0
@@ -709,11 +764,13 @@ function client.tick(dt)
 		reported = true
 		ServerCall("server.mcpReady", GetLocalPlayer())
 	end
+	local cside = IsPlayerHost(GetLocalPlayer()) and "client" or "remote"
+	recordTick(cside)
 	cTimer = cTimer + dt
 	if cTimer < POLL then return end
 	cTimer = 0
 	-- The host's game runs "client" commands; a joined client's game only "remote" ones.
-	pump(IsPlayerHost(GetLocalPlayer()) and "client" or "remote")
+	pump(cside)
 	relayToLog()
 end
 

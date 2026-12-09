@@ -16,7 +16,7 @@ pub struct Mark(HashMap<String, u64>);
 impl Mark {
     pub fn now(log_dir: &Path) -> Mark {
         let mut m = Mark::default();
-        for f in ["log.txt", "log_0.txt", "log_1.txt"] {
+        for f in ["log.txt", "log_0.txt", "log_1.txt", "log_2.txt", "log_3.txt"] {
             // An open file's size, not the directory's (which lags for a file being written).
             let len = std::fs::File::open(log_dir.join(f)).and_then(|f| f.metadata()).map(|m| m.len()).unwrap_or(0);
             m.0.insert(f.into(), len);
