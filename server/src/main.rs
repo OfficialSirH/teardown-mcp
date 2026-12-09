@@ -52,7 +52,7 @@ fn host_test_window() -> bool {
 
 #[cfg(windows)]
 fn client_test_window() -> bool {
-    shot::window_exists("TD - Client1")
+    !diag::clients().is_empty()
 }
 
 #[cfg(not(windows))]
@@ -60,17 +60,34 @@ fn client_test_window() -> bool {
     false
 }
 
-/// How many multiplayer test client windows are open (they all have the same title).
+/// How many multiplayer test client windows are open.
 #[cfg(windows)]
 fn client_windows() -> usize {
-    diag::games(Some("TD - Client1")).len()
+    diag::clients().len()
+}
+
+/// A multiplayer test window of either kind is open: replies come through the logs.
+fn test_window() -> bool {
+    host_test_window() || client_test_window()
+}
+
+/// A dedicated-server test: the host program this server started.
+struct Dedicated {
+    host: std::process::Child,
+    /// Its output, in the log folder (read_log reads it).
+    log: String,
+    /// A client counts as in once the output has one more line with this text (else: once its
+    /// bridge answers).
+    client_ready_text: Option<String>,
 }
 
 /// A multiplayer test client this server started.
 #[derive(Clone)]
 struct TestClient {
-    /// 1, 2, ...: picks its log file (`mptest::client_log`).
+    /// 1, 2, ...: numbers the clients of one kind.
     n: usize,
+    /// Its log file in the log folder.
+    log: String,
     pid: u32,
     /// Its player id in the session, once it joined.
     player: Option<i64>,
@@ -102,6 +119,12 @@ fn summarise(expr: &str, vals: &[&Value]) -> Value {
     o
 }
 
+/// The last `n` lines of a text.
+fn tail_lines(s: &str, n: usize) -> String {
+    let lines: Vec<&str> = s.lines().collect();
+    lines[lines.len().saturating_sub(n)..].join("\n")
+}
+
 /// Player ids listed in a host ping.
 fn player_ids(info: &Value) -> Vec<Value> {
     info["players"].as_array().map(|ps| ps.iter().map(|p| p["id"].clone()).collect()).unwrap_or_default()
@@ -113,8 +136,8 @@ fn describe_clients(cs: &[TestClient]) -> String {
     }
     cs.iter()
         .map(|c| match c.player {
-            Some(p) => format!("player {p} (pid {}, {})", c.pid, mptest::client_log(c.n)),
-            None => format!("player ? (pid {}, {})", c.pid, mptest::client_log(c.n)),
+            Some(p) => format!("player {p} (pid {}, {})", c.pid, c.log),
+            None => format!("player ? (pid {}, {})", c.pid, c.log),
         })
         .collect::<Vec<_>>()
         .join(", ")
@@ -204,6 +227,19 @@ fn tool_list() -> Value {
                    "wait_for_client": {"type": "boolean", "description": "Also wait until the client window's player is in the level (default true with 2 players)."},
                    "timeout_secs": {"type": "number", "description": "Seconds to wait for the level to load (default 1800)."},
                    "mute": {"type": "boolean", "description": "Mute the test windows through Windows' per-program mute switch, so they make no sound (default true, or the last choice made with this or game_audio). Pass false when the user needs to hear the game. The game's own volume settings are not touched."}}), &["mod"]),
+        tool("dedicated_start", "INTERNAL: needs the project owner's private dedicated-server host program, which is not published; without it this tool cannot be used (use mp_test_start). Start a dedicated-server test: a host program (not the game) that test clients join, then `clients` test client windows (muted; titled \"TD - Client2\", \"TD - Client3\", ... by the game; no \"TD - Host\"). Waits until the host program prints `ready_text`, then for each client until its bridge answers, and returns each client's player id and pid. Then only side=remote commands run (client: <player id> with several clients), and screenshot, send_input, game_health and the other window tools work on the clients. The host program's output goes to log_dedicated_host.txt (read_log). Refuses without Steam.",
+            json!({"exe": {"type": "string", "description": "Full path of the host program (default: the TEARDOWN_TDSERVER environment variable)."},
+                   "args": {"type": "array", "items": {"type": "string"}, "description": "Its arguments, passed as they are."},
+                   "cwd": {"type": "string", "description": "Its working folder (default: the program's folder)."},
+                   "clients": {"type": "integer", "description": "Test clients to start, one after another (default 1, 0..4)."},
+                   "ready_text": {"type": "string", "description": "Text in the host program's output that says clients can join (default \"waiting for test clients\")."},
+                   "client_ready_text": {"type": "string", "description": "Text the host program prints once per client that is in (e.g. a started line). Given, a client counts as in once one more such line appears, even if its bridge does not answer; otherwise the wait is for its bridge's answer."},
+                   "restart": {"type": "boolean", "description": "Close a running test (dedicated or the game's own) first (default false)."},
+                   "mute": {"type": "boolean", "description": "Mute the client windows (default true, or the last choice)."},
+                   "timeout_secs": {"type": "number", "description": "Seconds to wait for the host and for each client (default 300)."}}), &["args"]),
+        tool("dedicated_join", "INTERNAL: needs the project owner's private dedicated-server host program, which is not published; without it this tool cannot be used (use mp_test_start). One more test client for the running dedicated-server test; waits until its bridge answers and returns its player id and pid.",
+            json!({"timeout_secs": {"type": "number", "description": "Seconds to wait (default 300)."}}), &[]),
+        tool("dedicated_stop", "INTERNAL: needs the project owner's private dedicated-server host program, which is not published; without it this tool cannot be used (use mp_test_start). Close the dedicated-server test this server started: its client windows (by process id) and the host program.", json!({}), &[]),
         tool("wait_for_players", "Wait until at least `count` players are in the level with their game's scripts running (each client's game reports to the host once it is really in). Use this instead of guessing from logs or screenshots whether a client has finished joining. Returns the player list.",
             json!({"count": {"type": "integer", "description": "Players needed (default 2)."},
                    "timeout_secs": {"type": "number", "description": "Seconds to wait (default 300)."}}), &[]),
@@ -319,6 +355,11 @@ fn make_cmd(action: &str, a: &Value, wait_scene: bool) -> Cmd {
         _ => "server",
     };
     let client = args.remove("client").and_then(|v| v.as_i64()).filter(|_| side == "remote");
+    let client_not: Vec<i64> = args
+        .remove("client_not")
+        .and_then(|v| v.as_array().map(|x| x.iter().filter_map(Value::as_i64).collect()))
+        .filter(|_| side == "remote")
+        .unwrap_or_default();
     for k in ["wait", "wait_scene", "timeout_secs", "window"] {
         args.remove(k);
     }
@@ -327,7 +368,7 @@ fn make_cmd(action: &str, a: &Value, wait_scene: bool) -> Cmd {
         let n = args.get("args").and_then(Value::as_array).map(|x| x.len()).unwrap_or(0);
         args.insert("argc".into(), json!(n));
     }
-    Cmd { action: action.into(), args: Value::Object(args), side: side.into(), client, wait_scene }
+    Cmd { action: action.into(), args: Value::Object(args), side: side.into(), client, client_not, wait_scene }
 }
 
 fn pretty(v: &Value) -> String {
@@ -365,6 +406,8 @@ struct Server {
     client_pid: Option<u32>,
     /// The test clients this server started (more than one: `client` picks one).
     clients: Vec<TestClient>,
+    /// A running dedicated-server test (dedicated_start).
+    dedicated: Option<Dedicated>,
     /// Whether test windows started by this server are muted (Windows' per-program mute switch).
     /// Default on (TEARDOWN_MCP_MUTE=0 turns it off); mp_test_start's `mute` and game_audio change it.
     mute: bool,
@@ -387,12 +430,14 @@ impl Server {
     fn error_report(&mut self, since_check: bool, settle: Duration, progress: &mut dyn FnMut(&str)) -> String {
         let mut note = "";
         let mut files = vec![];
-        if host_test_window() {
+        if host_test_window() || self.dedicated.is_some() {
             std::thread::sleep(settle);
-            // A reply pads the window's log past its 4 KB block, so what came before is on disk.
-            let t = Timeouts { response: Duration::from_secs(8), scene: Duration::from_secs(8) };
-            let _ = self.bridge.send(vec![make_cmd("ping", &json!({}), false)], &t, progress);
-            files.push(("host".to_string(), "log_0.txt".to_string()));
+            if host_test_window() {
+                // A reply pads the window's log past its 4 KB block, so what came before is on disk.
+                let t = Timeouts { response: Duration::from_secs(8), scene: Duration::from_secs(8) };
+                let _ = self.bridge.send(vec![make_cmd("ping", &json!({}), false)], &t, progress);
+                files.push(("host".to_string(), "log_0.txt".to_string()));
+            }
             let clients = self.live_clients();
             let t = Timeouts { response: self.response, scene: self.response };
             if clients.is_empty() && client_test_window() {
@@ -404,7 +449,7 @@ impl Server {
             }
             let several = clients.len() > 1;
             for c in &clients {
-                files.push((if several { format!("client {}", c.player.unwrap_or(-1)) } else { "client".into() }, mptest::client_log(c.n)));
+                files.push((if several { format!("client {}", c.player.unwrap_or(-1)) } else { "client".into() }, c.log.clone()));
                 let ping = json!({"side": "remote", "client": c.player});
                 if self.bridge.send(vec![make_cmd("ping", &ping, false)], &t, progress).is_err() {
                     note = "\n(A client's game has not answered yet, so its newest lines may be missing: script_errors looks again.)";
@@ -481,16 +526,19 @@ impl Server {
 
     /// The logs the running game writes: (whose, file).
     fn log_files(&mut self) -> Vec<(String, String)> {
-        if !host_test_window() {
+        if !host_test_window() && self.dedicated.is_none() {
             return vec![("game".into(), "log.txt".into())];
         }
-        let mut v = vec![("host".to_string(), "log_0.txt".to_string())];
+        let mut v = Vec::new();
+        if host_test_window() {
+            v.push(("host".to_string(), "log_0.txt".to_string()));
+        }
         let clients = self.live_clients();
         if clients.is_empty() && client_test_window() {
             v.push(("client".into(), mptest::client_log(1)));
         }
         for c in clients {
-            v.push((format!("client {}", c.player.unwrap_or(-1)), mptest::client_log(c.n)));
+            v.push((format!("client {}", c.player.unwrap_or(-1)), c.log.clone()));
         }
         v
     }
@@ -648,10 +696,9 @@ impl Server {
                 // Before closing running windows, so a refusal leaves everything as it was.
                 mptest::require_steam()?;
                 let main_before = mptest::main_game_pids();
-                if mptest::running() {
+                if mptest::running() || self.dedicated.is_some() {
                     if a["restart"].as_bool().unwrap_or(false) {
-                        mptest::stop();
-                        self.clients.clear();
+                        self.stop_all();
                     } else {
                         return Err("a multiplayer test is already running; pass restart=true to close it and start a new one".into());
                     }
@@ -691,7 +738,7 @@ impl Server {
                 self.clients.clear();
                 self.client_pid = mptest::start(&launch, &self.game_dir, &self.log_dir)?;
                 if let Some(pid) = self.client_pid {
-                    self.clients.push(TestClient { n: 1, pid, player: None });
+                    self.clients.push(TestClient { n: 1, log: mptest::client_log(1), pid, player: None });
                 }
                 #[cfg(windows)]
                 {
@@ -791,14 +838,24 @@ impl Server {
                 Ok(text(pretty(&info)))
             }
             "mp_test_stop" if a["client_only"].as_bool().unwrap_or(false) => self.mp_client_leave(a),
-            "mp_test_stop" => Ok(text(if mptest::stop() {
-                self.clients.clear();
-                self.bridge.set_alive(false);
-                "Multiplayer test windows closed.".into()
-            } else {
-                "No multiplayer test was running.".into()
-            })),
+            "mp_test_stop" => {
+                let had_dedicated = self.dedicated.is_some();
+                Ok(text(if self.stop_all() {
+                    if had_dedicated { "Dedicated-server test and test windows closed.".into() } else { "Multiplayer test windows closed.".into() }
+                } else {
+                    "No multiplayer test was running.".into()
+                }))
+            }
+            "mp_test_join" if self.dedicated.is_some() => self.dedicated_join(a, progress),
             "mp_test_join" => self.mp_client_join(a, progress),
+            "dedicated_start" => self.dedicated_start(a, progress),
+            "dedicated_join" => self.dedicated_join(a, progress),
+            "dedicated_stop" => Ok(text(if self.dedicated.is_some() {
+                self.stop_all();
+                "Dedicated-server host and its test clients closed.".into()
+            } else {
+                "No dedicated-server test was running (mp_test_stop closes the game's own test).".into()
+            })),
             "game_health" | "game_audio" | "crash_report" | "dump_game" | "perf_sample" | "save_game_code" => self.diag(name, a, progress),
             "send_input" => self.send_input(a, progress),
             "record" => self.record(a, progress),
@@ -966,7 +1023,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
             });
         }
         // Default: the host of a multiplayer test, else the normal game.
-        let i = if window.is_some() { 0 } else { gs.iter().position(|g| g.title != "TD - Client1").unwrap_or(0) };
+        let i = if window.is_some() { 0 } else { gs.iter().position(|g| !diag::is_client(&g.title)).unwrap_or(0) };
         Ok(gs.swap_remove(i))
     }
 
@@ -974,7 +1031,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
     fn perf_sample(&mut self, a: &Value, progress: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
         let secs = a["seconds"].as_f64().unwrap_or(5.0).clamp(1.0, 30.0);
         let g = self.pick_game(a["window"].as_str())?;
-        let side = if g.title == "TD - Client1" { "remote" } else { "client" };
+        let side = if diag::is_client(&g.title) { "remote" } else { "client" };
         let t = Timeouts { response: self.response, scene: self.response };
         let c0 = diag::counters(g.pid).ok_or("cannot read the game process")?;
         let out = self.bridge.send(vec![make_cmd("perf", &json!({"side": side, "client": a["client"]}), false)], &t, progress)?;
@@ -1038,7 +1095,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         // The next free log file. Clients this server did not start (an earlier server process)
         // are counted by their windows, so their log files are not taken over.
         let live = self.live_clients();
-        let windows = diag::games(Some("TD - Client1")).len();
+        let windows = diag::clients().len();
         let n = live.iter().map(|c| c.n).max().unwrap_or(0).max(windows.saturating_sub(live.len())) + 1;
         self.mark_errors(&[]);
         let started = std::time::Instant::now();
@@ -1226,6 +1283,211 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         Ok(text(format!("Recorded {secs} s to {}\n{}{input_note}", path.display(), pretty(&Value::Array(summary)))))
     }
 
+    /// Close everything this server's tests started: the game's own test windows, a dedicated
+    /// host and its clients. Whether anything was running.
+    fn stop_all(&mut self) -> bool {
+        let mut any = false;
+        if let Some(mut d) = self.dedicated.take() {
+            for c in &self.clients {
+                mptest::kill_pid(c.pid);
+            }
+            let _ = d.host.kill();
+            let _ = d.host.wait();
+            any = true;
+        }
+        #[cfg(windows)]
+        diag::set_dedicated(false);
+        self.bridge.dedicated = false;
+        any |= mptest::stop();
+        self.clients.clear();
+        self.bridge.set_alive(false);
+        any
+    }
+
+    /// dedicated_start: a dedicated-server host program, then test clients that join it.
+    #[cfg(windows)]
+    fn dedicated_start(&mut self, a: &Value, progress: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
+        let exe = a["exe"]
+            .as_str()
+            .map(PathBuf::from)
+            .or_else(|| env_path("TEARDOWN_TDSERVER"))
+            .ok_or("no host program: pass exe (its full path) or set TEARDOWN_TDSERVER in the MCP server's environment")?;
+        if !exe.is_file() {
+            return Err(format!("{} not found", exe.display()));
+        }
+        let args: Vec<String> = a["args"]
+            .as_array()
+            .ok_or("args must be an array of strings: the host program's arguments")?
+            .iter()
+            .filter_map(|v| v.as_str().map(String::from))
+            .collect();
+        let cwd = a["cwd"].as_str().map(PathBuf::from).unwrap_or_else(|| exe.parent().map(PathBuf::from).unwrap_or_default());
+        let count = a["clients"].as_u64().unwrap_or(1).min(4) as usize;
+        let ready_text = a["ready_text"].as_str().unwrap_or("waiting for test clients").to_string();
+        let limit = Duration::from_secs_f64(a["timeout_secs"].as_f64().unwrap_or(300.0).clamp(10.0, 7200.0));
+        mptest::require_steam()?;
+        self.bridge.install()?;
+        if self.dedicated.is_some() || mptest::running() {
+            if a["restart"].as_bool().unwrap_or(false) {
+                self.stop_all();
+            } else {
+                return Err("a test is already running (dedicated or the game's own multiplayer test); pass restart=true to close it first".into());
+            }
+        }
+        if let Some(m) = a["mute"].as_bool() {
+            self.mute = m;
+        }
+        let main_before = mptest::main_game_pids();
+        let log = "log_dedicated_host.txt".to_string();
+        let log_path = self.log_dir.join(&log);
+        let host = mptest::start_dedicated_host(&exe, &args, &cwd, &log_path)?;
+        let host_pid = host.id();
+        let client_ready_text = a["client_ready_text"].as_str().filter(|t| !t.is_empty()).map(String::from);
+        self.dedicated = Some(Dedicated { host, log: log.clone(), client_ready_text });
+        diag::set_dedicated(true);
+        self.bridge.dedicated = true;
+        self.clients.clear();
+        self.mark_errors(&[]);
+        let started = std::time::Instant::now();
+        let mut last_note = started;
+        loop {
+            let out = std::fs::read_to_string(&log_path).unwrap_or_default();
+            if out.contains(&ready_text) {
+                break;
+            }
+            let gone = self.dedicated.as_mut().and_then(|d| d.host.try_wait().ok().flatten());
+            if let Some(st) = gone {
+                self.stop_all();
+                return Err(format!("the host program exited ({st}) before printing \"{ready_text}\". Its output:\n{}", tail_lines(&out, 30)));
+            }
+            if started.elapsed() > limit {
+                return Err(format!(
+                    "the host program (pid {host_pid}) has not printed \"{ready_text}\" within {} s; it is still running (dedicated_stop closes it). Its output:\n{}",
+                    limit.as_secs(),
+                    tail_lines(&out, 30)
+                ));
+            }
+            if last_note.elapsed() > Duration::from_secs(5) {
+                last_note = std::time::Instant::now();
+                progress(&format!("waiting for the host program ({} s)", started.elapsed().as_secs()));
+            }
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        let host_secs = started.elapsed().as_secs_f64();
+        for n in 1..=count {
+            let left = limit.saturating_sub(started.elapsed()).max(Duration::from_secs(60));
+            if let Err(e) = self.dedicated_join_one(n, left, progress) {
+                return Err(format!(
+                    "the host is up (pid {host_pid}), {} of {count} client(s) joined; client {n}: {e}{}",
+                    n - 1,
+                    mptest::new_main_game_note(&main_before)
+                ));
+            }
+        }
+        let out = std::fs::read_to_string(&log_path).unwrap_or_default();
+        let tail = self.errors_after(progress);
+        let sound = if self.mute { " Sound muted (game_audio to unmute)." } else { " Sound on." };
+        Ok(text(format!(
+            "Dedicated-server test: host program (pid {host_pid}) ready after {host_secs:.0} s; clients in after {:.0} s: {}. Only side=remote commands run (client: <player id> with several clients); window tools take client too. read_log with file {log} shows the host's output; dedicated_stop closes everything.{sound}\nHost output so far:\n{}{tail}{}",
+            started.elapsed().as_secs_f64(),
+            describe_clients(&self.clients),
+            tail_lines(&out, 20),
+            mptest::new_main_game_note(&main_before)
+        )))
+    }
+
+    /// dedicated_join: one more test client for the running dedicated-server host.
+    #[cfg(windows)]
+    fn dedicated_join(&mut self, a: &Value, progress: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
+        if self.dedicated.is_none() {
+            return Err("no dedicated-server test is running: start one with dedicated_start".into());
+        }
+        mptest::require_steam()?;
+        let main_before = mptest::main_game_pids();
+        let n = self.live_clients().iter().map(|c| c.n).max().unwrap_or(0) + 1;
+        let limit = Duration::from_secs_f64(a["timeout_secs"].as_f64().unwrap_or(300.0).clamp(10.0, 7200.0));
+        let started = std::time::Instant::now();
+        self.mark_errors(&[]);
+        let info = self.dedicated_join_one(n, limit, progress).map_err(|e| format!("{e}{}", mptest::new_main_game_note(&main_before)))?;
+        let me = self.clients.last().map(|c| describe_clients(std::slice::from_ref(c))).unwrap_or_default();
+        let all = describe_clients(&self.live_clients());
+        let tail = self.errors_after(progress);
+        Ok(text(format!(
+            "Client joined after {:.0} s as {me}. Clients now: {all}.\n{}{tail}{}",
+            started.elapsed().as_secs_f64(),
+            pretty(&info),
+            mptest::new_main_game_note(&main_before)
+        )))
+    }
+
+    /// Start dedicated test client `n` and wait until its bridge answers; its player id is read
+    /// from that answer (a ping the known clients skip). Returns the ping.
+    #[cfg(windows)]
+    fn dedicated_join_one(&mut self, n: usize, limit: Duration, progress: &mut dyn FnMut(&str)) -> Result<Value, String> {
+        let known: Vec<i64> = self.live_clients().iter().filter_map(|c| c.player).collect();
+        let (host_log, ready_text) = match &self.dedicated {
+            Some(d) => (self.log_dir.join(&d.log), d.client_ready_text.clone()),
+            None => return Err("no dedicated-server test is running".into()),
+        };
+        let count = |text: &str| std::fs::read_to_string(&host_log).unwrap_or_default().lines().filter(|l| l.contains(text)).count();
+        let ready_before = ready_text.as_deref().map(count).unwrap_or(0);
+        let log = mptest::dedicated_client_log(n);
+        self.reload_mark.restart(&log);
+        self.check_mark.restart(&log);
+        let pid = mptest::start_dedicated_client(&self.game_dir, &self.log_dir, n)?;
+        diag::watch(pid, "TD - Client*");
+        audio::hold(self.mute, 900);
+        self.client_pid = Some(pid);
+        self.clients.push(TestClient { n, log: log.clone(), pid, player: None });
+        self.bridge.set_alive(true);
+        let started = std::time::Instant::now();
+        let t = Timeouts { response: Duration::from_secs(8), scene: Duration::from_secs(8) };
+        loop {
+            if let Some(code) = diag::exit_code(pid) {
+                self.clients.retain(|c| c.pid != pid);
+                return Err(format!(
+                    "the test client (pid {pid}) exited with {} after {} s. read_log with file {log} shows its log, crash_report the game's own crash report if it wrote one",
+                    diag::exit_text(code),
+                    started.elapsed().as_secs()
+                ));
+            }
+            let gone = self.dedicated.as_mut().and_then(|d| d.host.try_wait().ok().flatten());
+            if let Some(st) = gone {
+                let file = self.dedicated.as_ref().map(|d| d.log.clone()).unwrap_or_default();
+                return Err(format!("the host program exited ({st}); read_log with file {file} shows its output"));
+            }
+            if started.elapsed() > limit {
+                return Err(format!(
+                    "the test client (pid {pid}) did not answer within {} s; read_log with file {log} shows how far it got",
+                    limit.as_secs()
+                ));
+            }
+            let host_says_in = ready_text.as_deref().is_some_and(|text| count(text) > ready_before);
+            let ping = make_cmd("ping", &json!({"side": "remote", "client_not": known}), false);
+            let answer = self.bridge.send(vec![ping], &t, progress);
+            if host_says_in && answer.is_err() {
+                // In by the host's word; its bridge does not answer (yet), so its id is unknown.
+                return Ok(json!({"note": "the host program reported the client in; its bridge did not answer, so its player id is unknown and side=remote commands may not reach it"}));
+            }
+            if let Ok(out) = answer {
+                if let Ok(info) = unwrap_result("ping", &out.results[0]) {
+                    let me = info["players"]
+                        .as_array()
+                        .and_then(|ps| ps.iter().find(|p| p["me"] == json!(true)))
+                        .and_then(|p| p["id"].as_i64())
+                        .filter(|id| !known.contains(id));
+                    if let Some(id) = me {
+                        if let Some(c) = self.clients.iter_mut().find(|c| c.pid == pid) {
+                            c.player = Some(id);
+                        }
+                        return Ok(info);
+                    }
+                }
+            }
+            std::thread::sleep(Duration::from_millis(1000));
+        }
+    }
+
     /// Start test client number `n` and wait until its player is in the level; records it in
     /// `clients`. Returns the host's ping.
     #[cfg(windows)]
@@ -1243,7 +1505,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         diag::watch(pid, "TD - Client1");
         audio::hold(self.mute, 900);
         self.client_pid = Some(pid);
-        self.clients.push(TestClient { n, pid, player: None });
+        self.clients.push(TestClient { n, log: log.clone(), pid, player: None });
         let info = self.wait_players_except(1, &known, limit, progress)?;
         let p = new_player(&info, &known);
         if let Some(c) = self.clients.iter_mut().find(|c| c.pid == pid) {
@@ -1259,7 +1521,10 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         if a["client"].is_i64() && spec.is_none() {
             return Err(format!("no running test client of this server is player {} (clients: {})", a["client"], describe_clients(&self.live_clients())));
         }
-        let gs = diag::games(Some(spec.unwrap_or("TD - Client1")));
+        let gs = match spec {
+            Some(w) => diag::games(Some(w)),
+            None => diag::clients(),
+        };
         let g = match gs.len() {
             0 => return Ok(text("No client window (\"TD - Client1\") was open.".into())),
             1 => &gs[0],
@@ -1286,6 +1551,16 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
     #[cfg(not(windows))]
     fn mp_client_join(&mut self, _a: &Value, _p: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
         Err("the multiplayer test is only available on Windows".into())
+    }
+
+    #[cfg(not(windows))]
+    fn dedicated_start(&mut self, _a: &Value, _p: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
+        Err("the dedicated-server test is only available on Windows".into())
+    }
+
+    #[cfg(not(windows))]
+    fn dedicated_join(&mut self, _a: &Value, _p: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
+        Err("the dedicated-server test is only available on Windows".into())
     }
 
     #[cfg(not(windows))]
@@ -1327,7 +1602,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         client: &Value,
         progress: &mut dyn FnMut(&str),
     ) -> Result<(Vec<Value>, String), String> {
-        let joined = window.is_some_and(|w| diag::games(Some(w)).iter().any(|g| g.title == "TD - Client1"));
+        let joined = window.is_some_and(|w| diag::games(Some(w)).iter().any(|g| diag::is_client(&g.title)));
         let side = if joined { "remote" } else { "client" };
         let t = Timeouts { response: self.response, scene: self.response };
         let out = self.bridge.send(
@@ -1773,6 +2048,7 @@ fn main() {
         response: Duration::from_secs_f64(response),
         client_pid: None,
         clients: Vec::new(),
+        dedicated: None,
         // A fresh server (or tools/mcp_call.py): everything the running test has logged.
         reload_mark: errors::Mark::default(),
         check_mark: errors::Mark::default(),
@@ -1783,7 +2059,7 @@ fn main() {
     server.bridge.detect_log = match std::env::var("TEARDOWN_MCP_REPLY").as_deref() {
         Ok("log") => || true,
         Ok("save") => || false,
-        _ => host_test_window,
+        _ => test_window,
     };
     #[cfg(windows)]
     {

@@ -16,6 +16,8 @@ pub struct Cmd {
     pub side: String,
     /// side "remote" with several test clients: the player id whose game runs it.
     pub client: Option<i64>,
+    /// side "remote": players whose games skip it (to reach a client whose id is not known yet).
+    pub client_not: Vec<i64>,
     /// The command reloads the scene; wait until the mod reports the new scene running.
     pub wait_scene: bool,
 }
@@ -65,6 +67,8 @@ pub struct Bridge {
     /// How many multiplayer test client windows are open: with more than one, a remote command
     /// must name its client, or every client would run it and answer under the same id.
     pub client_count: fn() -> usize,
+    /// A dedicated-server test: the host is not a game, so only side=remote commands can run.
+    pub dedicated: bool,
     /// When the game last answered or the outside check last passed; None: check first.
     last_alive: Option<Instant>,
     /// When the game last really answered (for the message).
@@ -185,6 +189,7 @@ impl Bridge {
             alive_check: || Ok(()),
             windows_check: |_| Ok(()),
             client_count: || 0,
+            dedicated: false,
             last_alive: None,
             last_answer: None,
             side_re: Regex::new(r"(\S+: )?(\w+) is not available in (client|server) script").unwrap(),
@@ -240,6 +245,10 @@ impl Bridge {
             lua_str(&c.side, &mut s);
             if let Some(p) = c.client {
                 let _ = write!(s, ",client={p}");
+            }
+            if !c.client_not.is_empty() {
+                let ids: Vec<String> = c.client_not.iter().map(|p| p.to_string()).collect();
+                let _ = write!(s, ",client_not={{{}}}", ids.join(","));
             }
             let _ = write!(s, ",wait_scene={},args=", c.wait_scene);
             if c.args.is_object() {
@@ -385,12 +394,20 @@ impl Bridge {
         }
         // A remote command needs the joined client's game: when its window is gone (it crashed
         // or left), say so now instead of after the response timeout.
+        if self.dedicated {
+            if let Some(c) = cmds.iter().find(|c| c.side != "remote") {
+                return Err(format!(
+                    "a dedicated-server test is running: its host is not a game, so side={} has nothing to run in. Use side=remote (with client: <player id> when there are several clients). Nothing was sent.",
+                    c.side
+                ));
+            }
+        }
         if cmds.iter().any(|c| c.side == "remote") {
             if let Err(e) = (self.windows_check)(true) {
                 return Err(format!("{e}. Nothing was sent."));
             }
             let n = (self.client_count)();
-            if n > 1 && cmds.iter().any(|c| c.side == "remote" && c.client.is_none()) {
+            if n > 1 && cmds.iter().any(|c| c.side == "remote" && c.client.is_none() && c.client_not.is_empty()) {
                 return Err(format!(
                     "{n} multiplayer test clients are open: a side=remote command needs client: <player id> (mp_test_start / mp_test_join list them). Nothing was sent."
                 ));

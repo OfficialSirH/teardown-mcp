@@ -117,6 +117,29 @@ fn wide(s: &str) -> Vec<u16> {
 
 const TITLES: [&str; 3] = ["TD - Host", "TD - Client1", "Teardown"];
 
+/// A multiplayer test client's window: "TD - Client1" under the game's own test host, "TD -
+/// Client2", "TD - Client3", ... under a dedicated-server host (no "TD - Host" window then).
+pub fn is_client(title: &str) -> bool {
+    title.starts_with("TD - Client")
+}
+
+/// Every test client window.
+pub fn clients() -> Vec<Game> {
+    games(None).into_iter().filter(|g| is_client(&g.title)).collect()
+}
+
+/// Set while a dedicated-server test runs: test clients without a "TD - Host" window are then
+/// the games the bridge talks to.
+static DEDICATED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_dedicated(on: bool) {
+    DEDICATED.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn dedicated() -> bool {
+    DEDICATED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// A game window: its title, process id and handle.
 pub struct Game {
     pub title: String,
@@ -200,9 +223,12 @@ fn exe_name(pid: u32) -> String {
 /// Cheap (window lookup only), so a closed or hung game is reported at once instead of after
 /// the bridge's response timeout.
 pub fn alive_check() -> Result<(), String> {
-    let gs: Vec<Game> = games(None).into_iter().filter(|g| g.title != "TD - Client1").collect();
+    let mut gs: Vec<Game> = games(None).into_iter().filter(|g| !is_client(&g.title)).collect();
+    if gs.is_empty() && dedicated() {
+        gs = clients();
+    }
     let Some(g) = gs.first() else {
-        return Err(if games(Some("TD - Client1")).is_empty() {
+        return Err(if clients().is_empty() {
             "Teardown is not running: no game window (\"Teardown\" or the multiplayer test's \"TD - Host\") is open. Ask the user to start the game and load a level, or start a multiplayer test with mp_test_start".to_string()
         } else {
             "only the multiplayer test's client window (\"TD - Client1\") is open, no host: restart the test with mp_test_start and restart=true".to_string()
@@ -221,7 +247,7 @@ pub fn alive_check() -> Result<(), String> {
 /// windows that must answer still open? `remote`: the multiplayer test's client too. A window
 /// that closed is reported with its process's exit code when this server saw it running.
 pub fn windows_check(remote: bool) -> Result<(), String> {
-    if games(None).iter().all(|g| g.title == "TD - Client1") {
+    if !dedicated() && games(None).iter().all(|g| is_client(&g.title)) {
         return Err(match exit_of(&["TD - Host", "Teardown"]) {
             Some((title, pid, code)) => format!(
                 "the game window \"{title}\" (pid {pid}) has closed: exit code {code:#010x}{}",
@@ -230,16 +256,16 @@ pub fn windows_check(remote: bool) -> Result<(), String> {
             None => "no game window (\"TD - Host\" or \"Teardown\") is open".to_string(),
         });
     }
-    if remote && games(Some("TD - Client1")).is_empty() {
-        let why = match exit_of(&["TD - Client1"]) {
-            Some((_, pid, code)) => format!(
-                "the multiplayer test's client (\"TD - Client1\", pid {pid}) has exited with {code:#010x}{}",
+    if remote && clients().is_empty() {
+        let why = match exit_of(&["TD - Client*"]) {
+            Some((title, pid, code)) => format!(
+                "the multiplayer test's client (\"{title}\", pid {pid}) has exited with {code:#010x}{}",
                 meaning_suffix(code)
             ),
-            None => "the multiplayer test's client window (\"TD - Client1\") is not open".to_string(),
+            None => "no multiplayer test client window (\"TD - Client...\") is open".to_string(),
         };
         return Err(format!(
-            "{why}, so side=remote has no game to run in. read_log with file log_1.txt shows the client's log, crash_report the game's own crash report if it wrote one; mp_test_join starts a new client (the host keeps running)"
+            "{why}, so side=remote has no game to run in. read_log with the client's log file (log_1.txt, ...; log_d1.txt, ... under a dedicated server) shows its log, crash_report the game's own crash report if it wrote one; mp_test_join (dedicated_join) starts a new client"
         ));
     }
     Ok(())
@@ -287,7 +313,8 @@ pub fn exit_text(code: u32) -> String {
 fn exit_of_now(titles: &[&str]) -> Option<(String, u32, u32)> {
     let seen = SEEN.lock().unwrap();
     seen.iter()
-        .filter(|s| titles.contains(&s.title.as_str()))
+        // "X*" matches every title starting with X.
+        .filter(|s| titles.iter().any(|t| t.strip_suffix('*').map_or(s.title == *t, |p| s.title.starts_with(p))))
         .filter_map(|s| {
             let mut code = STILL_ACTIVE;
             unsafe { GetExitCodeProcess(s.handle as HANDLE, &mut code) };
@@ -311,7 +338,9 @@ pub fn games(only: Option<&str>) -> Vec<Game> {
     let mut out = Vec::new();
     for t in titles {
         for (hwnd, title) in &wins {
-            if title != t {
+            // Without a title, "TD - Client1" stands for every test client window.
+            let any_client = only.is_none_or(|_| pid_only.is_some()) && t == "TD - Client1" && is_client(title);
+            if title != t && !any_client {
                 continue;
             }
             let mut pid = 0;
@@ -323,8 +352,8 @@ pub fn games(only: Option<&str>) -> Vec<Game> {
             if !exe.to_lowercase().starts_with("teardown") {
                 continue;
             }
-            remember(pid, t, &exe);
-            out.push(Game { title: t.to_string(), pid, hwnd: *hwnd, exe });
+            remember(pid, title, &exe);
+            out.push(Game { title: title.clone(), pid, hwnd: *hwnd, exe });
         }
     }
     out

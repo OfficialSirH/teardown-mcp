@@ -16,10 +16,18 @@ pub struct Mark(HashMap<String, u64>);
 impl Mark {
     pub fn now(log_dir: &Path) -> Mark {
         let mut m = Mark::default();
-        for f in ["log.txt", "log_0.txt", "log_1.txt", "log_2.txt", "log_3.txt"] {
+        // Every log*.txt: the game's, each test window's (log_0, log_1, ...; log_d1, ... under a
+        // dedicated server).
+        let names = std::fs::read_dir(log_dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.starts_with("log") && n.ends_with(".txt"));
+        for f in names {
             // An open file's size, not the directory's (which lags for a file being written).
-            let len = std::fs::File::open(log_dir.join(f)).and_then(|f| f.metadata()).map(|m| m.len()).unwrap_or(0);
-            m.0.insert(f.into(), len);
+            let len = std::fs::File::open(log_dir.join(&f)).and_then(|f| f.metadata()).map(|m| m.len()).unwrap_or(0);
+            m.0.insert(f, len);
         }
         m
     }

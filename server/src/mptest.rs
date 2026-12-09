@@ -312,6 +312,40 @@ pub fn start_client(game_dir: &Path, appdata: &Path, n: usize) -> Result<u32, St
     )
 }
 
+/// A dedicated-server test's client number `n`: its log file.
+pub fn dedicated_client_log(n: usize) -> String {
+    format!("log_d{n}.txt")
+}
+
+/// A test client for a dedicated-server host: it finds that host on its own. The window is put
+/// in quarter `n` of the screen (1..4) and titled "TD - Client<member>" by the game.
+pub fn start_dedicated_client(game_dir: &Path, appdata: &Path, n: usize) -> Result<u32, String> {
+    let quarter = ((n - 1) % 4 + 1).to_string();
+    spawn_exe(
+        game_dir,
+        ["-quarter_screen", &quarter, "-mod_test_client", "-logfile", &fwd(&appdata.join(dedicated_client_log(n)))]
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
+    )
+}
+
+/// Start a dedicated-server host program (`exe` with `args`, in `cwd`), its output (stdout and
+/// stderr) going to `log`.
+pub fn start_dedicated_host(exe: &Path, args: &[String], cwd: &Path, log: &Path) -> Result<std::process::Child, String> {
+    keep_stdio_private();
+    let out = std::fs::File::create(log).map_err(|e| format!("cannot create {}: {e}", log.display()))?;
+    let err = out.try_clone().map_err(|e| e.to_string())?;
+    Command::new(exe)
+        .args(args)
+        .current_dir(cwd)
+        .stdin(Stdio::null())
+        .stdout(Stdio::from(out))
+        .stderr(Stdio::from(err))
+        .spawn()
+        .map_err(|e| format!("cannot start {}: {e}", exe.display()))
+}
+
 /// Close one test window's process (the client, to make a player leave).
 pub fn kill_pid(pid: u32) {
     let _ = Command::new("taskkill")

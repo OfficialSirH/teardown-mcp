@@ -620,6 +620,11 @@ end
 -- Pump
 ---------------------------------------------------------------------------
 
+local function listHas(list, x)
+	for _, v in ipairs(list) do if v == x then return true end end
+	return false
+end
+
 local lastDone = -1
 local pendingReload = nil
 
@@ -677,7 +682,8 @@ local function pump(side, paused)
 		if cmd.id <= ack then
 			-- done already
 		elseif (side == "remote") ~= (cside == "remote")
-			or (side == "remote" and cmd.client and cmd.client ~= GetLocalPlayer()) then
+			or (side == "remote" and cmd.client and cmd.client ~= GetLocalPlayer())
+			or (side == "remote" and cmd.client_not and listHas(cmd.client_not, GetLocalPlayer())) then
 			-- Another game's command (or one for another joined client: with several clients
 			-- the server names the player whose game runs it). A joined client just looks past
 			-- it; the host steps over it so its own later commands are not held up.
