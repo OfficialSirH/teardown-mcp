@@ -575,6 +575,21 @@ teardown.exe, next to each other): `playerhurt`, `playerhit`, `playerdied`, `exp
   multiplayer test on villagordon): on all 24 vehicles the first value equals the `player`
   location and the second lies 0.3 to 0.9 m lower, on the seat. Use the second to put
   something where the driver sits.
+- **`GetLocationTransform` does not follow the location's body** (measured 2026-12-10, 2.3.0,
+  build 0x6b17ca5e, multiplayer test host, the playground buggy spawned at y 0.5): the
+  `player` and `exit` locations in the buggy's body, and the `seat` location of its rig, kept
+  the world positions they had at the spawn after the buggy settled 0.43 m lower and after
+  `SetBodyTransform` moved it 3 m. `GetRigLocationWorldTransform(rig, "seat")` did follow
+  (the seated player sat on it to 0.1 mm). For a point on a moving body, convert the location
+  into the body's frame while the body is still where it was spawned or loaded, or use
+  `GetVehicleDriverPos` with `GetVehicleTransform` for the player point.
+- **Leaving a vehicle** (`SetPlayerVehicle(0, p)` or the interact key; measured 2026-12-10,
+  same test): the player goes to the vehicle's `exit` location when no shape lies within
+  0.3 m of it, else to the first free spot found beside the vehicle (its -x side first, then
+  +x, -z, +z, then above), then drops onto the ground below; its velocity becomes the
+  vehicle's with y = 0. Both cases matched the engine's rule (read from its code) to 1.5 mm.
+  Seated, the player stands exactly on the seat rig's `seat` location, the eye 1.7 m above
+  it. A driver's left key (A) makes `GetVehicleSteering` positive.
 
 ### Tags the engine reads (measured 2026-11-21, 2.2.0, multiplayer test, MCP Playground)
 
