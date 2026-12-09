@@ -490,7 +490,7 @@
 0x19d820	NetSendUiSyncEnabled	same	guessed:msg-send: builds network message UI_SYNC_ENABLED (id 0x4d) and nothing else; may do more than send it
 0x19d910	NetSendUiState	same	guessed:msg-send: builds network message UI_STATE (id 0x4e) and nothing else; may do more than send it
 0x19dc40	NetSendUiCursorsState_194e40	same	guessed:msg-send: builds network message UI_CURSORS_STATE (id 0x4f) and nothing else; may do more than send it
-0x19de10	NetSendSpawnFire	changed (same prologue)	guessed:msg-send: builds network message SPAWN_FIRE (id 0x77) and nothing else; may do more than send it
+0x19de10	NetEffectsReplicatorReset	changed (same prologue)	read:code: sets up the effects replicator: clears its flags and starts the empty per-frame SPAWN_FIRE message at +0xa0 (was guessed NetSendSpawnFire; the fires are written by NetWriteFireRecord and sent by NetEffectsFlush)
 0x1a0400	SetGravityImpl	changed (same place)	guessed:lua-callee: the only engine function LuaSetGravity calls besides the Lua argument helpers
 0x1a0620	NetSendKillRocket	same	guessed:msg-send: builds network message KILL_ROCKET (id 0x7c) and nothing else; may do more than send it
 0x1a0790	NetSendEventPlayerHurt	same	guessed:msg-send: builds network message EVENT_PLAYER_HURT (id 0x7d) and nothing else; may do more than send it

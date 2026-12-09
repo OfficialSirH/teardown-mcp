@@ -165,6 +165,7 @@
 0x0e6c40	Scene::vf2	same (re-found: function table)	read:rtti: virtual slot 2 of Scene
 0x0e76d0	EntityMakeLocal	changed (same prologue)	read:code: takes an entity out of the networked table and writes ENTITY_MAKE_LOCAL on the host; last call of the ENTITY_MAKE_LOCAL case; Teardown-PhysX called it SceneShapesChanged
 0x0e7b00	PaintScene	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x0e7fa0	PaintApply	found	read:code: applies a paint spot to the shapes PaintScene found (type, radius and probability bytes, seed); on the host (role 1) with at least one shape it also sends APPLY_PAINT through NetSendApplyPaint
 0x0f1e70	Scene::quicksave	changed (same place)	read:fn-string: uses the string "Scene::quicksave"
 0x0f29c0	QueryRaycastRopeImpl	changed (same place)	guessed:lua-callee: the only engine function LuaQueryRaycastRope calls besides the Lua argument helpers; 6 other caller(s)
 0x0f2af0	QueryRaycastWaterImpl	changed (same place)	guessed:lua-callee: the only engine function LuaQueryRaycastWater calls besides the Lua argument helpers; 4 other caller(s)
@@ -345,11 +346,17 @@
 0x16b3d0	FileManagerWinPc::vf4	same	read:rtti: virtual slot 4 of FileManagerWinPc
 0x16b450	FileManagerWinPc::vf12	same	read:rtti: virtual slot 12 of FileManagerWinPc
 0x16b460	FileManagerWinPc::vf2	same	read:rtti: virtual slot 2 of FileManagerWinPc
+0x16c820	FireSpread	found	read:code: FireUpdate's host-only spread pass: from each fire with progress between 0.5/game.fire.spread and 0.7 and fewer than 2 children, a probe 0.4 m out (random direction + 0.8 x up); a new fire on wood or plastic within 0.2 m of it, none within 0.6 m; at most 4 a tick
 0x16cfd0	TJobManager::Z::QEAAXM::FireSystem::1update::VFirePositioningJob::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::Z::QEAAXM::FireSystem::?1??update::VFirePositioningJob::?$JobGroup
 0x16d090	FireSystem::vf0	same	read:rtti: virtual slot 0 of FireSystem
 0x16d680	QueryAabbFireCountImpl	same	guessed:lua-callee: the only engine function LuaQueryAabbFireCount calls besides the Lua argument helpers
 0x16d760	QueryClosestFireImpl	same	guessed:lua-callee: the only engine function LuaQueryClosestFire calls besides the Lua argument helpers
+0x16d890	FireClosestDistance	found	read:code: distance from a point to the closest fire (positions from the bodies' current transforms); the player update's fire damage uses it
+0x16dbb0	FireArrayReserve	found	read:code: grows an array of 0x48-byte fire records to the given capacity
+0x16dca0	FireAnyWithin	found	read:code: true when a fire lies within the given radius of a point; the explosive-tag pass uses it
 0x16ddb0	FireSystem::vf2	same	read:rtti: virtual slot 2 of FireSystem
+0x16df40	FireCheckRange	found	read:code: FireUpdate's per-fire checks over an index range (a job from 6 fires up): extinguishing particles within 0.4 m (age +0.1, no more spreading), water (put out), the shape still under the fire (else moved to a shape within 0.5 m, or put out)
+0x16e3c0	RemoveAabbFiresImpl	found	read:code: removes the fires whose world position is inside a box, edges included, and returns how many; LuaRemoveAabbFires and the REMOVE_AABB_FIRES handlers call it
 0x16e510	FireSystem::vf1	same	read:rtti: virtual slot 1 of FireSystem
 0x16e690	SpawnFireImpl	changed (same place)	guessed:lua-callee: the only engine function LuaSpawnFire calls besides the Lua argument helpers; 2 other caller(s)
 0x16eb60	FireUpdate	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -449,17 +456,23 @@
 0x190a40	NetSendUiSyncEnabled	same	guessed:msg-send: builds network message UI_SYNC_ENABLED (id 0x4d) and nothing else; may do more than send it
 0x190b30	NetSendUiState	same	guessed:msg-send: builds network message UI_STATE (id 0x4e) and nothing else; may do more than send it
 0x190e60	NetSendUiCursorsState_188050	same	guessed:msg-send: builds network message UI_CURSORS_STATE (id 0x4f) and nothing else; may do more than send it
-0x191030	NetSendSpawnFire	changed (same prologue)	guessed:msg-send: builds network message SPAWN_FIRE (id 0x77) and nothing else; may do more than send it
+0x191030	NetEffectsReplicatorReset	changed (same prologue)	read:code: sets up the effects replicator: clears its flags and starts the empty per-frame SPAWN_FIRE message at +0xa0 (was guessed NetSendSpawnFire; the fires are written by NetWriteFireRecord and sent by NetEffectsFlush)
+0x1910c0	NetSendEffectsToJoiner	found	read:code: at a join: one SPAWN_FIRE with every fire on a shape with a handle >= 0, SPAWN_ROCKET per rocket, TIMESCALE, GRAVITY; to the given member, or to all when none
+0x192af0	NetOnRemoveAabbFires	found	read:code: reads REMOVE_AABB_FIRES' box (two float vectors) and removes the fires in it (RemoveAabbFiresImpl)
 0x193620	SetGravityImpl	changed (same place)	guessed:lua-callee: the only engine function LuaSetGravity calls besides the Lua argument helpers
 0x193840	NetSendKillRocket	same	guessed:msg-send: builds network message KILL_ROCKET (id 0x7c) and nothing else; may do more than send it
 0x1939b0	NetSendEventPlayerHurt	same	guessed:msg-send: builds network message EVENT_PLAYER_HURT (id 0x7d) and nothing else; may do more than send it
 0x193ca0	NetSendRemoveAabbFires	changed (same prologue)	guessed:msg-send: builds network message REMOVE_AABB_FIRES (id 0x78) and nothing else; may do more than send it
 0x193d10	NetSendShootShotgun	changed (re-found: references)	guessed:msg-send: builds network message SHOOT_SHOTGUN (id 0x7a) and nothing else; may do more than send it
+0x193e90	NetQueueSpawnFire	found	read:code: adds a new fire to the per-frame SPAWN_FIRE message when its shape handle is >= 0 and marks the message for sending; SpawnFireImpl and FireUpdate call it
+0x194540	NetEffectsFlush	found	read:code: once a frame: when fires were queued, ends the SPAWN_FIRE list with a 0 handle, sends it to everyone and starts a new one; then the other queued effect messages
+0x194600	NetWriteFireRecord	found	read:code: writes one fire to a SPAWN_FIRE message: shape handle, point in the body's frame, life and age (0..10 in thousandths), scorched and holed bits, spread count
 0x1967b0	GameInput::vf0	same	read:rtti: virtual slot 0 of GameInput
 0x196b50	GameInput::vf1	same	read:rtti: virtual slot 1 of GameInput
 0x197300	GetKeyByActionImpl	same	guessed:lua-callee: the only engine function LuaGetKeyByAction calls besides the Lua argument helpers; 13 other caller(s)
 0x19b0f0	AddHeatImpl	same	guessed:lua-callee: the only engine function LuaAddHeat calls besides the Lua argument helpers; 1 other caller(s)
 0x19b6f0	QueryShotImpl	changed (same place)	guessed:lua-callee: the only engine function LuaQueryShot calls besides the Lua argument helpers; 5 other caller(s)
+0x1a0b20	ExplosiveTagUpdate	found	read:code: host only (role 1): shapes tagged explosive whose box centre has a fire within 0.3 + 0.015 x (voxel counts summed) m heat up; past 3 the body explodes with the tag's strength and the tag is removed
 0x1a9fb0	FrustumCulling::CullLightJob::vf0	changed (same place)	read:rtti: virtual slot 0 of FrustumCulling::CullLightJob
 0x1a9ff0	FrustumCulling::CullShapeJob::vf0	changed (same place)	read:rtti: virtual slot 0 of FrustumCulling::CullShapeJob
 0x1aab90	FrustumCulling::CullLightJob::vf1	same	read:rtti: virtual slot 1 of FrustumCulling::CullLightJob
@@ -558,6 +571,7 @@
 0x41c210	NetSendExplosion	same	guessed:msg-send: builds network message EXPLOSION (id 0x25) and nothing else; may do more than send it
 0x41c3c0	NetSendDeterministicFrameBatch	same	guessed:msg-send: builds network message DETERMINISTIC_FRAME_BATCH (id 0x14) and nothing else; may do more than send it
 0x41c560	NetSendAnimatorMakeragdoll	same	guessed:msg-send: builds network message ANIMATOR_MAKERAGDOLL (id 0x41) and nothing else; may do more than send it
+0x41c740	NetSendApplyPaint	found	read:code: builds APPLY_PAINT (0x26): the shapes (handle and fixed-point position each), paint type, radius and probability bytes, seed; called from PaintApply
 0x41c940	NetSendRemoveTag_413240	same	guessed:msg-send: builds network message REMOVE_TAG (id 0x3f) and nothing else; may do more than send it
 0x41c9c0	NetSendReparentLight	same	guessed:msg-send: builds network message REPARENT_LIGHT (id 0x3c) and nothing else; may do more than send it
 0x41ca40	NetSendShapeResize	same	guessed:msg-send: builds network message SHAPE_RESIZE (id 0x2a) and nothing else; may do more than send it
@@ -1452,6 +1466,7 @@
 0x5069f0	ParseError::vf1	same	read:rtti: virtual slot 1 of ParseError
 0x506a10	SeedFromTime	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x506a30	RandomInt	same	read:code: a random integer helper (one call into the generator); was guessed as SpawnParticleImpl because LuaSpawnParticle calls it
+0x506a90	RandomFloat	found	read:code: a + (b - a) x rand() / 32766 for the two float arguments (the C library's rand)
 0x506c90	EngineAlloc	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x506d20	EngineFree	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x5072b0	TMemoryStream::vf0_sub32	same	read:rtti: virtual slot 0 of TMemoryStream (+32 subobject)
@@ -1805,6 +1820,7 @@
 0x5def40	TPngDecoder::vf1	same	read:rtti: virtual slot 1 of TPngDecoder
 0x5df1f0	TPngEncoder::vf1	same	read:rtti: virtual slot 1 of TPngEncoder
 0x5e8fb0	TShaderCode::vf1	same	read:rtti: virtual slot 1 of TShaderCode
+0x5f6cc0	RandomDirection	found	read:code: a random vector in the cube -1..1 on each axis (RandomFloat), normalized and scaled by the given length
 0x5f8164	TTcpSocket::vf0_sub32	same	read:rtti: virtual slot 0 of TTcpSocket (+32 subobject)
 0x5f8170	TTcpSocket::vf0	same	read:rtti: virtual slot 0 of TTcpSocket
 0x5f8440	TTcpSocket::vf2	same	read:rtti: virtual slot 2 of TTcpSocket

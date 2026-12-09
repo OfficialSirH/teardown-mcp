@@ -178,7 +178,8 @@ is `BroadPhaseJob::vf1`, ...). Seven Teardown-PhysX or guessed names turned out 
 (2026-12-07; the old name is in each line's note): `SetBodyDynamicImpl` (was `SplitBodyOp`),
 `EntityMakeLocal` (`SceneShapesChanged`), `WakeBodiesInBox` / `WakeBodyInBox` (`PhysicsBodiesUpdate` /
 `PhysicsBodyUpdate`), `VoxRebuildOpenFaces` / `VoxRebuildOpenFacesPart` (`BreakIslands` / `Destr_de30`),
-`RandomInt` (`SpawnParticleImpl`). Names are not
+`RandomInt` (`SpawnParticleImpl`). On 2026-12-09 `NetEffectsReplicatorReset` (was `NetSendSpawnFire`: it
+only starts the empty per-frame SPAWN_FIRE message) in all four tables. Names are not
 verified at run time.
 
 ## The skill
