@@ -1298,6 +1298,13 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   in every `server.tick`.
 - `DisablePlayerInput(p)` plus `SetPlayerHidden(p)` in every `server.tick` freeze and hide a
   player; that player's own client can still read `InputDown` / `InputPressed`.
+- **`DisablePlayer(p)` lasts until the next rendered frame:** the engine clears it once per
+  frame (with two neighbouring player flags), after every player's frame update (where held
+  tools fire) and before the level scripts' `tick`. A disabled player is never hit by shots.
+  Call it in every `server.tick`. A call made only in `server.update` is lost in frames with no
+  physics step (above 60 frames a second), and the tools then fire at a player who is not
+  disabled. (Read in teardown_modtest.exe 0x6b17ca5e, 2026-12-09: the order of the calls in the
+  frame update. Not verified in a running game.)
 - Players in version 2 have a visible body, also in vehicle seats: version 1 tricks that faked
   a player model now show doubles.
 - `PauseMenuButton(title, true)` is the single primary mod button below "Main menu", shared by
