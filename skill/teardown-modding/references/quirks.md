@@ -568,6 +568,13 @@ teardown.exe, next to each other): `playerhurt`, `playerhit`, `playerdied`, `exp
   before every ray. (`QueryRejectBodies(list)` takes a list, too.)
 - `GetVehicleParams(v)` returned exactly `acceleration`, `antiroll`, `antispin`, `damping`,
   `difflock`, `friction`, `spring`, `steerassist`, `strength`, `topspeed` (2026-11-21).
+- **`GetVehicleDriverPos(v)` returns two vectors**, both in the vehicle's frame (the official
+  entry shows one): first the `player` location as placed, then the seat point the engine
+  finds below it when the vehicle is created (short rays down onto the vehicle's own shapes,
+  0.015 m or more towards the vehicle's +z). Measured 2026-12-09 (2.3.0, build 0x6b17ca5e,
+  multiplayer test on villagordon): on all 24 vehicles the first value equals the `player`
+  location and the second lies 0.3 to 0.9 m lower, on the seat. Use the second to put
+  something where the driver sits.
 
 ### Tags the engine reads (measured 2026-11-21, 2.2.0, multiplayer test, MCP Playground)
 
