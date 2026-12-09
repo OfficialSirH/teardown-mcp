@@ -189,12 +189,14 @@
 0x0e07a0	ClearPlayerRigImpl	same	guessed:lua-callee: the only engine function LuaClearPlayerRig calls besides the Lua argument helpers
 0x0e0810	QueryClosestPointImpl	same	guessed:lua-callee: the only engine function LuaQueryClosestPoint calls besides the Lua argument helpers; 15 other caller(s)
 0x0e0f20	IsPointInBoundariesImpl	changed (same place)	guessed:lua-callee: the only engine function LuaIsPointInBoundaries calls besides the Lua argument helpers
+0x0e1510	MaterialFromName	found	read:code: material name -> material number by its place in the name list (an unknown name gives 0, none)
 0x0e4670	ScenePointInWater	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0e4750	QueryFilterAcceptsShape	found	read:code: true when a shape passes a query filter: a layer bit (+0xc8) in the include mask, every required bit, no excluded bit, its collision byte (+0xca) in the mask, shape and body not rejected
 0x0e6c40	Scene::vf2	same (re-found: function table)	read:rtti: virtual slot 2 of Scene
 0x0e76d0	EntityMakeLocal	changed (same prologue)	read:code: takes an entity out of the networked table and writes ENTITY_MAKE_LOCAL on the host; last call of the ENTITY_MAKE_LOCAL case; Teardown-PhysX called it SceneShapesChanged
 0x0e7b00	PaintScene	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0e7fa0	PaintApply	found	read:code: applies a paint spot to the shapes PaintScene found (type, radius and probability bytes, seed); on the host (role 1) with at least one shape it also sends APPLY_PAINT through NetSendApplyPaint
+0x0e9460	SceneLoadXmlElements	found	read:code: the scene loader's element walk for a level or a spawn (vox, voxbox, compound and the rest); reads <vox> attributes by number (VoxAttrName) and loads the file with VoxLoadFile
 0x0f1e70	Scene::quicksave	changed (same place)	read:fn-string: uses the string "Scene::quicksave"
 0x0f29c0	QueryRaycastRopeImpl	changed (same place)	guessed:lua-callee: the only engine function LuaQueryRaycastRope calls besides the Lua argument helpers; 6 other caller(s)
 0x0f2af0	QueryRaycastWaterImpl	changed (same place)	guessed:lua-callee: the only engine function LuaQueryRaycastWater calls besides the Lua argument helpers; 4 other caller(s)
@@ -224,6 +226,7 @@
 0x114c70	VoxBoundsScan	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x1150a0	VoxRegionUpdate	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x115320	VoxRegionFinish	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x11a7e0	VoxLoadFile	found	read:code: loads the objects of a .vox file as volumes (object, layer, scale, mirror); a $TINT layer changes how layer is used
 0x11cd90	AchievementManager::vf6	same (re-found: function table)	read:rtti: virtual slot 6 of AchievementManager; also in AchievementManagerNull
 0x11cda0	AchievementManager::vf8	same (re-found: function table)	read:rtti: virtual slot 8 of AchievementManager; also in AchievementManagerNull
 0x11cdb0	AchievementManager::vf9	same (re-found: function table)	read:rtti: virtual slot 9 of AchievementManager; also in AchievementManagerNull
@@ -370,6 +373,7 @@
 0x162d60	Entity::vf2	same	read:rtti: virtual slot 2 of Entity
 0x162d70	EntityApplyTagFlags	found	read:code: the flag part of setting a tag: unbreakable, breakall, autobreak, inherittags, nocull, nonav, invisible (also clears shape flag 0x20), noquery (shape flag 0x200), noshadow; also used by the level loader
 0x162f30	SetTagImpl	same	guessed:lua-callee: the only engine function LuaSetTag calls besides the Lua argument helpers; 1 other caller(s)
+0x167f30	VoxAttrName	found	read:code: <vox> attribute number -> name: file, object, layer, scale, color, material, pbr, mirrorx, mirrory, mirrorz
 0x169fe0	SetEnvironmentDefaultImpl	same	guessed:lua-callee: the only engine function LuaSetEnvironmentDefault calls besides the Lua argument helpers; 3 other caller(s)
 0x16b040	FileManager::WriteJob::vf0	same	read:rtti: virtual slot 0 of FileManager::WriteJob
 0x16b080	FileManager::vf8	same	read:rtti: virtual slot 8 of FileManager; also in FileManagerWinPc
