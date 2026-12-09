@@ -246,6 +246,7 @@
 0x11d370	AchievementManager::vf11	same (re-found: function table)	read:rtti: virtual slot 11 of AchievementManager; also in AchievementManagerNull
 0x1253c0	Animator::vf0	same	read:rtti: virtual slot 0 of Animator
 0x125820	SpawnedJointsStateSync	same	guessed:msg-case: last of the functions the case for network message SPAWNED_JOINTS_STATE_SYNC (id 0x24) calls
+0x125b00	AnimatorAddPart	found	read:code: from SceneLoadXmlElements per <vox> below an animator: part record (density, strength, collide, tags bone / noproxyshape / selfcollide); a 0.1 m proxy copy for parts with smaller voxels
 0x125e60	AnimatorBegblendgroup	same	guessed:msg-case: the one function the case for network message ANIMATOR_BEGBLENDGROUP (id 0x97) calls after reading it; also called elsewhere
 0x126440	CopyAnimatorStateImpl	same	guessed:lua-callee: the only engine function LuaCopyAnimatorState calls besides the Lua argument helpers
 0x126b80	AnimatorEndblendgroup	same	guessed:msg-case: the one function the case for network message ANIMATOR_ENDBLENDGROUP (id 0x98) calls after reading it; also called elsewhere
@@ -384,6 +385,7 @@
 0x162d60	Entity::vf2	same	read:rtti: virtual slot 2 of Entity
 0x162d70	EntityApplyTagFlags	found	read:code: the flag part of setting a tag: unbreakable, breakall, autobreak, inherittags, nocull, nonav, invisible (also clears shape flag 0x20), noquery (shape flag 0x200), noshadow; also used by the level loader
 0x162f30	SetTagImpl	same	guessed:lua-callee: the only engine function LuaSetTag calls besides the Lua argument helpers; 1 other caller(s)
+0x167df0	ShapeAttrName	found	read:code: shape attribute number -> name: density, strength, size, emissiveScale, localTransform, worldTransform, texture, blendtexture, collide, prop
 0x167f30	VoxAttrName	found	read:code: <vox> attribute number -> name: file, object, layer, scale, color, material, pbr, mirrorx, mirrory, mirrorz
 0x169fe0	SetEnvironmentDefaultImpl	same	guessed:lua-callee: the only engine function LuaSetEnvironmentDefault calls besides the Lua argument helpers; 3 other caller(s)
 0x16b040	FileManager::WriteJob::vf0	same	read:rtti: virtual slot 0 of FileManager::WriteJob
