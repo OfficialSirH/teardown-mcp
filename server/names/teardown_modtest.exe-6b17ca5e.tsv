@@ -5,6 +5,7 @@
 0x02e2c0	BodyUpdateShapes	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x02e870	SplitNewBodyUpdate	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x02eb50	BodyUpdateMassProps	changed (same prologue)	read:code: recomputes a body's mass, centre and inertia from its shapes and marks its shapes small (all at most 7x7x7 and 50 voxels) or large
+0x02f060	BodyWorldBounds	found	read:code: the union of the world boxes (shape +0xa4) of a body's child shapes; the sleep test's box
 0x02f100	GetBodyClosestPointImpl	changed (same prologue)	guessed:lua-callee: the only engine function LuaGetBodyClosestPoint calls besides the Lua argument helpers; 2 other caller(s)
 0x02f530	GetBodyVelocityAtPosImpl	changed (re-found: references)	guessed:lua-callee: the only engine function LuaGetBodyVelocityAtPos calls besides the Lua argument helpers; 10 other caller(s)
 0x02f780	BodyHasOneShape	same	read:code: true when exactly one child of the body is a shape; the body split skips such bodies
@@ -35,7 +36,9 @@
 0x079ca0	SceneLoadingThread::vf1	same	read:rtti: virtual slot 1 of SceneLoadingThread
 0x07a6e0	StateSwitch	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x07afa0	StartLevel	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x07b520	GameFrameUpdate	found	read:code: once per rendered frame, before the tick loop: per-player frame updates, then the scene's frame update
 0x07cee0	GameTick	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x07de90	GameRunTicks	found	read:code: the tick loop: while the accumulator (game +0x214) is at least the tick dt (game +0x200), GameTick and subtract; stores the remainder fraction at game +0x21c
 0x08a890	TJobManager::FrustumCulling::VCullLightJob::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::FrustumCulling::VCullLightJob::?$JobGroup
 0x08a910	TJobManager::FrustumCulling::VCullShapeJob::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::FrustumCulling::VCullShapeJob::?$JobGroup
 0x08a990	TJobManager::Joint::VFillSegmentDataJob::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::Joint::VFillSegmentDataJob::?$JobGroup
@@ -174,6 +177,7 @@
 0x0f72e0	ScriptDisable	same	guessed:msg-case: last of the functions the case for network message SCRIPT_DISABLE (id 0x75) calls
 0x0f7330	ShapeLocalTransform	same	guessed:msg-case: the one function the case for network message SHAPE_LOCAL_TRANSFORM (id 0x28) calls after reading it; also called elsewhere
 0x0f7450	ClearShape	same	guessed:msg-case: the one function the case for network message CLEAR_SHAPE (id 0x31) calls after reading it; also called elsewhere
+0x0f9820	SceneFrameUpdate	found	read:code: the scene's per-frame update; among other things copies every body's transform (+0x40) to its sleep reference (+0x5c)
 0x0fb280	SceneUpdate	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0fe6b0	SoundLoadTask::vf0	same	read:rtti: virtual slot 0 of SoundLoadTask
 0x0fe710	TAudioEffect::vf0	same	read:rtti: virtual slot 0 of TAudioEffect
@@ -1832,6 +1836,8 @@
 0x5fb5e0	TSolver::TSolverJob::vf0	same	read:rtti: virtual slot 0 of TSolver::TSolverJob
 0x5fbbd0	JobSolver	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x5fc190	SolverIslands	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x5fd2b0	SolverIslandBodies	found	read:code: appends the engine bodies of one solver island to a list (solver body +0xb0)
+0x5fd3c0	SolverIslandCount	found	read:code: the number of solver islands (solver +0x88410)
 0x5ffd20	SolverAddBody	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x603210	Lua51_os_execute	same	read:lua-lib: Lua 5.1 library function os.execute (from its luaL_Reg table)
 0x603280	Lua51_os_remove	same	read:lua-lib: Lua 5.1 library function os.remove (from its luaL_Reg table)
