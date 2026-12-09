@@ -129,6 +129,7 @@
 0x0c29f0	PlayerGrabThrow	changed (same prologue)	guessed:msg-case: the one function the case for network message PLAYER_GRAB_THROW (id 0x58) calls after reading it; also called elsewhere
 0x0c2a70	SplitIslands	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0c2b70	PlayerShotHitTest	found	guessed:code: one player against a shot ray for QueryShotImpl: -1 (no hit) when the player's byte +0x768 is set, else hands over to 0x44b670 with the player's +0x2e18 object; the test itself not read
+0x0c3600	PlayerIsLocal	found	read:code: true when the player is the game's local player (players[game +0x168])
 0x0c3620	PlayerIsThirdPerson	found	read:code: the local player's byte +0x2cb6, any other player's +0x2cb7 (copied from the last bit of its INPUT)
 0x0c4e00	PlayerPhysicsUpdate	changed (same prologue)	guessed:code: called from PhysicsUpdate; runs the own-player correction and impact damage (DAMAGE_CAUSE_IMPACT)
 0x0c5570	PlayerConstraints	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -198,6 +199,7 @@
 0x0f29c0	QueryRaycastRopeImpl	changed (same place)	guessed:lua-callee: the only engine function LuaQueryRaycastRope calls besides the Lua argument helpers; 6 other caller(s)
 0x0f2af0	QueryRaycastWaterImpl	changed (same place)	guessed:lua-callee: the only engine function LuaQueryRaycastWater calls besides the Lua argument helpers; 4 other caller(s)
 0x0f4ac0	SceneMergeChangedBoxes	found	guessed:code: a job that merges the scene's queued changed boxes (+0xc8) into the list at +0xd8 and empties the queue; who uses the merged list was not read
+0x0f5af0	SaveWriteTdbin	found	read:code: writes a save stream: "TDBIN" header and version "2.3.0", the scene through its virtual slot 1, scene +0xa70, the registry's savegame and options subtrees; called by Scene::quicksave
 0x0f66d0	Scene::vf1	changed (same prologue)	read:rtti: virtual slot 1 of Scene
 0x0f72e0	ScriptDisable	same	guessed:msg-case: last of the functions the case for network message SCRIPT_DISABLE (id 0x75) calls
 0x0f7330	ShapeLocalTransform	same	guessed:msg-case: the one function the case for network message SHAPE_LOCAL_TRANSFORM (id 0x28) calls after reading it; also called elsewhere
@@ -416,7 +418,7 @@
 0x178830	ModSyncClientUpdate	changed (same prologue)	read:code: client per frame during mod sync: asks the mod manager per listed mod, sets loading.sync_progress, sends MOD_SYNC_MEMBER_PROGRESS and at the end MOD_SYNC_RESULT
 0x1790d0	NetDispatchPlayerIdMsgs	same (re-found: references)	read:code: switch for REQUEST_KILL_CLIENTS..SET_ACTIVE_PLAYER_ID (0x86-0x8c)
 0x179c20	PlayerApplyInputSlot	changed (re-found: references)	read:prior-session: gives a remote player its slot: frame number, view, keys and their events
-0x17a430	NetApplyRemoteInputs	changed (same prologue)	read:prior-session: each tick: every remote player gets its input slot, then the player update runs (calls PlayerApplyInputSlot)
+0x17a430	NetApplyRemoteInputs	changed (same prologue)	read:code: once per rendered frame from GameFrameUpdate, on host and clients: every player but the local one gets its input slot (PlayerApplyInputSlot), then the slot's one-frame events are cleared
 0x17a5e0	NetOnInput	changed (re-found: references, and its third call is InputSlotMerge)	read:prior-session: host: a client's INPUT read into a temporary, merged into that member's slot, then passed on to the other members (player-physics.md in the dedicated server repo)
 0x17a730	InputSlotMerge	same (re-found: caller's call order)	read:prior-session: merges one INPUT into the member's slot: newest frame, view, orientation, sway, key down bits; pressed/released or-ed in (leaf function)
 0x17b300	InputSlotClearEvents	changed (re-found: caller's call order; field offsets moved by 0xc)	read:prior-session: after the tick, clears the slot's pressed/released events and keeps down (leaf function)
