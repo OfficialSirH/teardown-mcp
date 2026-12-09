@@ -394,7 +394,7 @@
 0x179780	ModSyncClientUpdate	changed (same place)	read:code: client per frame during mod sync: asks the mod manager per listed mod, sets loading.sync_progress, sends MOD_SYNC_MEMBER_PROGRESS and at the end MOD_SYNC_RESULT
 0x17a020	NetDispatchPlayerIdMsgs	changed (same place)	read:code: switch for REQUEST_KILL_CLIENTS..SET_ACTIVE_PLAYER_ID (0x86-0x8c)
 0x17ab50	PlayerApplyInputSlot	same	read:prior-session: gives a remote player its slot: frame number, view, keys and their events
-0x17b2e0	NetApplyRemoteInputs	same	read:prior-session: each tick: every remote player gets its input slot, then the player update runs (calls PlayerApplyInputSlot)
+0x17b2e0	NetApplyRemoteInputs	same	read:code: once per rendered frame from the game's frame update (read in teardown_modtest.exe 0x6afda615 and 0x6b17ca5e), on host and clients: every player but the local one gets its input slot (PlayerApplyInputSlot), then the slot's one-frame events are cleared
 0x17b490	NetOnInput	found	read:msg-switch: handles network message INPUT (id 0x51); the dispatch switch tail-jumps here
 0x17b5c0	InputSlotMerge	same	read:prior-session: merges one INPUT into the member's slot: newest frame, view, orientation, sway, key down bits; pressed/released or-ed in (leaf function)
 0x17c0e0	InputSlotClearEvents	same	read:prior-session: after the tick, clears the slot's pressed/released events and keeps down (leaf function)
