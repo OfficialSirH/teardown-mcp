@@ -229,10 +229,14 @@
 0x107ca0	SoundloopSetProgress	same	guessed:msg-case: the one function the case for network message SOUNDLOOP_SET_PROGRESS (id 0x68) calls after reading it; also called elsewhere
 0x10e600	VoxWholeA	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x10e950	VoxelGridMarkBricksDirty	found	read:code: marks the grid's brick data (+0x30, sized to the grid rounded up to 4 on each axis) for a rebuild: +0x38 = 1, and +0x39 = 1 when that size no longer matches; an empty grid frees it
-0x10e9e0	VoxelGridRebuildRows	found	read:code: reallocates the grid's row table at +0x60 (2 bytes per row, (height + 1) x depth rows) and fills it (0x10f170), frees the data at +0x18 and zeroes +0x5c; the rest not read
+0x10e9e0	VoxelGridRebuildRows	found	read:code: rebuilds a grid's derived data: the row table (+0x60, via 0x10f170), the open-face bytes (+0x18: 0x80 for a voxel whose palette material is not unphysical, plus a bit per face open to empty, unphysical or outside), the voxel count (+0x5c) and the most used index (+0x58)
 0x10edc0	VoxWholeB	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x10ef20	VoxelGridRefillRowTable	found	read:code: refills the whole row table (all z layers) through VoxelGridFillRowTable
+0x10f170	VoxelGridFillRowTable	found	read:code: per z layer in a range: empty rows from the bottom and the top (at most 255), then per row between them empty voxels from each x end (at most 255)
 0x111a10	VoxelGridIsEmpty	found	read:code: true when the grid size x*y*z is 0
+0x113560	VoxelGridMarkSolidBox	found	read:code: in a box: open-face byte 0x80 for each voxel whose palette material is not unphysical (14), else 0
 0x114c70	VoxBoundsScan	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x114f00	VoxelGridOpenFacesBox	found	read:code: in a box: adds the open-face bits to each byte with the top bit (face open toward a voxel without it or the grid edge)
 0x1150a0	VoxRegionUpdate	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x115320	VoxRegionFinish	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x115400	VolumeResize	found	read:code: (volume, out offset, x0, y0, z0, x1, y1, z1): new grid of that box, old voxels copied at index - minimum
@@ -311,7 +315,8 @@
 0x14c910	BreakageDriver	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x14d460	SplitEntryFinish	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x14d910	VoxRebuildOpenFacesPart	same	read:code: rebuilds derived voxel data like VoxRebuildOpenFaces (which of the two does which part was not told apart); Teardown-PhysX name was Destr_de30
-0x14df50	VoxRebuildOpenFaces	same	read:code: rebuilds a shape's derived voxel data (the open-face grid the contact code reads) after destruction; Teardown-PhysX called it BreakIslands; not told apart from VoxRebuildOpenFacesPart
+0x14dab0	DestrHoleChangedBox	found	read:code: per shape of a hole: the hole sphere in the shape's frame grown by 0.1 m, in voxels, clamped, merged into the shape record's changed box (+0x34..+0x48)
+0x14df50	VoxRebuildOpenFaces	same	read:code: after holes, per changed shape: refills the row table, then the solid bits and open faces in its changed box (VoxelGridMarkSolidBox, VoxelGridOpenFacesBox); at 4096 voxels or more in all the work goes to BreakIslandsMT; Teardown-PhysX called it BreakIslands
 0x14e1f0	BreakIslandsMT	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x14ee80	SplitWait	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x14f160	CameraPath::vf0	same	read:rtti: virtual slot 0 of CameraPath
