@@ -123,6 +123,7 @@
 0x0c27c0	PlayerGrab	changed (re-found: references)	guessed:msg-case: the one function the case for network message PLAYER_GRAB (id 0x57) calls after reading it; also called elsewhere
 0x0c29f0	PlayerGrabThrow	changed (same prologue)	guessed:msg-case: the one function the case for network message PLAYER_GRAB_THROW (id 0x58) calls after reading it; also called elsewhere
 0x0c2a70	SplitIslands	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x0c2b70	PlayerShotHitTest	found	guessed:code: one player against a shot ray for QueryShotImpl: -1 (no hit) when the player's byte +0x768 is set, else hands over to 0x44b670 with the player's +0x2e18 object; the test itself not read
 0x0c4e00	PlayerPhysicsUpdate	changed (same prologue)	guessed:code: called from PhysicsUpdate; runs the own-player correction and impact damage (DAMAGE_CAUSE_IMPACT)
 0x0c5570	PlayerConstraints	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0c9170	PlayerReleaseGrab	changed (same prologue)	guessed:msg-case: the one function the case for network message PLAYER_RELEASE_GRAB (id 0x59) calls after reading it; also called elsewhere
@@ -478,6 +479,7 @@
 0x193620	SetGravityImpl	changed (same place)	guessed:lua-callee: the only engine function LuaSetGravity calls besides the Lua argument helpers
 0x193840	NetSendKillRocket	same	guessed:msg-send: builds network message KILL_ROCKET (id 0x7c) and nothing else; may do more than send it
 0x1939b0	NetSendEventPlayerHurt	same	guessed:msg-send: builds network message EVENT_PLAYER_HURT (id 0x7d) and nothing else; may do more than send it
+0x193be0	NetSendProjectileTravel	found	guessed:msg-send: builds network message PROJECTILE_TRAVEL (id 0x80) and nothing else; called by GunShoot on the host when its caller asks for the tracer
 0x193ca0	NetSendRemoveAabbFires	changed (same prologue)	guessed:msg-send: builds network message REMOVE_AABB_FIRES (id 0x78) and nothing else; may do more than send it
 0x193d10	NetSendShootShotgun	changed (re-found: references)	guessed:msg-send: builds network message SHOOT_SHOTGUN (id 0x7a) and nothing else; may do more than send it
 0x193e90	NetQueueSpawnFire	found	read:code: adds a new fire to the per-frame SPAWN_FIRE message when its shape handle is >= 0 and marks the message for sending; SpawnFireImpl and FireUpdate call it
@@ -488,6 +490,10 @@
 0x197300	GetKeyByActionImpl	same	guessed:lua-callee: the only engine function LuaGetKeyByAction calls besides the Lua argument helpers; 13 other caller(s)
 0x19b0f0	AddHeatImpl	same	guessed:lua-callee: the only engine function LuaAddHeat calls besides the Lua argument helpers; 1 other caller(s)
 0x19b6f0	QueryShotImpl	changed (same place)	guessed:lua-callee: the only engine function LuaQueryShot calls besides the Lua argument helpers; 5 other caller(s)
+0x19c720	GunShoot	found	read:code: the bullet routine of GunTool and Lua Shoot "bullet"/"gun": QueryShotImpl, water splash; host only: PROJECTILE_TRAVEL, player damage, push of a dynamic body hit (dir x 3000, 15 m/s), MakeHole(hit, soft, medium, 0) with impulse block {hit, dir x 1500, 15}
+0x19d120	RifleShoot	found	read:code: the rifle's shot: QueryShotImpl, then MakeHole with radii 0.4, 0.3, 0
+0x19ddd0	RocketShoot	found	guessed:caller: Lua Shoot's "rocket" case calls it; normalizes the direction, then 0x19be50 and 0x193ed0 (not read)
+0x19df60	ShotgunShoot	found	read:code: 24 pellets; seed byte RandomInt(0, 256) on the host, else from SHOOT_SHOTGUN; pellet i: Wang hash of seed + (i+1) x 0xdc769 gives the turn, i/24 the angle; hits push dir x 250, 10 m/s everywhere; host merges holes (0.7 x larger radius), one MakeHoleCore per 2 m cluster, then NetSendShootShotgun
 0x1a0b20	ExplosiveTagUpdate	found	read:code: host only (role 1): shapes tagged explosive whose box centre has a fire within 0.3 + 0.015 x (voxel counts summed) m heat up; past 3 the body explodes with the tag's strength and the tag is removed
 0x1a9fb0	FrustumCulling::CullLightJob::vf0	changed (same place)	read:rtti: virtual slot 0 of FrustumCulling::CullLightJob
 0x1a9ff0	FrustumCulling::CullShapeJob::vf0	changed (same place)	read:rtti: virtual slot 0 of FrustumCulling::CullShapeJob
