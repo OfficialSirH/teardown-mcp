@@ -205,6 +205,7 @@
 0x0e9460	SceneLoadXmlElements	found	read:code: the scene loader's element walk for a level or a spawn (vox, voxbox, compound and the rest); reads <vox> attributes by number (VoxAttrName) and loads the file with VoxLoadFile
 0x0f0b70	SceneBuildCollisionData	found	read:code: called near the end of SceneLoadLevel (after the snow pass) and by another loader (0xf1a20); runs CollisionDataTask jobs over the shapes (the place of mt 0xef160)
 0x0f1e70	Scene::quicksave	changed (same place)	read:fn-string: uses the string "Scene::quicksave"
+0x0f2450	SceneRaycast	found	read:code: the scene raycast LuaQueryRaycast, ToolAimRay, PlayerConstraints and the snow pass call: broadphase candidates, QueryFilterAcceptsShape, then ShapeRaycast per shape
 0x0f29c0	QueryRaycastRopeImpl	changed (same place)	guessed:lua-callee: the only engine function LuaQueryRaycastRope calls besides the Lua argument helpers; 6 other caller(s)
 0x0f2af0	QueryRaycastWaterImpl	changed (same place)	guessed:lua-callee: the only engine function LuaQueryRaycastWater calls besides the Lua argument helpers; 4 other caller(s)
 0x0f4ac0	SceneMergeChangedBoxes	found	guessed:code: a job that merges the scene's queued changed boxes (+0xc8) into the list at +0xd8 and empties the queue; who uses the merged list was not read
@@ -235,6 +236,7 @@
 0x10f170	VoxelGridFillRowTable	found	read:code: per z layer in a range: empty rows from the bottom and the top (at most 255), then per row between them empty voxels from each x end (at most 255)
 0x111a10	VoxelGridIsEmpty	found	read:code: true when the grid size x*y*z is 0
 0x113560	VoxelGridMarkSolidBox	found	read:code: in a box: open-face byte 0x80 for each voxel whose palette material is not unphysical (14), else 0
+0x1137b0	VoxelGridRaycast	found	read:code: marches a ray through a voxel grid; a voxel counts when its palette index is not 0 (and not above a cut from one argument); with the filter's transparent switch only voxels whose palette alpha is 1
 0x114c70	VoxBoundsScan	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x114f00	VoxelGridOpenFacesBox	found	read:code: in a box: adds the open-face bits to each byte with the top bit (face open toward a voxel without it or the grid edge)
 0x1150a0	VoxRegionUpdate	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -1540,6 +1542,7 @@
 0x4eba00	ShapeWorldTransform	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x4ebb80	ShapeInterpTransform	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x4ec2b0	Shape::vf3	changed (same place)	read:rtti: virtual slot 3 of Shape
+0x4ec4c0	ShapeRaycast	found	read:code: a ray into a shape's frame, VoxelGridRaycast, the hit back to world space
 0x4ec6a0	ShapeResize	same	guessed:msg-case: last of the functions the case for network message SHAPE_RESIZE (id 0x2a) calls
 0x4ec6b0	Shape::vf2	changed (same place)	read:rtti: virtual slot 2 of Shape
 0x4edef0	ExceptionHandleThread::vf0	changed (same place)	read:rtti: virtual slot 0 of ExceptionHandleThread
