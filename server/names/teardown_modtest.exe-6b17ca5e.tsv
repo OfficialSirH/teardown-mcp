@@ -97,6 +97,7 @@
 0x0afb70	Device::vf10	same	read:rtti: virtual slot 10 of Device
 0x0afc60	DefaultDevice::vf14	same	read:rtti: virtual slot 14 of DefaultDevice
 0x0afc70	Device::vf14	same	read:rtti: virtual slot 14 of Device
+0x0b1a10	PaletteRegister	found	read:code: copies a palette into the game's palette list, or returns the index of an equal one already there; used by vox loading, voxboxes, planks, voxscript Vox
 0x0b4410	TJobManager::VBroadPhaseJob::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::VBroadPhaseJob::?$JobGroup
 0x0b4490	TJobManager::VNearPhaseAddContactJob::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::VNearPhaseAddContactJob::?$JobGroup
 0x0b4510	TJobManager::VNearPhaseCollectJob::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::VNearPhaseCollectJob::?$JobGroup
@@ -971,11 +972,19 @@
 0x46a790	RocketTrailEffects	found	guessed:code: particles along the rocket's step (random sizes and directions, easing names); effects only
 0x46ac20	Promo::FolderSync::vf0	same	read:rtti: virtual slot 0 of Promo::FolderSync
 0x46c670	Promo::FolderSync::vf1	same	read:rtti: virtual slot 1 of Promo::FolderSync
+0x46f830	TextureDecodePng	found	read:code: decoder table slot 1: PNG through TPngDecoder, then ImageToRgba8
+0x46f960	TextureDecodeJpeg	found	read:code: decoder table slot 2: JPEG through TJpegDecoder, then ImageToRgba8
+0x46fa90	TextureDecodeDds	found	read:code: decoder table slot 3: the DDS reader; logs its own error text on failure
+0x46fcb0	TextureDecodeNone	found	read:code: decoder table slot 0: always fails (used for unknown extensions before the fallback)
+0x46ff80	ImageToRgba8	found	read:code: 1 byte g -> (g,g,g,255), 2 bytes (a,b) -> (a,b,0,255), 3 bytes -> (r,g,b,255); 4 kept
 0x4700d0	PathResolveLevel	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x470100	PathResolve	found	read:code: the file path resolver body: MOD/, LEVEL/, BUILT-IN/, CREATIVE/, LOCAL/, RAW:, otherwise data/<kind>/; a missing result goes to ModDataOverrideLookup
 0x470570	PathDataFolder	found	read:code: the string data (the game's data folder, relative)
 0x470660	PathInUserDocuments	found	read:code: the game's documents folder (Documents/Teardown) joined with a name: mods, movies, screenshots, creativemode
 0x470720	PathInLocalData	found	read:code: the game's local data folder (%LOCALAPPDATA%/Teardown) joined with a name: options.xml, log.txt, mods.xml, clipboard.xml
+0x471070	TextureLoadFile	found	read:code: wrapper passing the game's texture loader object to TextureLoad
+0x471090	TextureDecode	found	read:code: tries the decoder for the extension's kind, then every slot of the decoder table in order; logs 'Failed to load texture!'
+0x4711e0	TextureLoad	found	read:code: resolves the path (with the .tde variant), picks the decoder kind from the extension (.png 1, .jpg/.jpeg 2, .dds 3, else 0), decodes
 0x4715d0	GetRopePointPositionImpl	same	guessed:lua-callee: the only engine function LuaGetRopePointPosition calls besides the Lua argument helpers; 2 other caller(s)
 0x471610	RopeInit	same (re-found: references)	read:code: rope length = end distance + slack; 10 to 256 points (0.2 m apart, 0.4 m from 5 m) on the straight line; stores strength and maxstretch
 0x471a80	RopeSetSlack	changed (same prologue)	read:code: recomputes rope length and points from two end points and a slack
@@ -2266,6 +2275,16 @@
 0x688d20	VoxLabelFinish	changed (same place)	read:code: second pass of the full relabel: writes final labels and label boxes, in z slabs on several threads above 32,768 voxels
 0x689fb0	VoxFullRelabel	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x68a120	VoxRegionCcl	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x68b9e0	VoxscriptBox	found	read:code: voxscript Box (mt 0x6817f0 by size): sorts the corners, grows the open volume, draws each voxel
+0x68c790	VoxscriptGet	found	read:code: voxscript Get (mt 0x6825a0 by size)
+0x68d510	VoxscriptLine	found	read:code: voxscript Line (mt 0x683320, same offset as its neighbours): grows the volume, walks the grid
+0x68dd30	VoxscriptLoadImage	found	read:code: voxscript LoadImage (mt 0x683b50 by size): loads each path with TextureLoadFile, keeps the images
+0x68e600	VoxscriptSet	found	read:code: voxscript Set: grows the volume over x-1..x+1 and draws one voxel
+0x68e710	VoxscriptSphere	found	read:code: voxscript Sphere (mt 0x684530 by size): grows over x-R..x+R (end excluded), draws x-R..x+R
+0x68e9f0	VoxscriptVox	found	read:code: voxscript Vox (mt 0x684810 by size): finishes the open volume, makes a new 8x8x8 one, registers the palette, stores the piece
+0x68f0b0	VoxscriptGrowVolume	found	read:code: if a range (end excluded) does not fit, every axis becomes min(start, range start - 8) .. max(end, range end + 8); copies the voxels
+0x68f350	VoxscriptVolumeGet	found	read:code: the open volume's value at a voxel, 0 outside
+0x68ff60	VoxscriptDrawVoxel	found	read:code: writes one voxel with the current material or brush (brush lookup through its transform)
 0x691830	TJobManager::VBodyWaterTask::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::VBodyWaterTask::?$JobGroup
 0x6918b0	TJobManager::VShapeWaterTask::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::VShapeWaterTask::?$JobGroup
 0x691930	TJobManager::VWaterJobWrapper::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::VWaterJobWrapper::?$JobGroup
