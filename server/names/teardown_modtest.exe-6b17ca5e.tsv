@@ -546,6 +546,7 @@
 0x190e60	NetSendUiCursorsState_188050	same	guessed:msg-send: builds network message UI_CURSORS_STATE (id 0x4f) and nothing else; may do more than send it
 0x191030	NetEffectsReplicatorReset	changed (same prologue)	read:code: sets up the effects replicator: clears its flags and starts the empty per-frame SPAWN_FIRE message at +0xa0 (was guessed NetSendSpawnFire; the fires are written by NetWriteFireRecord and sent by NetEffectsFlush)
 0x1910c0	NetSendEffectsToJoiner	found	read:code: at a join: one SPAWN_FIRE with every fire on a shape with a handle >= 0, SPAWN_ROCKET per rocket, TIMESCALE, GRAVITY; to the given member, or to all when none
+0x191d20	NetDispatchFireEnvMsgs	found	read:code: switch for types 0x77-0x84 (SPAWN_FIRE to POST_PROCESSING, GRAVITY 0x81 among them), reached from the message router's range checks; old build mt 0x188f10 covered 0x77-0x85 with PLAYER_ORIENTATION
 0x192af0	NetOnRemoveAabbFires	found	read:code: reads REMOVE_AABB_FIRES' box (two float vectors) and removes the fires in it (RemoveAabbFiresImpl)
 0x192b50	NetOnShootShotgun	found	read:code: reads SHOOT_SHOTGUN (origin, direction, range, strength, spread, optional player, seed), then ShotgunShoot; the effects replicator's switch has the same reading inline (case at 0x191f30); how this copy is reached was not read
 0x193620	NetSendGravity	changed (same place)	read:code: writes and sends a GRAVITY (0x81) message (u32 from +0x94, then the gravity); the port had named it SetGravityImpl, which LuaSetGravity calls at 0x194070 in this build
@@ -559,6 +560,7 @@
 0x194070	SetGravityImpl	found	read:code: the engine half of LuaSetGravity; turns every player to the new gravity with SetPlayerOrientationImpl
 0x194540	NetEffectsFlush	found	read:code: once a frame: when fires were queued, ends the SPAWN_FIRE list with a 0 handle, sends it to everyone and starts a new one; then the other queued effect messages
 0x194600	NetWriteFireRecord	found	read:code: writes one fire to a SPAWN_FIRE message: shape handle, point in the body's frame, life and age (0..10 in thousandths), scorched and holed bits, spread count
+0x195000	NetDispatchSpriteMsgs	found	read:code: SPRITE_LOAD (0x8c) and RENDER (0x8d), reached from the message router's range checks; same code as mt 0x18bf60 (types 0x8d-0x8e there)
 0x1967b0	GameInput::vf0	same	read:rtti: virtual slot 0 of GameInput
 0x196b50	GameInput::vf1	same	read:rtti: virtual slot 1 of GameInput
 0x197300	GetKeyByActionImpl	same	guessed:lua-callee: the only engine function LuaGetKeyByAction calls besides the Lua argument helpers; 13 other caller(s)
