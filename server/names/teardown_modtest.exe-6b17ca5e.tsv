@@ -177,6 +177,7 @@
 0x0da220	Water::vf0	changed (same place)	read:rtti: virtual slot 0 of Water
 0x0da300	Wheel::vf0	same	read:rtti: virtual slot 0 of Wheel
 0x0da720	AddSnow	same	guessed:msg-case: last of the functions the case for network message ADD_SNOW (id 0x27) calls
+0x0dca10	QuickSaveClear	found	read:code: clears the quick save files of a base name; logs "Quick save base name is empty, cannot clear quick save files"
 0x0dd7a0	SceneQueryShapes	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0de140	JobCollisionData	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0de210	JobPaintSlices	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -723,8 +724,9 @@
 0x428ef0	NetworkParticleReplicator::vf3_sub8	same	read:rtti: virtual slot 3 of NetworkParticleReplicator (+8 subobject)
 0x428ff0	NetworkParticleReplicator::vf1	same	read:rtti: virtual slot 1 of NetworkParticleReplicator
 0x42aa40	NetworkParticleReplicator::vf2_sub8	same	read:rtti: virtual slot 2 of NetworkParticleReplicator (+8 subobject)
+0x42cac0	SessionAddMember	found	read:code: adds a member record; logs "Add member: id = %d, name = %s"
 0x42ce90	NetworkSession::broadcastByFilter	same	read:fn-string: uses the string "NetworkSession::broadcastByFilter"
-0x42db30	NetSendMenu_4243c0	same	guessed:msg-send: builds network message MENU (id 0x9) and nothing else; may do more than send it
+0x42db30	SessionEnterOnline	same	read:code: the step when a session becomes ONLINE: clears the quicksavesession and quicksavecampaignsession quick saves; on the host also the active mods and the MENU broadcast
 0x42dec0	NetSendStarted_424750	same	guessed:msg-send: builds network message STARTED (id 0x8) and nothing else; may do more than send it
 0x42eac0	NetOnClientHello	same	read:msg-switch: handles network message CLIENT_HELLO (id 0x3); the dispatch switch tail-jumps here
 0x42fb20	NetOnMemberListUpdate	changed (same place)	read:msg-switch: handles network message MEMBER_LIST_UPDATE (id 0xa); the dispatch switch tail-jumps here
@@ -732,6 +734,8 @@
 0x430160	NetOnServerHello	same	read:msg-switch: handles network message SERVER_HELLO (id 0x2); the dispatch switch tail-jumps here
 0x4308b0	NetSessionJoinByIdImpl	same	guessed:lua-callee: the only engine function LuaNetSessionJoinById calls besides the Lua argument helpers
 0x4308c0	NetSessionJoinByCodeImpl	same	guessed:lua-callee: the only engine function LuaNetSessionJoinByCode calls besides the Lua argument helpers; 1 other caller(s)
+0x431980	SessionApplyMemberUpdates	found	read:code: works through the queued MEMBER_LIST_UPDATEs: kind 1 adds a member, 2 copies name and character, 3 the state (stops after the client's own), others remove; sets the local player index (game +0x168)
+0x431d90	SessionRemoveMember	found	read:code: removes a member (the reason is the update kind); called from SessionApplyMemberUpdates
 0x432630	NetSendClientHello	changed (same place)	guessed:msg-send: builds network message CLIENT_HELLO (id 0x3) and nothing else; may do more than send it
 0x4329b0	NetSendDeterministicInited	changed (same place)	guessed:msg-send: builds network message DETERMINISTIC_INITED (id 0x6) and nothing else; may do more than send it
 0x432a30	NetSendLoadLevel	changed (same place)	guessed:msg-send: builds network message LOAD_LEVEL (id 0x4) and nothing else; may do more than send it
