@@ -228,6 +228,7 @@
 0x106500	MusicPlay	same	guessed:msg-case: the one function the case for network message MUSIC_PLAY (id 0x69) calls after reading it; also called elsewhere
 0x107c40	MusicPaused	same	guessed:msg-case: the one function the case for network message MUSIC_PAUSED (id 0x6a) calls after reading it; also called elsewhere
 0x107ca0	SoundloopSetProgress	same	guessed:msg-case: the one function the case for network message SOUNDLOOP_SET_PROGRESS (id 0x68) calls after reading it; also called elsewhere
+0x10b060	VoxelGridCtor	found	read:code: empty grid: voxel size 0.1 (+0x20), the eight brightness bytes for palette indices 1-8 (+0x24..+0x2b) 255, the rest 0
 0x10e600	VoxWholeA	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x10e950	VoxelGridMarkBricksDirty	found	read:code: marks the grid's brick data (+0x30, sized to the grid rounded up to 4 on each axis) for a rebuild: +0x38 = 1, and +0x39 = 1 when that size no longer matches; an empty grid frees it
 0x10e9e0	VoxelGridRebuildRows	found	read:code: rebuilds a grid's derived data: the row table (+0x60, via 0x10f170), the open-face bytes (+0x18: 0x80 for a voxel whose palette material is not unphysical, plus a bit per face open to empty, unphysical or outside), the voxel count (+0x5c) and the most used index (+0x58)
