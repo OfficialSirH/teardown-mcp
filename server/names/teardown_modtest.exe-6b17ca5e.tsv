@@ -132,6 +132,7 @@
 0x0c4e00	PlayerPhysicsUpdate	changed (same prologue)	guessed:code: called from PhysicsUpdate; runs the own-player correction and impact damage (DAMAGE_CAUSE_IMPACT)
 0x0c5570	PlayerConstraints	changed (same prologue)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0c8b70	ToolAimRay	found	read:code: fills an aim block (origin, hit point, direction, distance) by a scene raycast with the given filter and length, and a rope raycast of radius 0.04 unless told not to
+0x0c8d20	PlayerApplyDamage	found	read:code: damages a player (amount, attacker id, cause name); Lua ApplyPlayerDamage and the blowtorch call it
 0x0c9170	PlayerReleaseGrab	changed (same prologue)	guessed:msg-case: the one function the case for network message PLAYER_RELEASE_GRAB (id 0x59) calls after reading it; also called elsewhere
 0x0c96a0	PlayerClearDisableFlags	found	read:code: clears player bytes +0x767, +0x768 (DisablePlayer) and +0x769; called once per frame from SceneFrameUpdate
 0x0c96c0	PlayerSetPitchYaw	found	read:code: sets pitch and yaw and, on the host, raises the first two view counters; nothing calls or points to it in this build
@@ -909,11 +910,13 @@
 0x459540	PlankTool::vf6	same	read:rtti: virtual slot 6 of PlankTool
 0x45a6b0	SpawnTool	changed (same prologue)	guessed:msg-case: the one function the case for network message SPAWN_TOOL (id 0x44) calls after reading it; also called elsewhere
 0x45b190	ThrowPipebomb	changed (same prologue)	guessed:msg-case: last of the functions the case for network message THROW_PIPEBOMB (id 0x46) calls
+0x45b580	ToolFireUpdate	found	read:code: slot 1 of the ammo tools (gun, shotgun, rocket, bombs, booster, turbo, steroid): counts the fire cooldown down and calls the tool's shot slot 17 when firing
 0x45b6d0	BlowtorchTool::vf1	changed (same prologue)	read:rtti: virtual slot 1 of BlowtorchTool
 0x45b760	CableTool::vf1	same (re-found: function table)	read:rtti: virtual slot 1 of CableTool
 0x45c590	ExtinguisherTool::vf1	same (re-found: function table)	read:rtti: virtual slot 1 of ExtinguisherTool
 0x45c5e0	LeafblowerTool::vf1	same (re-found: function table)	read:rtti: virtual slot 1 of LeafblowerTool
 0x45c630	PlankTool::vf1	same (re-found: function table)	read:rtti: virtual slot 1 of PlankTool
+0x45d5e0	PlayerToolsFrameUpdate	found	read:code: once per frame from PlayerFrameUpdate: runs the held tool's slot 1 with the frame time step
 0x45df70	RifleTool::vf1	changed (same prologue)	read:rtti: virtual slot 1 of RifleTool
 0x45e140	SledgeTool::vf1	changed (same prologue)	read:rtti: virtual slot 1 of SledgeTool
 0x45f850	SpraycanTool::vf1	same (re-found: function table)	read:rtti: virtual slot 1 of SpraycanTool
@@ -947,8 +950,11 @@
 0x4768f0	Script::vf0	same	read:rtti: virtual slot 0 of Script
 0x476db0	Script::vf3	changed (same place)	read:rtti: virtual slot 3 of Script
 0x477340	Script::vf2	same	read:rtti: virtual slot 2 of Script
+0x477b60	ScriptEntityTick	found	read:code: a level script entity's tick: the server core (+0x48), then the client core (+0x40); from SceneFrameUpdate after the DisablePlayer clear
+0x477c60	ScriptEntityUpdate	found	read:code: a level script entity's update: the server core (+0x48), then the client core (+0x40); from SceneUpdate, once per tick
 0x477f50	TLuaUserdata::vf2	same	read:rtti: virtual slot 2 of TLuaUserdata
 0x478600	TriggerEventImpl	same	guessed:lua-callee: the only engine function LuaTriggerEvent calls besides the Lua argument helpers
+0x4795d0	ScriptCallbackNamesInit	found	read:code: stores a script's callback names (init, destroy, tick, update, postUpdate, render, draw) at +0x1f8 .. +0x2d8
 0x47b540	LuaAbortPath	changed (same place)	read:lua-register: registered as AbortPath
 0x47b5a0	LuaAddHeat	changed (same place)	read:lua-register: registered as AddHeat
 0x47b690	LuaAddMapMarker	changed (same place)	read:lua-register: registered as AddMapMarker
@@ -1444,18 +1450,18 @@
 0x4b2900	ScriptCore::vf0	same	read:rtti: virtual slot 0 of ScriptCore
 0x4b3e60	MergeShapeImpl	same	guessed:lua-callee: the only engine function LuaMergeShape calls besides the Lua argument helpers
 0x4b4120	ShapeMerge	changed (same place)	guessed:msg-case: the one function the case for network message SHAPE_MERGE (id 0x2d) calls after reading it; also called elsewhere
-0x4b4f00	ScriptCore::vf3	same	read:rtti: virtual slot 3 of ScriptCore
-0x4b5820	ScriptCore::vf4	same	read:rtti: virtual slot 4 of ScriptCore
+0x4b4f00	ScriptCore::vf3	same	read:code: ScriptCore slot 3: runs the core's postUpdate callback
+0x4b5820	ScriptCore::vf4	same	read:code: ScriptCore slot 4: runs the core's render callback
 0x4b62d0	LuaRegisterFunction	same	read:lua-register: called with (name, C function) for every Lua API function
 0x4b66e0	SoundbankLoad	same	guessed:msg-case: last of the functions the case for network message SOUNDBANK_LOAD (id 0x5e) calls
 0x4b6710	SoundbankPlayResource	same	guessed:msg-case: the one function the case for network message SOUNDBANK_PLAY_RESOURCE (id 0x62) calls after reading it; also called elsewhere
 0x4b6740	LuasmokeUpdateCPP	same	read:lua-register: registered as smokeUpdateCPP
 0x4b6f80	TornadoSpawnParticlesCPPImpl	same	guessed:lua-callee: the only engine function LuaTornadoSpawnParticlesCPP calls besides the Lua argument helpers
 0x4b7470	ShapeSplit	changed (same place)	guessed:msg-case: the one function the case for network message SHAPE_SPLIT (id 0x2c) calls after reading it; also called elsewhere
-0x4b7820	ScriptCore::vf1	changed (same place)	read:rtti: virtual slot 1 of ScriptCore
+0x4b7820	ScriptCore::vf1	changed (same place)	read:code: ScriptCore slot 1: runs the core's tick callback
 0x4b8300	LuatrailUpdateCPP	changed (same place)	read:lua-register: registered as trailUpdateCPP
 0x4b89f0	SoundbankUnload	same	guessed:msg-case: the one function the case for network message SOUNDBANK_UNLOAD (id 0x5f) calls after reading it; also called elsewhere
-0x4b8b90	ScriptsUpdate	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x4b8b90	ScriptsUpdate	same	read:code: runs one script core's update callback (the script's update name string) with a time step; per tick for level scripts (ScriptEntityUpdate), also per frame for some game cores
 0x4c3640	LuaLastInputDevice	found	read:code: Lua LastInputDevice, from the Lua function table: the input device field (player +0x121c) of the given or held player
 0x4ca6d0	TTextRenderer::TIconRenderer::vf3	same	read:rtti: virtual slot 3 of TTextRenderer::TIconRenderer
 0x4ca700	ScriptUi::TUiIconRenderer::vf3	same	read:rtti: virtual slot 3 of ScriptUi::TUiIconRenderer
@@ -1464,7 +1470,7 @@
 0x4df290	ScriptUi::TUiIconRenderer::vf2	same	read:rtti: virtual slot 2 of ScriptUi::TUiIconRenderer
 0x4e9190	UiSyncMakeDelta	changed (same place)	read:code: compares the synced UI stream with last frame's, writes the difference (ByteDiffEncode) and keeps the new one
 0x4e92d0	UiSyncRecordCall	changed (same place)	read:code: called by the Ui* Lua functions with a call number (1 UiPush ... 46 UiMute): appends the call and its arguments to the synced UI stream
-0x4eae90	ShapeCtor	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x4eae90	ShapeCtor	same	read:code: a new shape: flag word 0x30, collision layer 1 (+0xca), mask 0xff (+0xcb), group 0 (+0xcc), density and strength 1
 0x4eb0a0	ShapeDtor	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x4eb1b0	ShapeUpdateBounds	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x4eb710	GetShapeBoundsImpl	changed (same place)	guessed:lua-callee: the only engine function LuaGetShapeBounds calls besides the Lua argument helpers
@@ -1560,6 +1566,7 @@
 0x513570	TThread::vf0	same	read:rtti: virtual slot 0 of TThread
 0x513a20	TimerElapsed	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x513b40	DeterministicInitBatch	same	guessed:msg-case: the one function the case for network message DETERMINISTIC_INIT_BATCH (id 0x16) calls after reading it; also called elsewhere
+0x514260	TweakFloat	found	read:code: a float default looked up in the game's tweak table by source file and line; gives the default back when the table has no override
 0x51ad10	rapidxml::parse_error::vf0	same	read:rtti: virtual slot 0 of rapidxml::parse_error
 0x51c410	rapidxml::parse_error::vf1	same	read:rtti: virtual slot 1 of rapidxml::parse_error
 0x51c6f0	TFileInputStream::vf0	same	read:rtti: virtual slot 0 of TFileInputStream
