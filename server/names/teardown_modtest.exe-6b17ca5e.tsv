@@ -622,6 +622,9 @@
 0x3ed5c0	Joint::FillSegmentDataJob::vf1	same	read:rtti: virtual slot 1 of Joint::FillSegmentDataJob
 0x3ed7e0	Joint::MeshGenerationJob::vf1	same (re-found: function table)	read:rtti: virtual slot 1 of Joint::MeshGenerationJob
 0x3eecf0	JointAddRows	changed (re-found: references)	read:code: one call per joint from PhysicsUpdate: adds the joint's solver rows (rope pull, socket, rotstrength, limits, motor); breaks the joint past its break distance
+0x3f0c20	JointHingeAngularSpeed	found	read:code: the two bodies' angular velocity difference along the joint axis (+0x98 turned by the first body); 0 when a shape is missing; the vehicle arms use it for the motor sound's pitch
+0x3f0cc0	JointHingeAngle	found	read:code: the hinge's signed angle from the two bodies' relative rotation; what GetJointMovement returns for a hinge (type 2) and what the vehicle arms remember to hold
+0x3f0ee0	JointPrismaticPosition	found	read:code: the prismatic joint's slide from its two attachment points (+0x80, +0x8c) along its axis (+0x98); what GetJointMovement returns for type 3
 0x3f1cb0	JointInitRope	same	read:code: makes a joint a rope (type 4): allocates the rope object, attaches both ends, then RopeInit
 0x3f2020	Joint::vf3	same	read:rtti: virtual slot 3 of Joint
 0x3f22a0	RopeSettle	same	read:code: runs RopeSimulate 200 times on a new rope, then a finishing call
