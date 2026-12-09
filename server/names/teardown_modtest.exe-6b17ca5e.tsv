@@ -40,7 +40,7 @@
 0x07a6e0	StateSwitch	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x07afa0	StartLevel	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x07b520	GameFrameUpdate	found	read:code: once per rendered frame, before the tick loop: per-player frame updates, then the scene's frame update
-0x07cee0	GameTick	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x07cee0	GameTick	same	read:code: the game part of a tick, from the tick loop: each player's tick update (PlayerTickUpdate) with the tick step game +0x200 (1/60 s, set every frame by FrameUpdate); the Teardown-PhysX name holds
 0x07de90	GameRunTicks	found	read:code: the tick loop: while the accumulator (game +0x214) is at least the tick dt (game +0x200), GameTick and subtract; stores the remainder fraction at game +0x21c
 0x08a890	TJobManager::FrustumCulling::VCullLightJob::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::FrustumCulling::VCullLightJob::?$JobGroup
 0x08a910	TJobManager::FrustumCulling::VCullShapeJob::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::FrustumCulling::VCullShapeJob::?$JobGroup
@@ -148,6 +148,7 @@
 0x0cab00	SetPlayerVehicleImpl	same (re-found: references)	guessed:lua-callee: the only engine function LuaSetPlayerVehicle calls besides the Lua argument helpers; 3 other caller(s)
 0x0cad00	PlayerFrameUpdate	found	read:code: called once per frame for every player by GameFrameUpdate with the frame dt; sets the eye rotation (+0x64c) to orientation (+0x730) x yaw (+0x704) x pitch (+0x700)
 0x0cd100	PlayerViewModeUpdate	found	read:code: local player: third-person switch (options.game.thirdperson and other conditions) and its 0.3 s blend timer +0x2db8; any other player: +0x2cb6 and the timer set to 1
+0x0cdaa0	PlayerTickUpdate	found	read:code: a player's per-tick update from GameTick (dt = game +0x200); calls PlayerToolsTick for the current tool
 0x0ce8d0	PlayerUpdatePositionHistory	found	read:code: once per frame per player from GameFrameUpdate: entry 0 follows the position and ages by dt; past 0.01 s the 20 entries shift; more than 3 m from entry 0 resets them all
 0x0d0070	PlayerCameraUpdate	found	read:code: camera rotation (orientation x yaw x pitch) and offset: fly mode fixed lengths, else up/side/back lengths limited by three sphere casts and smoothed; then PlayerCameraFinish
 0x0d0e40	PlayerCameraFinish	found	read:code: camera position = anchor (entity +0x2df0 or player position) + offset, blended from the eye by the view timer; offset in the eye's frame to +0x2cd0
@@ -941,6 +942,7 @@
 0x464030	CableTool::vf2	same (re-found: function table)	read:rtti: virtual slot 2 of CableTool
 0x464040	ExtinguisherTool::vf2	changed (same prologue)	read:rtti: virtual slot 2 of ExtinguisherTool
 0x464a10	LeafblowerTool::vf2	same (re-found: function table)	read:rtti: virtual slot 2 of LeafblowerTool
+0x4659c0	PlayerToolsTick	found	read:code: calls virtual slot 2 (the per-tick update) of the player's current tool (+0x30) with dt
 0x4659e0	SpraycanTool::vf2	changed (same prologue)	read:rtti: virtual slot 2 of SpraycanTool
 0x465f30	SteroidTool::vf2	same (re-found: function table)	read:rtti: virtual slot 2 of SteroidTool
 0x46a270	RocketSerialize	found	guessed:code: passes a rocket's fields in order (position, velocity, travelled, max distance, size, number, shooter, dead) to a field visitor; what uses it was not read
