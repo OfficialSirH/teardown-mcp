@@ -2177,8 +2177,9 @@
 0x6670e0	GetTriggerDistanceImpl	same	guessed:lua-callee: the only engine function LuaGetTriggerDistance calls besides the Lua argument helpers; 2 other caller(s)
 0x667630	Trigger::vf3	changed (same place)	read:rtti: virtual slot 3 of Trigger
 0x667880	Trigger::vf2	same	read:rtti: virtual slot 2 of Trigger
-0x668160	VehicleStartDriven	found	guessed:caller: called by SceneLoadLevel for a vehicle with driven=true (+0x13c) right after VehicleStart; body not read
+0x668160	VehicleEngineStart	found	read:code: engine start: on flag +0x13c = 1, joints' bodies tagged autobreak, lights below on, emissive bytes of palette 1-5 = 255, start sound, stall 1; called for driven=true at load
 0x6687b0	SpawnCraneHookJoint	same	guessed:msg-case: the one function the case for network message SPAWN_CRANE_HOOK_JOINT (id 0x4c) calls after reading it; also called elsewhere
+0x668980	VehicleEngineStop	found	read:code: engine stop: stop sound, on flag 0, autobreak removed, lights below off, emissive bytes of palette 1-5 = 0, nodrive handling
 0x668fe0	GetVehicleAvailableSeatPosImpl	same	guessed:lua-callee: the only engine function LuaGetVehicleAvailableSeatPos calls besides the Lua argument helpers
 0x66a680	VehicleStart	found	read:code: vehicle start: bodies, wheels with own bodies, location tags (exhaust, camera, player, exit, propeller, vital), the driver rig, steer scale pi/6, noroll, brokenthreshold
 0x66cc50	Vehicle::vf3	same	read:rtti: virtual slot 3 of Vehicle
