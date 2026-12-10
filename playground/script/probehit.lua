@@ -5,6 +5,9 @@
 -- Results (registry_get "level.mcphit"):
 --   server side: srv      server updates that saw game.player.hit true
 --                vmax     highest speed of the body named by level.mcphit.body (set it from run_lua)
+--                vhit     that body's speed in the server update before a player's health first dropped,
+--                vnow     and in the update that saw the drop
+--                vcon     that body's speed in the update before its first sudden slowdown (its first contact)
 --                hmin<p>  lowest health of player p seen in server.update
 --                ymin<p>  lowest y of player p seen in server.update
 --   client side (host: side client; joined client: side remote):
@@ -15,6 +18,9 @@
 local function bump(k)
 	SetInt(k, GetInt(k) + 1)
 end
+
+local prevH = {}
+local prevV = 0
 
 local function lower(k, v)
 	if not HasKey(k) or v < GetFloat(k) then
@@ -27,16 +33,27 @@ function server.update(dt)
 		bump("level.mcphit.srv")
 	end
 	local b = GetInt("level.mcphit.body")
+	local s = 0
 	if b ~= 0 and IsHandleValid(b) then
-		local s = VecLength(GetBodyVelocity(b))
+		s = VecLength(GetBodyVelocity(b))
+		if prevV > 0.5 and s < prevV - 0.3 and not HasKey("level.mcphit.vcon") then
+			SetFloat("level.mcphit.vcon", prevV)
+		end
 		if s > GetFloat("level.mcphit.vmax") then
 			SetFloat("level.mcphit.vmax", s)
 		end
 	end
 	for _, p in ipairs(GetAllPlayers()) do
-		lower("level.mcphit.hmin" .. p, GetPlayerHealth(p))
+		local h = GetPlayerHealth(p)
+		if prevH[p] and h < prevH[p] - 0.001 and not HasKey("level.mcphit.vhit") then
+			SetFloat("level.mcphit.vhit", prevV)
+			SetFloat("level.mcphit.vnow", s)
+		end
+		prevH[p] = h
+		lower("level.mcphit.hmin" .. p, h)
 		lower("level.mcphit.ymin" .. p, GetPlayerTransform(p).pos[2])
 	end
+	prevV = s
 end
 
 function client.init()

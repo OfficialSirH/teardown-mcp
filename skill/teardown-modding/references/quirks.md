@@ -1468,7 +1468,19 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   health (platform at -25 held, -33 and lower reset; +70 held). A static slab at y = -101 in
   the level XML did not lower the limit. Build underground areas above -30, or move the whole
   level up. Dynamic bodies already freeze below about -20 (section 5, "Destruction and
-  debris"), so anything with physics belongs above -20.
+  debris"), so anything with physics belongs above -20. The reset costs no health
+  (measured 2026-12-10, 2.3.0, multiplayer test host, `playground/script/probehit.lua`: a
+  player put at y = -35 was back at the spawn point before any `server.update` saw it below
+  0; one put at -25 fell to -29.92, was reset, health stayed 1).
+- **Falling heavy bodies hurt players; light ones do not.** The engine hurts a player for a
+  contact with a dynamic body heavier than 1000 kg moving faster than 3 m/s (read in the
+  code), and with any body of a vehicle that has a driver (4 times as much, that driver named
+  as the attacker; read, not measured). Measured 2026-12-10 (2.3.0, multiplayer test host,
+  heavymetal boxes dropped on the standing host player, top speed before the hit):
+  1500 kg at 2.89 m/s no damage, at 3.25 m/s 0.87, at 3.40 m/s 0.80, at 4.9 m/s killed;
+  1093 kg at 4.6 m/s killed; 768 kg at 4.4 m/s no damage. Every box pressed the player about
+  0.6 m into the ground first, hurt or not. So a mod's falling crate under 1000 kg is
+  harmless, and one above 1000 kg is close to deadly above 3 m/s (a fall of about 0.5 m).
 - A player teleported by the server onto geometry the server built in the same tick fell
   through on the joined client (it had not received the shapes yet), dropped below the depth
   limit and respawned. Teleporting 1.5 s after the build worked; check positions afterwards
