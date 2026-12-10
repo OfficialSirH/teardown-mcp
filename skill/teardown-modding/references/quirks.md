@@ -1211,6 +1211,10 @@ Measured 2026-12-10, 2.3.0 (teardown_modtest build 0x6b17ca5e), multiplayer test
   Spun about the axis it turned back just past 10° of twist (2.86 rad/s became -0.56).
 - `SetBodyAngularVelocity` on a jointed body sets the spin about its own centre of mass; the
   joint then takes its share in the next step (2 rad/s on the plank gave 0.51 about the joint).
+- **Throwing a carried body sets its speed outright:** `15 × (1 - s) + 5 × s` m/s along the
+  view, s = mass / 1000, with no spin and nothing kept of its old velocity: a 10.8 kg crate
+  left at 14.89 m/s, a 400 kg one at 11.00. A body of 1,000 kg or more can be carried (up to
+  10,000 kg) but not thrown: the fire button does nothing and it drops when grab is let go.
 - **`DriveVehicle` only from `server.update` barely drives:** at about 150 frames a second
   the buggy did not move for 180 steps of full throttle; the same call from `server.tick`
   as well (every frame) drove normally (7.3 m/s after 60 steps). Call it every frame.
