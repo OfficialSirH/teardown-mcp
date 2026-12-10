@@ -1439,11 +1439,16 @@ compared with Lua versions over 200 to 1500 random cases):
 - `VecNormalize` of a zero vector, or of `nil`, returns (0, 0, 1), not (0, 0, 0).
 - A `nil` quaternion counts as all zeros: `QuatRotateVec(nil, Vec(0, 0, -50))` gave
   (0, 0, 50); `Transform(pos, nil)` rotates like the identity.
-- **Transform functions normalize the quaternion; `QuatRotateVec` does not.**
+- **`Transform()` normalizes the quaternion; `QuatRotateVec` does not.**
   `TransformToParentPoint(Transform(Vec(), q), v)` with a non-unit `q` matched "normalize, then
   rotate" to 3e-7. `QuatRotateVec({0.2, 0.4, 0.1, 2}, Vec(0, 0, -50))` returned (-82, 36, -351),
-  the unnormalized rotation-matrix form. Normalize hand-made quaternions (`QuatSlerp`, sums)
-  before `QuatRotateVec`.
+  the unnormalized rotation-matrix form. Read from the code (2026-12-10, `teardown_modtest.exe`
+  build 0x6b17ca5e; not measured): the normalizing in that measurement is `Transform()`'s own.
+  `TransformToParent*`, `TransformToLocal*` and `TransformCopy` use a hand-made
+  `{pos = ..., rot = q}` as it is, and a missing `rot` there counts as (0, 0, 0, 0), which turns
+  every vector into its negative, not the identity. `QuatSlerp`, `QuatRotateQuat` and the
+  `QuatDelta*` functions return normalized quaternions; sums and hand-made ones are not: normalize
+  them before rotating with them.
 - The engine computes in 32-bit floats. Lua (double) versions of `VecDist`, `DirLookAt`,
   `TransformToParentPoint` / `TransformToParentVec` with unit quaternions matched within float
   precision (axes 6e-7, points 6e-5 m at 200 m, angles 0.00025°). The axes of a unit
