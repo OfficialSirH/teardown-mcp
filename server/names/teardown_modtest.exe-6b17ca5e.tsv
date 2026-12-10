@@ -238,17 +238,24 @@
 0x0f86a0	SceneSphereCastFree	found	guessed:caller: the camera calls it with start, direction, radius and length and reads back the free distance; not read
 0x0f9820	SceneFrameUpdate	found	read:code: the scene's per-frame update; among other things copies every body's transform (+0x40) to its sleep reference (+0x5c)
 0x0fb280	SceneUpdate	changed (same place)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x0fd110	SoundsCtor	found	read:code: builds the game's sound object (game +0x58): the built-in soundbank entries (0xa8 bytes each, one-shot) and loop entries (0xb8) as members, the audio device
+0x0fdae0	SoundsUnloadAll	found	read:code: unloads every entry in the sound object's numbered list (+0x48 count, +0x50 entries) and the loop list, and empties both; from mt2 0x6d670
 0x0fe6b0	SoundLoadTask::vf0	same	read:rtti: virtual slot 0 of SoundLoadTask
 0x0fe710	TAudioEffect::vf0	same	read:rtti: virtual slot 0 of TAudioEffect
 0x0fe740	TAudioStream::vf0	same	read:rtti: virtual slot 0 of TAudioStream
+0x0fe9d0	SoundsLoadBuiltin	found	read:code: queues a load task (SoundLoadTask) for every built-in soundbank entry, in a fixed order, on the sound object's queue +0x7608 (grab0, throw/s0, throw/m0, throw/l0, error ... )
 0x103a60	SoundLoadTask::vf1	same	read:rtti: virtual slot 1 of SoundLoadTask
 0x103fb0	GetSoundLoopProgressImpl	same	guessed:lua-callee: the only engine function LuaGetSoundLoopProgress calls besides the Lua argument helpers
+0x104330	VehicleLoadSounds	found	read:code: from VehicleStart and Vehicle::vf3: loads a vehicle's sound entries and appends each loaded one to the sound object's numbered list
+0x1053f0	SoundbankEntryLoad	found	read:code: loads a soundbank entry's sound files (its variants at +0x78, count +0x70) by name; logs when none loads
+0x1058e0	SoundsQueueLoad	found	read:code: makes a SoundLoadTask for one soundbank entry and appends it to the sound object's load queue (+0x7608)
 0x105ce0	SoundPlayAt	found	read:code: plays a loaded sound at a position with a volume on this machine; LuaPlaySound and the light update call it
 0x105e00	SoundbankPlayHud	same	guessed:msg-case: the one function the case for network message SOUNDBANK_PLAY_HUD (id 0x61) calls after reading it; also called elsewhere
 0x106500	MusicPlay	same	guessed:msg-case: the one function the case for network message MUSIC_PLAY (id 0x69) calls after reading it; also called elsewhere
 0x106550	SoundbankPlayWorld	found	read:code: sends SOUNDBANK_PLAY_WORLD through the network session (NetSendSoundbankPlayWorld) and plays the sound here; the grab and throw sounds use it
 0x107c40	MusicPaused	same	guessed:msg-case: the one function the case for network message MUSIC_PAUSED (id 0x6a) calls after reading it; also called elsewhere
 0x107ca0	SoundloopSetProgress	same	guessed:msg-case: the one function the case for network message SOUNDLOOP_SET_PROGRESS (id 0x68) calls after reading it; also called elsewhere
+0x109980	SoundsFinishLoadTasks	found	read:code: waits for each queued sound load task in queue order and appends each loaded entry to the numbered list (+0x48; its index is the number SOUNDBANK_PLAY_WORLD / _HUD send) or a loop entry to the loop list (+0x58)
 0x10b060	VoxelGridCtor	found	read:code: empty grid: voxel size 0.1 (+0x20), the eight brightness bytes for palette indices 1-8 (+0x24..+0x2b) 255, the rest 0
 0x10dac0	CountNonZeroBytes	found	read:code: the number of bytes in a range that are not 0 (the range's length minus its zero bytes, counted 16 at a time); VoxelGridCountVoxels runs it over a grid's palette indices
 0x10e600	VoxWholeA	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
