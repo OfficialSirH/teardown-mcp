@@ -504,6 +504,14 @@ and `game.disablemotionblur` to false, and rewrites among others `game.version`,
 every input binding (`game.input.<action>`, `.icon`). A script's write to one of these keys
 lasts until the next frame starts.
 
+`game.player.hit` turns true only when the engine's damage function hurts the machine's own
+player by more than 0, and that function runs only on the host. So it reports hits to the host's
+own player: a joined client's key never turns true, and a server script cannot use it for other
+players. Use the `playerhurt` event or compare `GetPlayerHealth` per player instead (read in the
+code, 2026-12-10, 2.3.0; not measured). Also from that code: `game.test.enabled` is true only in
+the multiplayer test's executable (the normal game has no such key), and `game.workshop` is the
+integer 1 in both.
+
 | Key | Kind | Effect measured |
 |---|---|---|
 | `game.disablepause` | per frame | `esc` opened no pause menu (`game.paused` stayed false); without it, the menu opened |
