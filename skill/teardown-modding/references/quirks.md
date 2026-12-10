@@ -1181,6 +1181,37 @@ Probe: `playground/voxscript/probe.lua`, placed twice in the playground's `main.
   `saturation` / `colorbalance` changes from client code, `SetPlayerParam("walkingSpeed")`
   set by the server for a joined client.
 
+### Joints measured step by step
+
+Measured 2026-12-10, 2.3.0 (teardown_modtest build 0x6b17ca5e), multiplayer test host,
+`playground/script/probejoint.lua` (state after every physics step), fixtures spawned from XML.
+
+- **A rope's `strength` is how hard it can pull per metre of stretch, and it is weak:** each
+  step the rope can give at most `strength × stretch × 50` of impulse (kg·m/s), and aims at
+  a speed of `6 × stretch` toward its length. A 25.6 kg crate on a `strength="1"` rope
+  bounced with up to 0.17 m of stretch, on `strength="2"` 0.085 m; the trace follows that
+  rule to 0.0001 m/s for 60 to 80 steps. While stretched, the load also loses 0.1 % of its
+  vertical and 0.5 % of its other speed per step.
+- **A hanging load falls asleep mid-bounce:** a body that moves less than 0.02 m a step
+  (1.2 m/s) is put to sleep about a second after it was woken, moving or not. The crates
+  froze at 0.124 m and 0.056 m of stretch with 0.2 m/s and 0.1 m/s left, not at the stretch
+  that balances their weight (0.085 m and 0.043 m).
+- **`maxstretch` breaks a rope one step late:** with `maxstretch="0.2"` on a 1.1 m rope, an
+  86.4 kg crate stretched it 0.217 m (19.8 %), then 0.245 m (22.3 %), and the rope broke
+  (`IsJointBroken`) in the step after that: the test uses the length of the step before.
+  The rope still pulled in the step it broke.
+- **Prismatic joint:** `SetJointMotor(joint, 1.0, 20)` on a 64 kg slider added 20 / 64 =
+  0.3125 m/s per step up to exactly 1.0 m/s: the motor's strength is its impulse per step.
+  `limits="-0.3 0.5"` are metres along the joint's z axis; `GetJointMovement` is that
+  position. From 0.02 m before the limit the speed is cut to 48 × the distance left each
+  step (0.9, 0.18, 0.036 m/s...), so it stops on the limit without a bounce.
+  `collide="false"` let the slider pass through the block it is jointed to.
+- **Cone joint** (`limits="30 10"`, axis vertical with `rot="90 0 0"`): a hanging plank
+  swung out to 30.35°, and the next step its 2.34 rad/s was -0.12: stopped dead, no bounce.
+  Spun about the axis it turned back just past 10° of twist (2.86 rad/s became -0.56).
+- `SetBodyAngularVelocity` on a jointed body sets the spin about its own centre of mass; the
+  joint then takes its share in the next step (2 rad/s on the plank gave 0.51 about the joint).
+
 ### The built-in tools in play (measured 2026-12-10, 2.3.0 build 0x6b17ca5e, multiplayer test host)
 
 Measured in the playground with `level.sandbox.disabled` set (so ammo stays where it is set),
