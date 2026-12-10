@@ -57,7 +57,7 @@ for _, l in ipairs(s:traffic_report(30)) do print(l) end   -- calls and values p
 | Server entities: same handle everywhere, clients cannot change them (except to draw them elsewhere, in `client.render`) | yes; a client's own are negative |
 | Includes: search order, run first, own chunk | yes |
 | API calls refused while the file loads | yes |
-| `GetTime` differs between machines; late joiners get synced keys and `shared` | yes |
+| `GetTime` per script half: a frame clock in `tick` / `render`, a tick-step clock in `update` / `postUpdate`; differs between machines; late joiners get synced keys and `shared` | yes (a host's halves start at 120, a joiner's at 0) |
 | A player function without an id on the server is the host | works so, and is reported |
 | Physics, destruction, rendering, sound | no: bodies stay where they are put; rays hit y = 0 and unscaled shape boxes |
 

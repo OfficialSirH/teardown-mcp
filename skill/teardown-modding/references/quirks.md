@@ -197,10 +197,13 @@ items are listed at the end. Re-measure after a game update: the probes are in
 - *Observed:* `GetTime()` differed between scripts in the same frame (a script spawned later
   read about 30 s less than the level's scripts), as if it counted from the script's start.
   The engine's code (build 0x6b17ca5e, read 2026-12-10) agrees: each script half keeps its
-  own clocks from its own load. It keeps two: `tick` adds the frame time to one and `update`
-  adds the tick step to the other, and `GetTime()` returns whichever of the two was written
-  last, so in `tick` it is the sum of frame times and in `update` the sum of tick steps
-  (not measured).
+  own clocks from its own load. **It keeps two** (measured 2026-12-10, 2.3.0, multiplayer
+  test host, `playground/script/probeapiopen.lua`): in `tick` and `render`, `GetTime()` is
+  the sum of frame times; in `update` and `postUpdate` it is the sum of tick steps (multiples
+  of 1/60). In one frame `tick` read 2.59540, then `update` and `postUpdate` 2.60000, then
+  `render` 2.59540 again; the two differ by up to about one tick. `GetTimeStep()` is the
+  frame time in `tick` and `render` and 1/60 in `update` and `postUpdate`. The two halves of
+  one script, loaded together, read the same values.
 - In `client.draw()` the non-UI API is callable as in `client.tick`.
 
 ## 2. Wrong-side calls
@@ -1376,6 +1379,16 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   effect. At health 0 the player stays down until a script respawns them (no automatic
   respawn in a level without `sandbox.lua`). `RespawnPlayerAtTransform(t, p)` brought a downed
   player back there with full health and their tools; their flashlight was off again.
+- **The tool a respawn gives** (measured 2026-12-10, 2.3.0, multiplayer test host, with
+  `level.sandbox.disabled` set, since `sandbox.lua` enables every tool each tick in
+  multiplayer): with no spawn tool (`SetPlayerSpawnTool("", p)`), `RespawnPlayer(p)` gives
+  the first enabled **built-in** tool in the engine's own order: sledge, spraycan,
+  extinguisher, leafblower, blowtorch, plank, wire, shotgun, gun, rifle, pipebomb, bomb,
+  rocket, explosive, booster, turbo, steroid (read from the game's memory; not the
+  `ListKeys("game.tool")` order). With `gun` and `spraycan` enabled it gave `spraycan`, with
+  `gun` alone `gun`, already within the same call. A tool registered by a mod is never chosen:
+  with only mod tools enabled the player kept the tool they had. Mod tools sit in a list of
+  their own, in registration order; registering an id again moves it to the end.
 - **A custom tool whose engine ammo is 0 gets no `usetool` input.** Holding the mouse button
   with a `RegisterTool` gun in group 2 never made `InputDown("usetool", p)` true on the server;
   after `SetToolAmmo(id, 100, p)` it did. A tool in group 1 worked at ammo 0. Without

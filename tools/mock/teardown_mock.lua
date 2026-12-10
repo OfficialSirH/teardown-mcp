@@ -582,8 +582,27 @@ function Session:protected(half, what, fn, ...)
 	return ok
 end
 
+-- Each script half keeps two clocks (measured 2026-12-10, quirks.md section 1): tick adds the frame time to one and
+-- update the tick step to the other, also when the callback is missing; GetTime() in tick and render reads the first,
+-- in update and postUpdate the second. A host's halves start at 120 here, a joiner's at 0, as if the host had loaded
+-- first; in the game every half starts at 0 at its own load.
+local CLOCKED = { tick = true, update = true, postUpdate = true, render = true, draw = true }
+local function advance_clocks(half, name, step)
+	if not CLOCKED[name] then return end
+	step = type(step) == "number" and step or 0
+	if not half.tclock then
+		local base = half.machine and half.machine.host and 120 or 0
+		half.tclock, half.uclock = base, base
+	end
+	if name == "tick" then half.tclock = half.tclock + step half.time = half.tclock
+	elseif name == "update" then half.uclock = half.uclock + step half.time = half.uclock
+	elseif name == "postUpdate" then half.time = half.uclock
+	else half.time = half.tclock end
+	half.step = step
+end
 function Session:call(half, name, ...)
 	if half.dead or type(half.table) ~= "table" then return end
+	advance_clocks(half, name, (...))
 	if not half.cb[name] then
 		if half.table[name] ~= nil and not half.late then
 			half.late = true
@@ -918,8 +937,8 @@ end
 
 -- ---------------------------------------------------------------- API: time, random, files
 
-function IMPL.GetTime(half) return half.machine.clock end
-function IMPL.GetTimeStep(half) return math.min(1 / half.session.fps, 1 / 30) end
+function IMPL.GetTime(half) return half.time or (half.machine.host and 120 or 0) end
+function IMPL.GetTimeStep(half) return half.step or math.min(1 / half.session.fps, 1 / 30) end
 function IMPL.GetFps(half) return half.session.fps end
 function IMPL.GetVersion() return "2.2.0" end
 function IMPL.HasVersion() return true end

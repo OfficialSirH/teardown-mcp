@@ -160,6 +160,19 @@ end
 s:run(0.1)
 check(s.host.server.env.v ~= nil and s.host.server.env.valid == false, "deleting a vehicle's body deletes the vehicle")
 
+-- clocks: tick and render count frame times, update and postUpdate tick steps (quirks.md section 1)
+s = session([[
+function server.tick() tt, ts = GetTime(), GetTimeStep() end
+function server.update() ut, us = GetTime(), GetTimeStep() end
+function server.postUpdate() pt = GetTime() end
+function client.tick() ct = GetTime() end
+function client.render() rt = GetTime() end
+]], { joiners = 0, fps = 45 })
+s:run(10 / 45)
+local sv, cl = s.host.server.env, s.host.client.env
+check(near(sv.ts, 1 / 45) and near(sv.us, 1 / 60) and near(sv.pt, sv.ut) and near(cl.rt, cl.ct) and math.abs(sv.ut - sv.tt) > 1e-4,
+	"GetTime has a frame clock (tick, render) and a tick-step clock (update, postUpdate)")
+
 -- shared
 s = session([[
 function server.init() shared.list = { { x = 1 }, { x = 2 }, { x = 3 } } shared.n = 0 end
