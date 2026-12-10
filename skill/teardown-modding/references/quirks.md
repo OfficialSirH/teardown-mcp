@@ -1285,11 +1285,17 @@ The engine's rules behind these numbers are in the dedicated-server docs (`destr
 - **Tools on players** (the host shooting a joined client): the damage is
   `game.tool.<id>.playerDamage`, × 0.65 on the legs: gun 0.3 (legs 0.195), shotgun 0.8 with
   every pellet on the body, rifle 0.9, sledge 0.3, blowtorch 0.1 every 0.2 s held on them. No
-  hit moved the player: after a rifle hit the client's own velocity stayed exactly 0. Health
-  grows back 2 s after a hit (0.1 a second), so read damage right after it.
+  hit moved the player: after a rifle hit the client's own velocity stayed exactly 0. The
+  push only goes into `playerhurt` (its last value) and `playerdied`; the game's own
+  `script/playerbody.lua` uses it to throw the ragdoll of a player the hit killed (read in its
+  code, not measured). Health grows back 2 s after a hit (0.1 a second), so read damage right
+  after it.
 - **An explosion next to a joined client** took the same health as on the host, but the
   client's own player moved at about 0.6 of the speed the host computed for it (same
-  direction); both ended with it at the same place.
+  direction); both ended with it at the same place. A client does not push its own player for
+  an explosion: the player only follows the host's player states, taking half the speed
+  difference each frame (read in the engine's code; the first frame's 1.167 up is half the
+  host's 2.502 after one step of gravity).
 - **Turbo:** on a vehicle with a driver, each tick a push of `game.tool.turbo.power` (400) ×
   the throttle along its -z axis: a 1479 kg buggy in the air gained 0.2705 m/s a tick. The
   throttle from the `up` key rose 0.05 a tick (full after 1/3 s) and fell 0.2 a tick after
