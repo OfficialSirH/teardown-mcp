@@ -1496,6 +1496,12 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   At health 0 the host was back at the spawn point with full health a few seconds later (who
   respawned it was not checked). A player in deep water floats with the eyes above the surface
   (feet 0.75 m under a 2 m surface, eyes 0.46 m above), so plain deep water does not drown it.
+- **Drowning:** held under water (a static slab just below the surface), the host lost nothing
+  for 10 s, then 0.2 health a second (no damage at 9.35 s; 0.644 at 11.78 s; 0.177 at 14.11 s),
+  died and was back at the spawn point with full health. Each frame's loss is its own
+  `playerhurt` event with attacker 0 (about 0.00175 at a time), so a mod reacting to
+  `playerhurt` gets hundreds of them per drowning (measured 2026-12-10, 2.3.0, multiplayer test
+  host).
 - A player teleported by the server onto geometry the server built in the same tick fell
   through on the joined client (it had not received the shapes yet), dropped below the depth
   limit and respawned. Teleporting 1.5 s after the build worked; check positions afterwards
