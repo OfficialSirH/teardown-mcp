@@ -213,8 +213,11 @@ fn tool_list() -> Value {
         tool("describe_entity", "Details of one entity: type, tags, transform, and type-specific data.", json!({"handle": {"type": "integer"}, "side": side}), &["handle"]),
         tool("raycast", "Cast a ray. Without origin and dir it goes from the player's camera forward.",
             json!({"origin": vec3("Ray start."), "dir": vec3("Ray direction."), "max_dist": {"type": "number"}, "radius": {"type": "number"}, "player": player, "side": side}), &[]),
-        tool("look_at", "Teleport a player to a spot from which they see a target, facing it: use it before screenshot. target is a world position [x,y,z] or an entity handle; from is the offset of the player's feet from the target (default [-5, 2, 5]). A player in mid-air falls, so keep the offset near ground level or take the screenshot right away.",
-            json!({"target": {"description": "World position [x,y,z] or entity handle."}, "from": vec3("Offset of the player from the target."), "player": player}), &["target"]),
+        tool("look_at", "Show a target: by default (side server) teleport a player to a spot from which they see it, facing it. With side \"client\" or \"remote\" (the default with `client`, and always in a dedicated-server test, where no game runs the server half) the player stays put and that game's camera is held at the spot instead, for `hold_secs`; take the screenshot within that time (use `client` for a test client; the screenshot then picks its window too). target is a world position [x,y,z] or an entity handle (a body's or shape's bounds' centre); from is the offset from the target (default [-5, 2, 5]): of the player's feet, or of the camera. A teleported player in mid-air falls, so keep that offset near ground level or take the screenshot right away.",
+            json!({"target": {"description": "World position [x,y,z] or entity handle."}, "from": vec3("Offset of the player (or camera) from the target."), "player": player,
+                   "hold_secs": {"type": "number", "description": "Camera hold (side client / remote): seconds to keep the camera there (default 10; 0 ends a hold, target not needed)."},
+                   "fov": {"type": "number", "description": "Camera hold: field of view in degrees (default: the game's)."},
+                   "side": side}), &[]),
         tool("aim", "Turn a player's real view at a target with mouse input, as a player would (unlike look_at, which sets the view from the server), and check whether the target is within reach: for tests of grabbing, throwing and tools. Reads the view back after each move until it is within `tolerance_deg`, then reports the eye distance, whether it is within `reach` (3 m: the engine's pick reach from the eye, measured), what the player's pick and a ray from the view hit, and what a line from the eye to the target meets first (a blocker in front of it). Works on the host or single-player game (default) and on a test client (`client`), also in a dedicated-server test. Takes keyboard focus like send_input; buttons are not held across calls, so aim first, then do grab-and-throw in one send_input call.",
             json!({"target": {"description": "Entity handle (body, shape, vehicle: its bounds' centre, or `point`; other entities: their position) or world position [x,y,z]."},
                    "point": vec3("A point in the target body's or shape's own coordinates to aim at instead of its centre."),
@@ -350,7 +353,6 @@ fn simple_action(tool: &str) -> Option<&'static str> {
         "describe_entity" => "describe",
         "raycast" => "raycast",
         "debug_print" => "debug_print",
-        "look_at" => "look_at",
         _ => return None,
     })
 }
@@ -389,6 +391,21 @@ fn text(s: String) -> Vec<Value> {
 }
 
 /// One command's `{ok, result | error}` as a Result.
+/// A dedicated test client's log that shows it cannot reach the host: at least `rounds`
+/// "Change state to OFFLINE" lines and no "Change state to ONLINE". Returns the last
+/// "Connecting to host" line's text.
+fn unreachable_host(log: &str, rounds: usize) -> Option<String> {
+    if log.contains("Change state to ONLINE") {
+        return None;
+    }
+    let offline = log.lines().filter(|l| l.contains("Change state to OFFLINE")).count();
+    if offline < rounds {
+        return None;
+    }
+    let tried = log.lines().rev().find_map(|l| l.find("Connecting to host").map(|i| l[i..].trim().to_string()));
+    Some(tried.unwrap_or_else(|| "Connecting to host".into()))
+}
+
 fn num(v: &Value) -> f64 {
     v.as_f64().unwrap_or(0.0)
 }
@@ -578,6 +595,12 @@ impl Server {
                 None => format!("client:{id}"),
             };
             obj.entry("window").or_insert_with(|| json!(w));
+        } else if self.dedicated.is_some() && !obj.contains_key("window") && live.len() == 1 {
+            // A dedicated test has no "TD - Host": with one client, window tools mean its window.
+            obj.insert("window".into(), json!(format!("pid:{}", live[0].pid)));
+            if let Some(p) = live[0].player {
+                obj.insert("client".into(), json!(p));
+            }
         } else if let Some(pid) = obj.get("window").and_then(Value::as_str).and_then(|w| w.strip_prefix("pid:")).and_then(|n| n.trim().parse::<u32>().ok()) {
             if let Some(p) = live.iter().find(|c| c.pid == pid).and_then(|c| c.player) {
                 obj.insert("client".into(), json!(p));
@@ -870,6 +893,28 @@ impl Server {
                 "No dedicated-server test was running (mp_test_stop closes the game's own test).".into()
             })),
             "game_health" | "game_audio" | "crash_report" | "dump_game" | "perf_sample" | "save_game_code" => self.diag(name, a, progress),
+            "look_at" => {
+                // A test client (`client`) or a dedicated test: hold that game's camera; else teleport.
+                let side = a["side"].as_str().unwrap_or(if self.bridge.dedicated || a["client"].is_i64() { "remote" } else { "server" });
+                let t = self.timeouts(a);
+                let (action, mut args) = if side == "client" || side == "remote" {
+                    let secs = a["hold_secs"].as_f64().unwrap_or(10.0);
+                    if secs > 0.0 && a["target"].is_null() {
+                        return Err("target is required (an entity handle or [x, y, z])".into());
+                    }
+                    ("camera_hold", json!({"target": a["target"], "from": a["from"], "fov": a["fov"], "seconds": secs}))
+                } else {
+                    if a["target"].is_null() {
+                        return Err("target is required (an entity handle or [x, y, z])".into());
+                    }
+                    ("look_at", json!({"target": a["target"], "from": a["from"], "player": a["player"]}))
+                };
+                args["side"] = json!(side);
+                args["client"] = a["client"].clone();
+                let out = self.bridge.send(vec![make_cmd(action, &args, false)], &t, progress)?;
+                let res = unwrap_result(action, &out.results[0])?;
+                Ok(text(pretty(&res)))
+            }
             "send_input" => self.send_input(a, progress),
             "aim" => self.aim(a, progress),
             "record" => self.record(a, progress),
@@ -1341,11 +1386,25 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         let limit = Duration::from_secs_f64(a["timeout_secs"].as_f64().unwrap_or(300.0).clamp(10.0, 7200.0));
         mptest::require_steam()?;
         self.bridge.install()?;
+        // State left from an earlier dedicated test whose host and clients are all gone is
+        // dropped instead of refusing.
+        if let Some(d) = self.dedicated.as_mut() {
+            let host_gone = d.host.try_wait().ok().flatten().is_some();
+            if host_gone && self.live_clients().is_empty() && !mptest::running() {
+                self.stop_all();
+            }
+        }
         if self.dedicated.is_some() || mptest::running() {
             if a["restart"].as_bool().unwrap_or(false) {
                 self.stop_all();
             } else {
-                return Err("a test is already running (dedicated or the game's own multiplayer test); pass restart=true to close it first".into());
+                let host_pid = self.dedicated.as_ref().map(|d| d.host.id());
+                let what = match (host_pid, mptest::pids_of_tests()) {
+                    (Some(h), c) if c.is_empty() => format!("the host program from the last dedicated_start (pid {h}) is still running, with no test client (dedicated_join adds one)"),
+                    (Some(h), c) => format!("a dedicated-server test is running: host pid {h}, test windows {c:?}"),
+                    (None, c) => format!("test windows are open (teardown_modtest.exe pids {c:?}: the game's own multiplayer test, or a test another MCP server started)"),
+                };
+                return Err(format!("{what}; pass restart=true to close it first"));
             }
         }
         if let Some(m) = a["mute"].as_bool() {
@@ -1448,6 +1507,11 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         let log = mptest::dedicated_client_log(n);
         self.reload_mark.restart(&log);
         self.check_mark.restart(&log);
+        // The game writes its log in 4 KB blocks, so a new client's file can still hold the
+        // last run's lines for a while: remove it first, and read it only once it is newer.
+        let log_path = self.log_dir.join(&log);
+        let _ = std::fs::remove_file(&log_path);
+        let spawned = std::time::SystemTime::now();
         let pid = mptest::start_dedicated_client(&self.game_dir, &self.log_dir, n)?;
         diag::watch(pid, "TD - Client*");
         audio::hold(self.mute, 900);
@@ -1474,6 +1538,20 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
                 return Err(format!(
                     "the test client (pid {pid}) did not answer within {} s; read_log with file {log} shows how far it got",
                     limit.as_secs()
+                ));
+            }
+            // A client that cannot reach the host logs CONNECTING then OFFLINE every 2 s and
+            // never ONLINE: stop waiting after three rounds.
+            let fresh = std::fs::metadata(&log_path).and_then(|m| m.modified()).is_ok_and(|t| t >= spawned);
+            let client_out = if fresh { std::fs::read_to_string(&log_path).unwrap_or_default() } else { String::new() };
+            if let Some(tried) = unreachable_host(&client_out, 3) {
+                let host_out = std::fs::read_to_string(&host_log).unwrap_or_default();
+                self.clients.retain(|c| c.pid != pid);
+                mptest::kill_pid(pid);
+                return Err(format!(
+                    "the test client (pid {pid}, closed) cannot reach the host: its log shows \"{tried}\" followed by OFFLINE, again and again, and never ONLINE. The client connects to this PC's network address, not 127.0.0.1: check which address and port the host listens on. Host output:
+{}",
+                    tail_lines(&host_out, 15)
                 ));
             }
             let host_says_in = ready_text.as_deref().is_some_and(|text| count(text) > ready_before);
@@ -2321,5 +2399,21 @@ fn main() {
             }
             _ => send(&json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": format!("method not found: {method}")}})),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::unreachable_host;
+
+    #[test]
+    fn unreachable_host_rounds() {
+        let base = "0002 INFO [NoTag|Network] Change state to CONNECTING\n0002 INFO [NoTag|Network] Connecting to host:  : 8000\n";
+        let off = "0003 INFO [NoTag|Network] Change state to OFFLINE\n";
+        let stuck = format!("{base}{off}{base}{off}{base}{off}");
+        assert_eq!(unreachable_host(&stuck, 3).as_deref(), Some("Connecting to host:  : 8000"));
+        assert_eq!(unreachable_host(&format!("{base}{off}{base}{off}"), 3), None);
+        let joined = format!("{base}{off}{base}{off}{base}{off}0005 INFO [NoTag] Change state to ONLINE\n");
+        assert_eq!(unreachable_host(&joined, 3), None);
     }
 }

@@ -567,6 +567,41 @@ function A.aim_info(a, side)
 	return r
 end
 
+-- look_at on side client / remote: hold this game's camera at a point looking at a target for
+-- `seconds` (client.tick sets it every frame, as SetCameraTransform needs). Works where the
+-- player cannot be moved from here: a joined client, a dedicated-server test client.
+local CAM
+
+function A.camera_hold(a, side)
+	if side == "server" or side == "draw" then error("camera_hold runs on side client (or remote)", 0) end
+	local secs = a.seconds or 10
+	if secs <= 0 then
+		CAM = nil
+		return { released = true }
+	end
+	local t = a.target
+	if type(t) == "number" then
+		if not IsHandleValid(t) then error("entity " .. t .. " does not exist", 0) end
+		local ty = GetEntityType(t)
+		if ty == "vehicle" then t, ty = GetVehicleBody(t), "body" end
+		if ty == "body" or ty == "shape" then
+			local lo, hi
+			if ty == "body" then lo, hi = GetBodyBounds(t) else lo, hi = GetShapeBounds(t) end
+			t = VecLerp(lo, hi, 0.5)
+		else
+			local tr = entityPos(t, ty)
+			if not tr then error("cannot take a position from a " .. tostring(ty) .. " (" .. t .. ")", 0) end
+			t = tr.pos
+		end
+	else
+		t = vec(t or {})
+	end
+	local eye = VecAdd(t, a.from and vec(a.from) or Vec(-5, 2, 5))
+	CAM = { tr = Transform(eye, QuatLookAt(eye, t)), fov = a.fov, untilT = GetTime() + secs }
+	SetCameraTransform(CAM.tr, CAM.fov)
+	return { eye = eye, target = t, seconds = secs }
+end
+
 function A.debug_print(a)
 	DebugPrint(tostring(a.text))
 end
@@ -888,6 +923,9 @@ function client.tick(dt)
 	if not reported then
 		reported = true
 		ServerCall("server.mcpReady", GetLocalPlayer())
+	end
+	if CAM then
+		if GetTime() < CAM.untilT then SetCameraTransform(CAM.tr, CAM.fov) else CAM = nil end
 	end
 	local cside = IsPlayerHost(GetLocalPlayer()) and "client" or "remote"
 	recordTick(cside)

@@ -173,6 +173,11 @@ pub fn running() -> bool {
     !pids(EXE).is_empty()
 }
 
+/// Process ids of the open test windows (teardown_modtest.exe).
+pub fn pids_of_tests() -> Vec<u32> {
+    pids(EXE)
+}
+
 /// Process ids of every running process with this image name (`tasklist`, CSV rows
 /// `"name","pid",...`; no match prints an INFO line instead).
 fn pids(image: &str) -> Vec<u32> {
