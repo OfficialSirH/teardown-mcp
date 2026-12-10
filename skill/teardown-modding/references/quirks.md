@@ -131,7 +131,8 @@ items are listed at the end. Re-measure after a game update: the probes are in
   the engine on a worker thread within minutes (access violations in teardown.exe).
 - `GetTimeStep()` is capped at 1/30 s on both halves (it read 33 ms while the game ran at
   4 FPS); `GetFps()` follows the real frame time (0.2 to 1 during multi-second freezes). A
-  script cannot time a freeze with `GetTimeStep`.
+  script cannot time a freeze with `GetTimeStep`. The cap is the main loop's: it clamps
+  the frame time to two tick steps (read in the code, 2026-12-10).
 - **Callbacks are plain table assignments** (`function server.tick() end` assigns
   `server.tick`), so a metatable `__newindex` on `server` / `client`, installed by an include
   before the callbacks are defined, can wrap every callback of a script (per-callback timing
@@ -195,6 +196,11 @@ items are listed at the end. Re-measure after a game update: the probes are in
   90 client scripts at 0.1 to 0.3 ms each took 11 to 12 ms of a frame in the profiler.
 - *Observed:* `GetTime()` differed between scripts in the same frame (a script spawned later
   read about 30 s less than the level's scripts), as if it counted from the script's start.
+  The engine's code (build 0x6b17ca5e, read 2026-12-10) agrees: each script half keeps its
+  own clocks from its own load. It keeps two: `tick` adds the frame time to one and `update`
+  adds the tick step to the other, and `GetTime()` returns whichever of the two was written
+  last, so in `tick` it is the sum of frame times and in `update` the sum of tick steps
+  (not measured).
 - In `client.draw()` the non-UI API is callable as in `client.tick`.
 
 ## 2. Wrong-side calls

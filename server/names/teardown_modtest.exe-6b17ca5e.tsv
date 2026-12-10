@@ -226,6 +226,7 @@
 0x0e7fa0	PaintApply	found	read:code: applies a paint spot to the shapes PaintScene found (type, radius and probability bytes, seed); on the host (role 1) with at least one shape it also sends APPLY_PAINT through NetSendApplyPaint
 0x0e9460	SceneLoadXmlElements	found	read:code: the scene loader's element walk for a level or a spawn (vox, voxbox, compound and the rest); reads <vox> attributes by number (VoxAttrName) and loads the file with VoxLoadFile
 0x0f0b70	SceneBuildCollisionData	found	read:code: called near the end of SceneLoadLevel (after the snow pass) and by another loader (0xf1a20); runs CollisionDataTask jobs over the shapes (the place of mt 0xef160)
+0x0f13f0	ScenePostUpdateScripts	found	read:code: runs every level script entity's postUpdate (ScriptEntityPostUpdate) over the scene's script list (+0x280); from GameTick after the physics step and PlayerPostStepUpdate
 0x0f1e70	Scene::quicksave	changed (same place)	read:fn-string: uses the string "Scene::quicksave"
 0x0f2450	SceneRaycast	found	read:code: the scene raycast LuaQueryRaycast, ToolAimRay, PlayerConstraints and the snow pass call: broadphase candidates, QueryFilterAcceptsShape, then ShapeRaycast per shape
 0x0f29c0	QueryRaycastRopeImpl	changed (same place)	guessed:lua-callee: the only engine function LuaQueryRaycastRope calls besides the Lua argument helpers; 6 other caller(s)
@@ -255,6 +256,7 @@
 0x1058e0	SoundsQueueLoad	found	read:code: makes a SoundLoadTask for one soundbank entry and appends it to the sound object's load queue (+0x7608)
 0x105ce0	SoundPlayAt	found	read:code: plays a loaded sound at a position with a volume on this machine; LuaPlaySound and the light update call it
 0x105e00	SoundbankPlayHud	same	guessed:msg-case: the one function the case for network message SOUNDBANK_PLAY_HUD (id 0x61) calls after reading it; also called elsewhere
+0x105e60	SoundLoopPlayAt	found	read:code: plays one frame of a loaded loop at a position with a volume and pitch on this machine; LuaPlayLoop calls it
 0x106500	MusicPlay	same	guessed:msg-case: the one function the case for network message MUSIC_PLAY (id 0x69) calls after reading it; also called elsewhere
 0x106550	SoundbankPlayWorld	found	read:code: sends SOUNDBANK_PLAY_WORLD through the network session (NetSendSoundbankPlayWorld) and plays the sound here; the grab and throw sounds use it
 0x107c40	MusicPaused	same	guessed:msg-case: the one function the case for network message MUSIC_PAUSED (id 0x6a) calls after reading it; also called elsewhere
@@ -518,6 +520,7 @@
 0x1835e0	NetSendPlayerSetTool	found	read:code: builds and sends PLAYER_SET_TOOL (0x52) with the player and the tool name to one member
 0x183680	NetSendPlayerToolAmmo	found	read:code: builds and sends PLAYER_TOOL_AMMO (0x54) with the player, the tool name and the ammo
 0x1837e0	NetSendPlayerToolEnabled	found	read:code: builds and sends PLAYER_TOOL_ENABLED (0x56) with the player, the tool name and the flag
+0x183890	NetSendPlayerRegisterTool	found	read:code: builds and sends PLAYER_REGISTER_TOOL (id 0x5a): tool id, name, file, the script's mod text and group; from LuaRegisterTool
 0x183960	NetSendPlayerRemoveVehicleRig	same	guessed:msg-send: builds network message PLAYER_REMOVE_VEHICLE_RIG (id 0x5b) and nothing else; may do more than send it
 0x1844a0	ScreenStatesApplyPending	found	read:code: applies each kept SCREEN_STATE record to its screen once the screen's UI runs: enabled (through ScreenSetEnabled when it differs), mouse position (unless the local player uses the screen), the UI stream
 0x184c90	NetDispatchScreenMsgs	found	read:code: switch for SCREEN_STATE and SCREEN_MOUSE_POS (0x8e-0x8f); the mouse position is stored on the screen (+0x4c4, +0x4c8) only while playing
@@ -546,9 +549,11 @@
 0x18b6e0	NetSendSoundbankUnload	same	guessed:msg-send: builds network message SOUNDBANK_UNLOAD (id 0x5f) and nothing else; may do more than send it
 0x18b780	NetSendSoundloopLoad	same	guessed:msg-send: builds network message SOUNDLOOP_LOAD (id 0x65) and nothing else; may do more than send it
 0x18b840	NetSendSoundloopPlay	same	guessed:msg-send: builds network message SOUNDLOOP_PLAY (id 0x67) and nothing else; may do more than send it
+0x18b940	NetSoundLoopAddInstance	found	read:code: adds a playing loop instance (script, handle, position, volume, pitch, register flag) to the session's per-frame loop table that SOUNDLOOP_PLAY is built from; from LuaPlayLoop on a server half
 0x18baf0	NetSendSoundloopSetProgress	same	guessed:msg-send: builds network message SOUNDLOOP_SET_PROGRESS (id 0x68) and nothing else; may do more than send it
 0x18bba0	NetSendSoundloopUnload	same	guessed:msg-send: builds network message SOUNDLOOP_UNLOAD (id 0x66) and nothing else; may do more than send it
 0x18bc40	SetMusicLowPassImpl	same	guessed:lua-callee: the only engine function LuaSetMusicLowPass calls besides the Lua argument helpers
+0x18bc50	NetSetMusicTrack	found	read:code: sets the session's music track text (MUSIC_PLAY goes out when it differs from the one last sent); PlayMusic sets the path, StopMusic an empty text, from server halves only
 0x18bc70	SetMusicVolumeImpl	same	guessed:lua-callee: the only engine function LuaSetMusicVolume calls besides the Lua argument helpers
 0x18df80	NetworkClient::vf0	same	read:rtti: virtual slot 0 of NetworkClient
 0x18dff0	NetworkClientTCP::vf0	same	read:rtti: virtual slot 0 of NetworkClientTCP
@@ -975,7 +980,7 @@
 0x44f520	TurboTool::vf0	same	read:rtti: virtual slot 0 of TurboTool
 0x44f560	CableTool::vf5	changed (same place)	read:rtti: virtual slot 5 of CableTool
 0x44f580	PlankTool::vf5	changed (same place)	read:rtti: virtual slot 5 of PlankTool
-0x44f5b0	PlayerRegisterTool	same	guessed:msg-case: the one function the case for network message PLAYER_REGISTER_TOOL (id 0x5a) calls after reading it; also called elsewhere
+0x44f5b0	PlayerRegisterTool	same	read:code: registers a tool on one player: an existing tool with the id (compared ignoring case) is destroyed and swap-removed, then a new tool record (0x138 bytes) with id, name, file, mod and group is appended; LuaRegisterTool calls it per player, the PLAYER_REGISTER_TOOL case too
 0x44f710	CableTool::vf16	same (re-found: function table)	read:rtti: virtual slot 16 of CableTool
 0x44f760	PlankTool::vf16	same (re-found: function table)	read:rtti: virtual slot 16 of PlankTool
 0x44f930	BombTool::vf17	changed (same prologue)	read:rtti: virtual slot 17 of BombTool
@@ -1100,9 +1105,11 @@
 0x475250	Screen::vf2	changed (same prologue)	read:rtti: virtual slot 2 of Screen
 0x475330	ScreenSetEnabled	found	read:code: sets a screen's enabled byte (+0xb8), plays the on or off sound, clears the screen's UI state when switched off; sends nothing
 0x475440	ScreenSetMousePos	found	read:code: stores two numbers at screen +0x40 and +0x44 (the mouse position from SCREEN_STATE)
+0x476690	ScriptEntityUpdateAfterPhysics	found	read:code: calls ScriptsUpdate on an object's core (+0x2250) when +0xb8 is set and +0x25d8 is set or +0xc is negative; SceneUpdate calls it after PhysicsUpdate for entities without the tag "disabled" [which objects: not read]
 0x4768f0	Script::vf0	same	read:rtti: virtual slot 0 of Script
 0x476d60	ScriptLoadFiles	found	read:code: loads the script's file (+0xa8) into its client half (+0x48) and server half (+0x40) with ScriptHalfLoad; true when both loaded
 0x476db0	Script::vf3	changed (same place)	read:rtti: virtual slot 3 of Script
+0x477160	ScriptEntityPostUpdate	found	read:code: a level script entity's postUpdate: ScriptCore slot 3 on the server core (+0x48), then the client core; from ScenePostUpdateScripts once per tick
 0x477340	Script::vf2	same	read:rtti: virtual slot 2 of Script
 0x477b60	ScriptEntityTick	found	read:code: a level script entity's tick: the server core (+0x48), then the client core (+0x40); from SceneFrameUpdate after the DisablePlayer clear
 0x477c60	ScriptEntityUpdate	found	read:code: a level script entity's update: the server core (+0x48), then the client core (+0x40); from SceneUpdate, once per tick
@@ -1610,18 +1617,22 @@
 0x4b0360	LuafireUpdateCPP	same	read:lua-register: registered as fireUpdateCPP
 0x4b1420	ScriptGetPlayer	found	read:code: the Lua player functions' id lookup: negative ids count as 0, 0 is the local player (players[game +0x168], not range-checked), else GetPlayerById, else a second player list (game +0xd0)
 0x4b16e0	ScriptRegistryKey	found	read:code: rewrites a script's registry key: savegame.mod / session.mod get the mod id (script +0x420), and for writes savegame.* and options.* become the empty key
+0x4b1b30	ScriptSpawnModCheck	found	read:code: Spawn's cross-mod check: in a multiplayer session a path "<id>:....xml" whose id names an installed mod without mods.available.<id> gives the text "Spawn(...) blocked in multiplayer: mod ... is not listed in mods.available."; empty text when allowed
 0x4b2900	ScriptCore::vf0	same	read:rtti: virtual slot 0 of ScriptCore
 0x4b2a80	ScriptHalfLoad	found	read:code: loads a script file into one half's Lua state; handles the local- mod prefix and sets up the server and client tables
+0x4b3550	ScriptLoadResource	found	read:code: finds or adds an entry in a script's resource list (+0x3d8 count, +0x3e0 entries of 0x50 bytes: kind, path, object): same kind and path give the same entry; returns index + 1 (the handle LoadSound and LoadLoop return)
 0x4b3e60	MergeShapeImpl	same	guessed:lua-callee: the only engine function LuaMergeShape calls besides the Lua argument helpers
 0x4b4120	ShapeMerge	changed (same place)	guessed:msg-case: the one function the case for network message SHAPE_MERGE (id 0x2d) calls after reading it; also called elsewhere
 0x4b4f00	ScriptCore::vf3	same	read:code: ScriptCore slot 3: runs the core's postUpdate callback
 0x4b5080	PhysicsApplyScriptRequests	found	read:code: from PhysicsUpdate before the solve: adds the scripts' queued velocity constraints (scene +0x25b8, types 1 and 2) and marks the bodies queued by WatchBodyHit (scene +0x25a8, awake ones only); empties both queues
 0x4b5820	ScriptCore::vf4	same	read:code: ScriptCore slot 4: runs the core's render callback
+0x4b5a30	ScriptQueryFilterReset	found	read:code: resets a script's query filter (+0x358): include 0xffff, require 0, exclude 0x340, mask 0xff, reject-transparent off, empty body and shape reject lists; after every Lua query and at the start of tick, update, postUpdate and render
 0x4b62d0	LuaApiCall	same	read:lua-register: runs at every call of a checked API function: the "before init" rule, then the side mask (1 client half, 2 server half), then the C function (was LuaRegisterFunction: it does not register anything)
 0x4b66e0	SoundbankLoad	same	guessed:msg-case: last of the functions the case for network message SOUNDBANK_LOAD (id 0x5e) calls
 0x4b6710	SoundbankPlayResource	same	guessed:msg-case: the one function the case for network message SOUNDBANK_PLAY_RESOURCE (id 0x62) calls after reading it; also called elsewhere
 0x4b6740	LuasmokeUpdateCPP	same	read:lua-register: registered as smokeUpdateCPP
 0x4b6f80	TornadoSpawnParticlesCPPImpl	same	guessed:lua-callee: the only engine function LuaTornadoSpawnParticlesCPP calls besides the Lua argument helpers
+0x4b7030	ScriptSpawnXml	found	read:code: the spawn LuaSpawn and LuaSpawnLayer call after their checks: loads the XML (file or text) at a transform with allowStatic and jointExisting and returns the new entities
 0x4b7470	ShapeSplit	changed (same place)	guessed:msg-case: the one function the case for network message SHAPE_SPLIT (id 0x2c) calls after reading it; also called elsewhere
 0x4b7820	ScriptCore::vf1	changed (same place)	read:code: ScriptCore slot 1: runs the core's tick callback
 0x4b8300	LuatrailUpdateCPP	changed (same place)	read:lua-register: registered as trailUpdateCPP
