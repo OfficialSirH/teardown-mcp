@@ -1271,6 +1271,10 @@ The engine's rules behind these numbers are in the dedicated-server docs (`destr
   makes, r being the first pellet's, `k + s × (0.1 - k)` with `k = 0.5 + 0.5 ×
   clamp(damage, 3, 5) / 3`, `s = 1 - (1 - d / R)²` and R the range (60 by default): 586 voxels of
   a 0.2 m wood wall from 2 m (r 1.25), 332 from 10 m (r 0.96). Close up it blows a big hole.
+  With a wide spread (0.3) from 8 m the pellets stay apart: 21 and 18 holes from two shots,
+  each pellet's hole smaller than the one before (pellet i: r × (1 - i / 24)), holes closer
+  than 0.7 × the larger radius merged. The pattern is random per shot (the host draws one of
+  256 seeds).
 - **Rocket:** flies from the eye at `game.tool.rocket.speed` (30), falls with 0.2 × gravity,
   and explodes with size `1.2 + 0.6 × clamp((game.tool.rocket.damage - 3) / 2, 0, 1)` (1.8 at
   5) **one step short** of what it hits: 0.5 m before the wall at speed 30. It hits players
