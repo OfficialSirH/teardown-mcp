@@ -1362,7 +1362,7 @@
 0x4a9e70	ShapeMerge	found	guessed:msg-case: the one function the case for network message SHAPE_MERGE (id 0x2d) calls after reading it; also called elsewhere
 0x4aac40	ScriptCore::vf3	found	read:rtti: virtual slot 3 of ScriptCore
 0x4ab560	ScriptCore::vf4	found	read:rtti: virtual slot 4 of ScriptCore
-0x4ac010	LuaRegisterFunction	found	read:lua-register: called with (name, C function) for every Lua API function
+0x4ac010	LuaApiCall	found	read:lua-register: runs at every call of a checked API function: the "before init" rule, then the side mask (1 client half, 2 server half), then the C function (was LuaRegisterFunction: it does not register anything)
 0x4ac420	SoundbankLoad	found	guessed:msg-case: last of the functions the case for network message SOUNDBANK_LOAD (id 0x5e) calls
 0x4ac450	SoundbankPlayResource	found	guessed:msg-case: the one function the case for network message SOUNDBANK_PLAY_RESOURCE (id 0x62) calls after reading it; also called elsewhere
 0x4ac480	LuasmokeUpdateCPP	found	read:lua-register: registered as smokeUpdateCPP

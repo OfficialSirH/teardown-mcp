@@ -1148,6 +1148,7 @@
 0x480270	LuaFindVehicle	same (re-found: lua registration)	read:lua-register: registered as FindVehicle
 0x480280	LuaFindVehicles	same (re-found: lua registration)	read:lua-register: registered as FindVehicles
 0x480290	LuaFxEmitSmokeCPP	changed (same prologue)	read:lua-register: registered as FxEmitSmokeCPP
+0x480b00	LuaGetActionByButton	found	read:lua-register: registered as GetActionByButton in the checked table
 0x480e40	LuaGetAddedPlayers	same (re-found: lua registration)	read:lua-register: registered as GetAddedPlayers
 0x480f30	LuaGetAllPlayers	same (re-found: lua registration)	read:lua-register: registered as GetAllPlayers
 0x481020	LuaGetAnimationClipDuration	same	read:lua-register: registered as GetAnimationClipDuration
@@ -1177,6 +1178,7 @@
 0x4829c0	LuaGetBoneWorldTransform	same	read:lua-register: registered as GetBoneWorldTransform
 0x482b30	LuaGetBoundaryArea	same	read:lua-register: registered as GetBoundaryArea
 0x482ba0	LuaGetBoundaryBounds	same	read:lua-register: registered as GetBoundaryBounds
+0x482c20	LuaGetButtonsByAction	found	read:lua-register: registered as GetButtonsByAction in the checked table
 0x482dc0	LuaGetCameraTransform	same	read:lua-register: registered as GetCameraTransform
 0x482e70	LuaGetDescription	same	read:lua-register: registered as GetDescription
 0x483030	LuaGetEntityChildren	same	read:lua-register: registered as GetEntityChildren
@@ -1195,6 +1197,7 @@
 0x484aa0	LuaGetJointedBodies	changed (same place)	read:lua-register: registered as GetJointedBodies
 0x484bd0	LuaGetKeyByAction	changed (same place)	read:lua-register: registered as GetKeyByAction
 0x484cd0	LuaGetLastSound	same	read:lua-register: registered as GetLastSound
+0x484d20	LuaGetLayoutActions	found	read:lua-register: registered as GetLayoutActions in the checked table
 0x484e50	LuaGetLightShape	same	read:lua-register: registered as GetLightShape
 0x484ef0	LuaGetLightTransform	same	read:lua-register: registered as GetLightTransform
 0x485060	LuaGetLocalPlayer	same	read:lua-register: registered as GetLocalPlayer
@@ -1256,6 +1259,7 @@
 0x489220	LuaGetRopePointPosition	same	read:lua-register: registered as GetRopePointPosition
 0x489370	LuaGetScreenPlayer	changed (same place)	read:lua-register: registered as GetScreenPlayer
 0x489420	LuaGetScreenShape	same	read:lua-register: registered as GetScreenShape
+0x4894c0	LuaGetScriptId	found	read:lua-register: registered as GetScriptId in the checked table
 0x4894e0	LuaGetSessionPlayerCount	same	read:lua-register: registered as GetSessionPlayerCount
 0x489520	LuaGetShapeBody	same	read:lua-register: registered as GetShapeBody
 0x4895c0	LuaGetShapeBounds	same	read:lua-register: registered as GetShapeBounds
@@ -1577,7 +1581,7 @@
 0x4b4f00	ScriptCore::vf3	same	read:code: ScriptCore slot 3: runs the core's postUpdate callback
 0x4b5080	PhysicsApplyScriptRequests	found	read:code: from PhysicsUpdate before the solve: adds the scripts' queued velocity constraints (scene +0x25b8, types 1 and 2) and marks the bodies queued by WatchBodyHit (scene +0x25a8, awake ones only); empties both queues
 0x4b5820	ScriptCore::vf4	same	read:code: ScriptCore slot 4: runs the core's render callback
-0x4b62d0	LuaRegisterFunction	same	read:lua-register: called with (name, C function) for every Lua API function
+0x4b62d0	LuaApiCall	same	read:lua-register: runs at every call of a checked API function: the "before init" rule, then the side mask (1 client half, 2 server half), then the C function (was LuaRegisterFunction: it does not register anything)
 0x4b66e0	SoundbankLoad	same	guessed:msg-case: last of the functions the case for network message SOUNDBANK_LOAD (id 0x5e) calls
 0x4b6710	SoundbankPlayResource	same	guessed:msg-case: the one function the case for network message SOUNDBANK_PLAY_RESOURCE (id 0x62) calls after reading it; also called elsewhere
 0x4b6740	LuasmokeUpdateCPP	same	read:lua-register: registered as smokeUpdateCPP
@@ -1587,12 +1591,760 @@
 0x4b8300	LuatrailUpdateCPP	changed (same place)	read:lua-register: registered as trailUpdateCPP
 0x4b89f0	SoundbankUnload	same	guessed:msg-case: the one function the case for network message SOUNDBANK_UNLOAD (id 0x5f) calls after reading it; also called elsewhere
 0x4b8b90	ScriptsUpdate	same	read:code: runs one script core's update callback (the script's update name string) with a time step; per tick for level scripts (ScriptEntityUpdate), also per frame for some game cores
+0x4b8d20	LuaThunkAbortPath	found	read:lua-register: the registered entry of AbortPath: passes side mask 3 (both halves) and LuaAbortPath to LuaApiCall
+0x4b8d50	LuaThunkAddHeat	found	read:lua-register: the registered entry of AddHeat: passes side mask 2 (the server half only) and LuaAddHeat to LuaApiCall
+0x4b8d80	LuaThunkAddMapMarker	found	read:lua-register: the registered entry of AddMapMarker: passes side mask 1 (the client half only) and LuaAddMapMarker to LuaApiCall
+0x4b8db0	LuaThunkAddSnow	found	read:lua-register: the registered entry of AddSnow: passes side mask 2 (the server half only) and LuaAddSnow to LuaApiCall
+0x4b8de0	LuaThunkApplyBodyImpulse	found	read:lua-register: the registered entry of ApplyBodyImpulse: passes side mask 3 (both halves) and LuaApplyBodyImpulse to LuaApiCall
+0x4b8e10	LuaThunkApplyPlayerDamage	found	read:lua-register: the registered entry of ApplyPlayerDamage: passes side mask 2 (the server half only) and LuaApplyPlayerDamage to LuaApiCall
+0x4b8e40	LuaThunkAttachCameraTo	found	read:lua-register: the registered entry of AttachCameraTo: passes side mask 1 (the client half only) and LuaAttachCameraTo to LuaApiCall
+0x4b8e70	LuaThunkBeginAnimationGroup	found	read:lua-register: the registered entry of BeginAnimationGroup: passes side mask 3 (both halves) and LuaBeginAnimationGroup to LuaApiCall
+0x4b8ea0	LuaThunkBreakRope	found	read:lua-register: the registered entry of BreakRope: passes side mask 3 (both halves) and LuaBreakRope to LuaApiCall
+0x4b8ed0	LuaThunkClearPlayerRig	found	read:lua-register: the registered entry of ClearPlayerRig: passes side mask 3 (both halves) and LuaClearPlayerRig to LuaApiCall
+0x4b8f00	LuaThunkClearShape	found	read:lua-register: the registered entry of ClearShape: passes side mask 3 (both halves) and LuaClearShape to LuaApiCall
+0x4b8f30	LuaThunkConstrainAngularVelocity	found	read:lua-register: the registered entry of ConstrainAngularVelocity: passes side mask 3 (both halves) and LuaConstrainAngularVelocity to LuaApiCall
+0x4b8f60	LuaThunkConstrainOrientation	found	read:lua-register: the registered entry of ConstrainOrientation: passes side mask 3 (both halves) and LuaConstrainOrientation to LuaApiCall
+0x4b8f90	LuaThunkConstrainPosition	found	read:lua-register: the registered entry of ConstrainPosition: passes side mask 3 (both halves) and LuaConstrainPosition to LuaApiCall
+0x4b8fc0	LuaThunkConstrainVelocity	found	read:lua-register: the registered entry of ConstrainVelocity: passes side mask 3 (both halves) and LuaConstrainVelocity to LuaApiCall
+0x4b8ff0	LuaThunkCopyAnimatorState	found	read:lua-register: the registered entry of CopyAnimatorState: passes side mask 1 (the client half only) and LuaCopyAnimatorState to LuaApiCall
+0x4b9020	LuaThunkCopyShapeContent	found	read:lua-register: the registered entry of CopyShapeContent: passes side mask 3 (both halves) and LuaCopyShapeContent to LuaApiCall
+0x4b9050	LuaThunkCopyShapePalette	found	read:lua-register: the registered entry of CopyShapePalette: passes side mask 3 (both halves) and LuaCopyShapePalette to LuaApiCall
+0x4b9080	LuaThunkCreateHaptic	found	read:lua-register: the registered entry of CreateHaptic: passes side mask 1 (the client half only) and LuaCreateHaptic to LuaApiCall
+0x4b90b0	LuaThunkCreatePathPlanner	found	read:lua-register: the registered entry of CreatePathPlanner: passes side mask 3 (both halves) and LuaCreatePathPlanner to LuaApiCall
+0x4b90e0	LuaThunkCreateShape	found	read:lua-register: the registered entry of CreateShape: passes side mask 3 (both halves) and LuaCreateShape to LuaApiCall
+0x4b9110	LuaThunkDebugCross	found	read:lua-register: the registered entry of DebugCross: passes side mask 3 (both halves) and LuaDebugCross to LuaApiCall
+0x4b9140	LuaThunkDebugLine	found	read:lua-register: the registered entry of DebugLine: passes side mask 3 (both halves) and LuaDebugLine to LuaApiCall
+0x4b9170	LuaThunkDebugPrint	found	read:lua-register: the registered entry of DebugPrint: passes side mask 3 (both halves) and LuaDebugPrint to LuaApiCall
+0x4b91a0	LuaThunkDebugTransform	found	read:lua-register: the registered entry of DebugTransform: passes side mask 3 (both halves) and LuaDebugTransform to LuaApiCall
+0x4b91d0	LuaThunkDebugWatch	found	read:lua-register: the registered entry of DebugWatch: passes side mask 3 (both halves) and LuaDebugWatch to LuaApiCall
+0x4b9200	LuaThunkDelete	found	read:lua-register: the registered entry of Delete: passes side mask 3 (both halves) and LuaDelete to LuaApiCall
+0x4b9230	LuaThunkDeletePathPlanner	found	read:lua-register: the registered entry of DeletePathPlanner: passes side mask 3 (both halves) and LuaDeletePathPlanner to LuaApiCall
+0x4b9260	LuaThunkDeleteShape	found	read:lua-register: the registered entry of DeleteShape: passes side mask 3 (both halves) and LuaDeleteShape to LuaApiCall
+0x4b9290	LuaThunkDetachJointFromShape	found	read:lua-register: the registered entry of DetachJointFromShape: passes side mask 3 (both halves) and LuaDetachJointFromShape to LuaApiCall
+0x4b92c0	LuaThunkDisableAllLights	found	read:lua-register: the registered entry of DisableAllLights: passes side mask 3 (both halves) and LuaDisableAllLights to LuaApiCall
+0x4b92f0	LuaThunkDisableCrouch	found	read:lua-register: the registered entry of DisableCrouch: passes side mask 3 (both halves) and LuaDisableCrouch to LuaApiCall
+0x4b9320	LuaThunkDisableMotionBlur	found	read:lua-register: the registered entry of DisableMotionBlur: passes side mask 1 (the client half only) and LuaDisableMotionBlur to LuaApiCall
+0x4b9350	LuaThunkDisablePlayer	found	read:lua-register: the registered entry of DisablePlayer: passes side mask 2 (the server half only) and LuaDisablePlayer to LuaApiCall
+0x4b9380	LuaThunkDisablePlayerDamage	found	read:lua-register: the registered entry of DisablePlayerDamage: passes side mask 2 (the server half only) and LuaDisablePlayerDamage to LuaApiCall
+0x4b93b0	LuaThunkDisablePlayerInput	found	read:lua-register: the registered entry of DisablePlayerInput: passes side mask 2 (the server half only) and LuaDisablePlayerInput to LuaApiCall
+0x4b93e0	LuaThunkDrawBodyHighlight	found	read:lua-register: the registered entry of DrawBodyHighlight: passes side mask 3 (both halves) and LuaDrawBodyHighlight to LuaApiCall
+0x4b9410	LuaThunkDrawBodyOutline	found	read:lua-register: the registered entry of DrawBodyOutline: passes side mask 3 (both halves) and LuaDrawBodyOutline to LuaApiCall
+0x4b9440	LuaThunkDrawLine	found	read:lua-register: the registered entry of DrawLine: passes side mask 3 (both halves) and LuaDrawLine to LuaApiCall
+0x4b9470	LuaThunkDrawShapeBox	found	read:lua-register: the registered entry of DrawShapeBox: passes side mask 3 (both halves) and LuaDrawShapeBox to LuaApiCall
+0x4b94a0	LuaThunkDrawShapeHighlight	found	read:lua-register: the registered entry of DrawShapeHighlight: passes side mask 3 (both halves) and LuaDrawShapeHighlight to LuaApiCall
+0x4b94d0	LuaThunkDrawShapeLine	found	read:lua-register: the registered entry of DrawShapeLine: passes side mask 3 (both halves) and LuaDrawShapeLine to LuaApiCall
+0x4b9500	LuaThunkDrawShapeOutline	found	read:lua-register: the registered entry of DrawShapeOutline: passes side mask 3 (both halves) and LuaDrawShapeOutline to LuaApiCall
+0x4b9530	LuaThunkDrawSprite	found	read:lua-register: the registered entry of DrawSprite: passes side mask 3 (both halves) and LuaDrawSprite to LuaApiCall
+0x4b9560	LuaThunkDriveVehicle	found	read:lua-register: the registered entry of DriveVehicle: passes side mask 2 (the server half only) and LuaDriveVehicle to LuaApiCall
+0x4b9590	LuaThunkEndAnimationGroup	found	read:lua-register: the registered entry of EndAnimationGroup: passes side mask 3 (both halves) and LuaEndAnimationGroup to LuaApiCall
+0x4b95c0	LuaThunkExplosion	found	read:lua-register: the registered entry of Explosion: passes side mask 2 (the server half only) and LuaExplosion to LuaApiCall
+0x4b95f0	LuaThunkExtrudeShape	found	read:lua-register: the registered entry of ExtrudeShape: passes side mask 3 (both halves) and LuaExtrudeShape to LuaApiCall
+0x4b9620	LuaThunkFindAnimator	found	read:lua-register: the registered entry of FindAnimator: passes side mask 3 (both halves) and LuaFindAnimator to LuaApiCall
+0x4b9650	LuaThunkFindAnimators	found	read:lua-register: the registered entry of FindAnimators: passes side mask 3 (both halves) and LuaFindAnimators to LuaApiCall
+0x4b9680	LuaThunkFindBodies	found	read:lua-register: the registered entry of FindBodies: passes side mask 3 (both halves) and LuaFindBodies to LuaApiCall
+0x4b96b0	LuaThunkFindBody	found	read:lua-register: the registered entry of FindBody: passes side mask 3 (both halves) and LuaFindBody to LuaApiCall
+0x4b96e0	LuaThunkFindEntities	found	read:lua-register: the registered entry of FindEntities: passes side mask 3 (both halves) and LuaFindEntities to LuaApiCall
+0x4b9710	LuaThunkFindEntity	found	read:lua-register: the registered entry of FindEntity: passes side mask 3 (both halves) and LuaFindEntity to LuaApiCall
+0x4b9740	LuaThunkFindJoint	found	read:lua-register: the registered entry of FindJoint: passes side mask 3 (both halves) and LuaFindJoint to LuaApiCall
+0x4b9770	LuaThunkFindJoints	found	read:lua-register: the registered entry of FindJoints: passes side mask 3 (both halves) and LuaFindJoints to LuaApiCall
+0x4b97a0	LuaThunkFindLight	found	read:lua-register: the registered entry of FindLight: passes side mask 3 (both halves) and LuaFindLight to LuaApiCall
+0x4b97d0	LuaThunkFindLights	found	read:lua-register: the registered entry of FindLights: passes side mask 3 (both halves) and LuaFindLights to LuaApiCall
+0x4b9800	LuaThunkFindLocation	found	read:lua-register: the registered entry of FindLocation: passes side mask 3 (both halves) and LuaFindLocation to LuaApiCall
+0x4b9830	LuaThunkFindLocations	found	read:lua-register: the registered entry of FindLocations: passes side mask 3 (both halves) and LuaFindLocations to LuaApiCall
+0x4b9860	LuaThunkFindRig	found	read:lua-register: the registered entry of FindRig: passes side mask 3 (both halves) and LuaFindRig to LuaApiCall
+0x4b9890	LuaThunkFindScreen	found	read:lua-register: the registered entry of FindScreen: passes side mask 3 (both halves) and LuaFindScreen to LuaApiCall
+0x4b98c0	LuaThunkFindScreens	found	read:lua-register: the registered entry of FindScreens: passes side mask 3 (both halves) and LuaFindScreens to LuaApiCall
+0x4b98f0	LuaThunkFindShape	found	read:lua-register: the registered entry of FindShape: passes side mask 3 (both halves) and LuaFindShape to LuaApiCall
+0x4b9920	LuaThunkFindShapes	found	read:lua-register: the registered entry of FindShapes: passes side mask 3 (both halves) and LuaFindShapes to LuaApiCall
+0x4b9950	LuaThunkFindTrigger	found	read:lua-register: the registered entry of FindTrigger: passes side mask 3 (both halves) and LuaFindTrigger to LuaApiCall
+0x4b9980	LuaThunkFindTriggers	found	read:lua-register: the registered entry of FindTriggers: passes side mask 3 (both halves) and LuaFindTriggers to LuaApiCall
+0x4b99b0	LuaThunkFindVehicle	found	read:lua-register: the registered entry of FindVehicle: passes side mask 3 (both halves) and LuaFindVehicle to LuaApiCall
+0x4b99e0	LuaThunkFindVehicles	found	read:lua-register: the registered entry of FindVehicles: passes side mask 3 (both halves) and LuaFindVehicles to LuaApiCall
+0x4b9a10	LuaThunkFxEmitSmokeCPP	found	read:lua-register: the registered entry of FxEmitSmokeCPP: passes side mask 3 (both halves) and LuaFxEmitSmokeCPP to LuaApiCall
+0x4b9a40	LuaThunkGetAddedPlayers	found	read:lua-register: the registered entry of GetAddedPlayers: passes side mask 3 (both halves) and LuaGetAddedPlayers to LuaApiCall
+0x4b9a70	LuaThunkGetAllPlayers	found	read:lua-register: the registered entry of GetAllPlayers: passes side mask 3 (both halves) and LuaGetAllPlayers to LuaApiCall
+0x4b9aa0	LuaThunkGetAnimationClipDuration	found	read:lua-register: the registered entry of GetAnimationClipDuration: passes side mask 3 (both halves) and LuaGetAnimationClipDuration to LuaApiCall
+0x4b9ad0	LuaThunkGetAnimationClipLoopPosition	found	read:lua-register: the registered entry of GetAnimationClipLoopPosition: passes side mask 3 (both halves) and LuaGetAnimationClipLoopPosition to LuaApiCall
+0x4b9b00	LuaThunkGetAnimationClipNames	found	read:lua-register: the registered entry of GetAnimationClipNames: passes side mask 3 (both halves) and LuaGetAnimationClipNames to LuaApiCall
+0x4b9b30	LuaThunkGetAnimationInstancePosition	found	read:lua-register: the registered entry of GetAnimationInstancePosition: passes side mask 3 (both halves) and LuaGetAnimationInstancePosition to LuaApiCall
+0x4b9b60	LuaThunkGetAnimatorAdjustTransformIK	found	read:lua-register: the registered entry of GetAnimatorAdjustTransformIK: passes side mask 3 (both halves) and LuaGetAnimatorAdjustTransformIK to LuaApiCall
+0x4b9b90	LuaThunkGetAnimatorTransform	found	read:lua-register: the registered entry of GetAnimatorTransform: passes side mask 3 (both halves) and LuaGetAnimatorTransform to LuaApiCall
+0x4b9bc0	LuaThunkGetBodyAngularVelocity	found	read:lua-register: the registered entry of GetBodyAngularVelocity: passes side mask 3 (both halves) and LuaGetBodyAngularVelocity to LuaApiCall
+0x4b9bf0	LuaThunkGetBodyAnimator	found	read:lua-register: the registered entry of GetBodyAnimator: passes side mask 3 (both halves) and LuaGetBodyAnimator to LuaApiCall
+0x4b9c20	LuaThunkGetBodyBounds	found	read:lua-register: the registered entry of GetBodyBounds: passes side mask 3 (both halves) and LuaGetBodyBounds to LuaApiCall
+0x4b9c50	LuaThunkGetBodyCenterOfMass	found	read:lua-register: the registered entry of GetBodyCenterOfMass: passes side mask 3 (both halves) and LuaGetBodyCenterOfMass to LuaApiCall
+0x4b9c80	LuaThunkGetBodyClosestPoint	found	read:lua-register: the registered entry of GetBodyClosestPoint: passes side mask 3 (both halves) and LuaGetBodyClosestPoint to LuaApiCall
+0x4b9cb0	LuaThunkGetBodyHit	found	read:lua-register: the registered entry of GetBodyHit: passes side mask 3 (both halves) and LuaGetBodyHit to LuaApiCall
+0x4b9ce0	LuaThunkGetBodyHitsCount	found	read:lua-register: the registered entry of GetBodyHitsCount: passes side mask 3 (both halves) and LuaGetBodyHitsCount to LuaApiCall
+0x4b9d10	LuaThunkGetBodyMass	found	read:lua-register: the registered entry of GetBodyMass: passes side mask 3 (both halves) and LuaGetBodyMass to LuaApiCall
+0x4b9d40	LuaThunkGetBodyPlayer	found	read:lua-register: the registered entry of GetBodyPlayer: passes side mask 3 (both halves) and LuaGetBodyPlayer to LuaApiCall
+0x4b9d70	LuaThunkGetBodyShapes	found	read:lua-register: the registered entry of GetBodyShapes: passes side mask 3 (both halves) and LuaGetBodyShapes to LuaApiCall
+0x4b9da0	LuaThunkGetBodyTransform	found	read:lua-register: the registered entry of GetBodyTransform: passes side mask 3 (both halves) and LuaGetBodyTransform to LuaApiCall
+0x4b9dd0	LuaThunkGetBodyVehicle	found	read:lua-register: the registered entry of GetBodyVehicle: passes side mask 3 (both halves) and LuaGetBodyVehicle to LuaApiCall
+0x4b9e00	LuaThunkGetBodyVelocity	found	read:lua-register: the registered entry of GetBodyVelocity: passes side mask 3 (both halves) and LuaGetBodyVelocity to LuaApiCall
+0x4b9e30	LuaThunkGetBodyVelocityAtPos	found	read:lua-register: the registered entry of GetBodyVelocityAtPos: passes side mask 3 (both halves) and LuaGetBodyVelocityAtPos to LuaApiCall
+0x4b9e60	LuaThunkGetBoneBindPoseTransform	found	read:lua-register: the registered entry of GetBoneBindPoseTransform: passes side mask 3 (both halves) and LuaGetBoneBindPoseTransform to LuaApiCall
+0x4b9e90	LuaThunkGetBoneBody	found	read:lua-register: the registered entry of GetBoneBody: passes side mask 3 (both halves) and LuaGetBoneBody to LuaApiCall
+0x4b9ec0	LuaThunkGetBoneChainLength	found	read:lua-register: the registered entry of GetBoneChainLength: passes side mask 3 (both halves) and LuaGetBoneChainLength to LuaApiCall
+0x4b9ef0	LuaThunkGetBoneNames	found	read:lua-register: the registered entry of GetBoneNames: passes side mask 3 (both halves) and LuaGetBoneNames to LuaApiCall
+0x4b9f20	LuaThunkGetBoneWorldTransform	found	read:lua-register: the registered entry of GetBoneWorldTransform: passes side mask 3 (both halves) and LuaGetBoneWorldTransform to LuaApiCall
+0x4b9f50	LuaThunkGetBoundaryArea	found	read:lua-register: the registered entry of GetBoundaryArea: passes side mask 3 (both halves) and LuaGetBoundaryArea to LuaApiCall
+0x4b9f80	LuaThunkGetBoundaryBounds	found	read:lua-register: the registered entry of GetBoundaryBounds: passes side mask 3 (both halves) and LuaGetBoundaryBounds to LuaApiCall
+0x4b9fb0	LuaThunkGetCameraTransform	found	read:lua-register: the registered entry of GetCameraTransform: passes side mask 1 (the client half only) and LuaGetCameraTransform to LuaApiCall
+0x4b9fe0	LuaThunkGetDescription	found	read:lua-register: the registered entry of GetDescription: passes side mask 3 (both halves) and LuaGetDescription to LuaApiCall
+0x4ba010	LuaThunkGetEntityChildren	found	read:lua-register: the registered entry of GetEntityChildren: passes side mask 3 (both halves) and LuaGetEntityChildren to LuaApiCall
+0x4ba040	LuaThunkGetEntityParent	found	read:lua-register: the registered entry of GetEntityParent: passes side mask 3 (both halves) and LuaGetEntityParent to LuaApiCall
+0x4ba070	LuaThunkGetEntityType	found	read:lua-register: the registered entry of GetEntityType: passes side mask 3 (both halves) and LuaGetEntityType to LuaApiCall
+0x4ba0a0	LuaThunkGetEnvironmentProperty	found	read:lua-register: the registered entry of GetEnvironmentProperty: passes side mask 3 (both halves) and LuaGetEnvironmentProperty to LuaApiCall
+0x4ba0d0	LuaThunkGetFireCount	found	read:lua-register: the registered entry of GetFireCount: passes side mask 3 (both halves) and LuaGetFireCount to LuaApiCall
+0x4ba100	LuaThunkGetFlashlight	found	read:lua-register: the registered entry of GetFlashlight: passes side mask 3 (both halves) and LuaGetFlashlight to LuaApiCall
+0x4ba130	LuaThunkGetFps	found	read:lua-register: the registered entry of GetFps: passes side mask 3 (both halves) and LuaGetFps to LuaApiCall
+0x4ba160	LuaThunkGetGravity	found	read:lua-register: the registered entry of GetGravity: passes side mask 3 (both halves) and LuaGetGravity to LuaApiCall
+0x4ba190	LuaThunkGetJointLimits	found	read:lua-register: the registered entry of GetJointLimits: passes side mask 3 (both halves) and LuaGetJointLimits to LuaApiCall
+0x4ba1c0	LuaThunkGetJointMovement	found	read:lua-register: the registered entry of GetJointMovement: passes side mask 3 (both halves) and LuaGetJointMovement to LuaApiCall
+0x4ba1f0	LuaThunkGetJointOtherShape	found	read:lua-register: the registered entry of GetJointOtherShape: passes side mask 3 (both halves) and LuaGetJointOtherShape to LuaApiCall
+0x4ba220	LuaThunkGetJointShapes	found	read:lua-register: the registered entry of GetJointShapes: passes side mask 3 (both halves) and LuaGetJointShapes to LuaApiCall
+0x4ba250	LuaThunkGetJointType	found	read:lua-register: the registered entry of GetJointType: passes side mask 3 (both halves) and LuaGetJointType to LuaApiCall
+0x4ba280	LuaThunkGetJointedBodies	found	read:lua-register: the registered entry of GetJointedBodies: passes side mask 3 (both halves) and LuaGetJointedBodies to LuaApiCall
+0x4ba2b0	LuaThunkGetKeyByAction	found	read:lua-register: the registered entry of GetKeyByAction: passes side mask 3 (both halves) and LuaGetKeyByAction to LuaApiCall
+0x4ba2e0	LuaThunkGetLastSound	found	read:lua-register: the registered entry of GetLastSound: passes side mask 3 (both halves) and LuaGetLastSound to LuaApiCall
+0x4ba310	LuaThunkGetLightShape	found	read:lua-register: the registered entry of GetLightShape: passes side mask 3 (both halves) and LuaGetLightShape to LuaApiCall
+0x4ba340	LuaThunkGetLightTransform	found	read:lua-register: the registered entry of GetLightTransform: passes side mask 3 (both halves) and LuaGetLightTransform to LuaApiCall
+0x4ba370	LuaThunkGetLocalPlayer	found	read:lua-register: the registered entry of GetLocalPlayer: passes side mask 3 (both halves) and LuaGetLocalPlayer to LuaApiCall
+0x4ba3a0	LuaThunkGetLocationTransform	found	read:lua-register: the registered entry of GetLocationTransform: passes side mask 3 (both halves) and LuaGetLocationTransform to LuaApiCall
+0x4ba3d0	LuaThunkGetMaxPlayers	found	read:lua-register: the registered entry of GetMaxPlayers: passes side mask 3 (both halves) and LuaGetMaxPlayers to LuaApiCall
+0x4ba400	LuaThunkGetMusicProgress	found	read:lua-register: the registered entry of GetMusicProgress: passes side mask 3 (both halves) and LuaGetMusicProgress to LuaApiCall
+0x4ba430	LuaThunkGetPathLength	found	read:lua-register: the registered entry of GetPathLength: passes side mask 3 (both halves) and LuaGetPathLength to LuaApiCall
+0x4ba460	LuaThunkGetPathPoint	found	read:lua-register: the registered entry of GetPathPoint: passes side mask 3 (both halves) and LuaGetPathPoint to LuaApiCall
+0x4ba490	LuaThunkGetPathState	found	read:lua-register: the registered entry of GetPathState: passes side mask 3 (both halves) and LuaGetPathState to LuaApiCall
+0x4ba4c0	LuaThunkGetPlayerAimInfo	found	read:lua-register: the registered entry of GetPlayerAimInfo: passes side mask 3 (both halves) and LuaGetPlayerAimInfo to LuaApiCall
+0x4ba4f0	LuaThunkGetPlayerAnimator	found	read:lua-register: the registered entry of GetPlayerAnimator: passes side mask 3 (both halves) and LuaGetPlayerAnimator to LuaApiCall
+0x4ba520	LuaThunkGetPlayerBodies	found	read:lua-register: the registered entry of GetPlayerBodies: passes side mask 3 (both halves) and LuaGetPlayerBodies to LuaApiCall
+0x4ba550	LuaThunkGetPlayerCameraTransform	found	read:lua-register: the registered entry of GetPlayerCameraTransform: passes side mask 3 (both halves) and LuaGetPlayerCameraTransform to LuaApiCall
+0x4ba580	LuaThunkGetPlayerCanUseTool	found	read:lua-register: the registered entry of GetPlayerCanUseTool: passes side mask 3 (both halves) and LuaGetPlayerCanUseTool to LuaApiCall
+0x4ba5b0	LuaThunkGetPlayerCharacter	found	read:lua-register: the registered entry of GetPlayerCharacter: passes side mask 3 (both halves) and LuaGetPlayerCharacter to LuaApiCall
+0x4ba5e0	LuaThunkGetPlayerColor	found	read:lua-register: the registered entry of GetPlayerColor: passes side mask 3 (both halves) and LuaGetPlayerColor to LuaApiCall
+0x4ba610	LuaThunkGetPlayerCount	found	read:lua-register: the registered entry of GetPlayerCount: passes side mask 3 (both halves) and LuaGetPlayerCount to LuaApiCall
+0x4ba640	LuaThunkGetPlayerCrouch	found	read:lua-register: the registered entry of GetPlayerCrouch: passes side mask 3 (both halves) and LuaGetPlayerCrouch to LuaApiCall
+0x4ba670	LuaThunkGetPlayerCrouchSpeedScale	found	read:lua-register: the registered entry of GetPlayerCrouchSpeedScale: passes side mask 3 (both halves) and LuaGetPlayerCrouchSpeedScale to LuaApiCall
+0x4ba6a0	LuaThunkGetPlayerEyeTransform	found	read:lua-register: the registered entry of GetPlayerEyeTransform: passes side mask 3 (both halves) and LuaGetPlayerEyeTransform to LuaApiCall
+0x4ba6d0	LuaThunkGetPlayerGrabBody	found	read:lua-register: the registered entry of GetPlayerGrabBody: passes side mask 3 (both halves) and LuaGetPlayerGrabBody to LuaApiCall
+0x4ba700	LuaThunkGetPlayerGrabPoint	found	read:lua-register: the registered entry of GetPlayerGrabPoint: passes side mask 3 (both halves) and LuaGetPlayerGrabPoint to LuaApiCall
+0x4ba730	LuaThunkGetPlayerGrabShape	found	read:lua-register: the registered entry of GetPlayerGrabShape: passes side mask 3 (both halves) and LuaGetPlayerGrabShape to LuaApiCall
+0x4ba760	LuaThunkGetPlayerGroundContact	found	read:lua-register: the registered entry of GetPlayerGroundContact: passes side mask 3 (both halves) and LuaGetPlayerGroundContact to LuaApiCall
+0x4ba790	LuaThunkGetPlayerHealth	found	read:lua-register: the registered entry of GetPlayerHealth: passes side mask 3 (both halves) and LuaGetPlayerHealth to LuaApiCall
+0x4ba7c0	LuaThunkGetPlayerHurtSpeedScale	found	read:lua-register: the registered entry of GetPlayerHurtSpeedScale: passes side mask 3 (both halves) and LuaGetPlayerHurtSpeedScale to LuaApiCall
+0x4ba7f0	LuaThunkGetPlayerInteractBody	found	read:lua-register: the registered entry of GetPlayerInteractBody: passes side mask 3 (both halves) and LuaGetPlayerInteractBody to LuaApiCall
+0x4ba820	LuaThunkGetPlayerInteractShape	found	read:lua-register: the registered entry of GetPlayerInteractShape: passes side mask 3 (both halves) and LuaGetPlayerInteractShape to LuaApiCall
+0x4ba850	LuaThunkGetPlayerName	found	read:lua-register: the registered entry of GetPlayerName: passes side mask 3 (both halves) and LuaGetPlayerName to LuaApiCall
+0x4ba880	LuaThunkGetPlayerOrientation	found	read:lua-register: the registered entry of GetPlayerOrientation: passes side mask 3 (both halves) and LuaGetPlayerOrientation to LuaApiCall
+0x4ba8b0	LuaThunkGetPlayerParam	found	read:lua-register: the registered entry of GetPlayerParam: passes side mask 3 (both halves) and LuaGetPlayerParam to LuaApiCall
+0x4ba8e0	LuaThunkGetPlayerPickBody	found	read:lua-register: the registered entry of GetPlayerPickBody: passes side mask 3 (both halves) and LuaGetPlayerPickBody to LuaApiCall
+0x4ba910	LuaThunkGetPlayerPickShape	found	read:lua-register: the registered entry of GetPlayerPickShape: passes side mask 3 (both halves) and LuaGetPlayerPickShape to LuaApiCall
+0x4ba940	LuaThunkGetPlayerPitch	found	read:lua-register: the registered entry of GetPlayerPitch: passes side mask 3 (both halves) and LuaGetPlayerPitch to LuaApiCall
+0x4ba970	LuaThunkGetPlayerPos	found	read:lua-register: the registered entry of GetPlayerPos: passes side mask 3 (both halves) and LuaGetPlayerPos to LuaApiCall
+0x4ba9a0	LuaThunkGetPlayerRig	found	read:lua-register: the registered entry of GetPlayerRig: passes side mask 3 (both halves) and LuaGetPlayerRig to LuaApiCall
+0x4ba9d0	LuaThunkGetPlayerRigHasTag	found	read:lua-register: the registered entry of GetPlayerRigHasTag: passes side mask 3 (both halves) and LuaGetPlayerRigHasTag to LuaApiCall
+0x4baa00	LuaThunkGetPlayerRigLocationWorldTransform	found	read:lua-register: the registered entry of GetPlayerRigLocationWorldTransform: passes side mask 3 (both halves) and LuaGetPlayerRigLocationWorldTransform to LuaApiCall
+0x4baa30	LuaThunkGetPlayerRigTagValue	found	read:lua-register: the registered entry of GetPlayerRigTagValue: passes side mask 3 (both halves) and LuaGetPlayerRigTagValue to LuaApiCall
+0x4baa60	LuaThunkGetPlayerRigWorldTransform	found	read:lua-register: the registered entry of GetPlayerRigWorldTransform: passes side mask 3 (both halves) and LuaGetPlayerRigWorldTransform to LuaApiCall
+0x4baa90	LuaThunkGetPlayerScreen	found	read:lua-register: the registered entry of GetPlayerScreen: passes side mask 3 (both halves) and LuaGetPlayerScreen to LuaApiCall
+0x4baac0	LuaThunkGetPlayerTool	found	read:lua-register: the registered entry of GetPlayerTool: passes side mask 3 (both halves) and LuaGetPlayerTool to LuaApiCall
+0x4baaf0	LuaThunkGetPlayerToolRecoil	found	read:lua-register: the registered entry of GetPlayerToolRecoil: passes side mask 3 (both halves) and LuaGetPlayerToolRecoil to LuaApiCall
+0x4bab20	LuaThunkGetPlayerTransform	found	read:lua-register: the registered entry of GetPlayerTransform: passes side mask 3 (both halves) and LuaGetPlayerTransform to LuaApiCall
+0x4bab50	LuaThunkGetPlayerTransformWithPitch	found	read:lua-register: the registered entry of GetPlayerTransformWithPitch: passes side mask 3 (both halves) and LuaGetPlayerTransformWithPitch to LuaApiCall
+0x4bab80	LuaThunkGetPlayerUp	found	read:lua-register: the registered entry of GetPlayerUp: passes side mask 3 (both halves) and LuaGetPlayerUp to LuaApiCall
+0x4babb0	LuaThunkGetPlayerVehicle	found	read:lua-register: the registered entry of GetPlayerVehicle: passes side mask 3 (both halves) and LuaGetPlayerVehicle to LuaApiCall
+0x4babe0	LuaThunkGetPlayerVelocity	found	read:lua-register: the registered entry of GetPlayerVelocity: passes side mask 3 (both halves) and LuaGetPlayerVelocity to LuaApiCall
+0x4bac10	LuaThunkGetPlayerWalkingSpeed	found	read:lua-register: the registered entry of GetPlayerWalkingSpeed: passes side mask 3 (both halves) and LuaGetPlayerWalkingSpeed to LuaApiCall
+0x4bac40	LuaThunkGetPlayerYaw	found	read:lua-register: the registered entry of GetPlayerYaw: passes side mask 3 (both halves) and LuaGetPlayerYaw to LuaApiCall
+0x4bac70	LuaThunkGetPostProcessingProperty	found	read:lua-register: the registered entry of GetPostProcessingProperty: passes side mask 3 (both halves) and LuaGetPostProcessingProperty to LuaApiCall
+0x4baca0	LuaThunkGetProperty	found	read:lua-register: the registered entry of GetProperty: passes side mask 3 (both halves) and LuaGetProperty to LuaApiCall
+0x4bacd0	LuaThunkGetRemovedPlayers	found	read:lua-register: the registered entry of GetRemovedPlayers: passes side mask 3 (both halves) and LuaGetRemovedPlayers to LuaApiCall
+0x4bad00	LuaThunkGetRigLocationLocalTransform	found	read:lua-register: the registered entry of GetRigLocationLocalTransform: passes side mask 3 (both halves) and LuaGetRigLocationLocalTransform to LuaApiCall
+0x4bad30	LuaThunkGetRigLocationWorldTransform	found	read:lua-register: the registered entry of GetRigLocationWorldTransform: passes side mask 3 (both halves) and LuaGetRigLocationWorldTransform to LuaApiCall
+0x4bad60	LuaThunkGetRigWorldTransform	found	read:lua-register: the registered entry of GetRigWorldTransform: passes side mask 3 (both halves) and LuaGetRigWorldTransform to LuaApiCall
+0x4bad90	LuaThunkGetRopeBounds	found	read:lua-register: the registered entry of GetRopeBounds: passes side mask 3 (both halves) and LuaGetRopeBounds to LuaApiCall
+0x4badc0	LuaThunkGetRopeNumberOfPoints	found	read:lua-register: the registered entry of GetRopeNumberOfPoints: passes side mask 3 (both halves) and LuaGetRopeNumberOfPoints to LuaApiCall
+0x4badf0	LuaThunkGetRopePointPosition	found	read:lua-register: the registered entry of GetRopePointPosition: passes side mask 3 (both halves) and LuaGetRopePointPosition to LuaApiCall
+0x4bae20	LuaThunkGetScreenPlayer	found	read:lua-register: the registered entry of GetScreenPlayer: passes side mask 3 (both halves) and LuaGetScreenPlayer to LuaApiCall
+0x4bae50	LuaThunkGetScreenShape	found	read:lua-register: the registered entry of GetScreenShape: passes side mask 3 (both halves) and LuaGetScreenShape to LuaApiCall
+0x4bae80	LuaThunkGetSessionPlayerCount	found	read:lua-register: the registered entry of GetSessionPlayerCount: passes side mask 3 (both halves) and LuaGetSessionPlayerCount to LuaApiCall
+0x4baeb0	LuaThunkGetShapeBody	found	read:lua-register: the registered entry of GetShapeBody: passes side mask 3 (both halves) and LuaGetShapeBody to LuaApiCall
+0x4baee0	LuaThunkGetShapeBounds	found	read:lua-register: the registered entry of GetShapeBounds: passes side mask 3 (both halves) and LuaGetShapeBounds to LuaApiCall
+0x4baf10	LuaThunkGetShapeClosestPoint	found	read:lua-register: the registered entry of GetShapeClosestPoint: passes side mask 3 (both halves) and LuaGetShapeClosestPoint to LuaApiCall
+0x4baf40	LuaThunkGetShapeCollisionFilter	found	read:lua-register: the registered entry of GetShapeCollisionFilter: passes side mask 3 (both halves) and LuaGetShapeCollisionFilter to LuaApiCall
+0x4baf70	LuaThunkGetShapeJoints	found	read:lua-register: the registered entry of GetShapeJoints: passes side mask 3 (both halves) and LuaGetShapeJoints to LuaApiCall
+0x4bafa0	LuaThunkGetShapeLights	found	read:lua-register: the registered entry of GetShapeLights: passes side mask 3 (both halves) and LuaGetShapeLights to LuaApiCall
+0x4bafd0	LuaThunkGetShapeLocalTransform	found	read:lua-register: the registered entry of GetShapeLocalTransform: passes side mask 3 (both halves) and LuaGetShapeLocalTransform to LuaApiCall
+0x4bb000	LuaThunkGetShapeMaterial	found	read:lua-register: the registered entry of GetShapeMaterial: passes side mask 3 (both halves) and LuaGetShapeMaterial to LuaApiCall
+0x4bb030	LuaThunkGetShapeMaterialAtIndex	found	read:lua-register: the registered entry of GetShapeMaterialAtIndex: passes side mask 3 (both halves) and LuaGetShapeMaterialAtIndex to LuaApiCall
+0x4bb060	LuaThunkGetShapeMaterialAtPosition	found	read:lua-register: the registered entry of GetShapeMaterialAtPosition: passes side mask 3 (both halves) and LuaGetShapeMaterialAtPosition to LuaApiCall
+0x4bb090	LuaThunkGetShapePalette	found	read:lua-register: the registered entry of GetShapePalette: passes side mask 3 (both halves) and LuaGetShapePalette to LuaApiCall
+0x4bb0c0	LuaThunkGetShapeSize	found	read:lua-register: the registered entry of GetShapeSize: passes side mask 3 (both halves) and LuaGetShapeSize to LuaApiCall
+0x4bb0f0	LuaThunkGetShapeStrength	found	read:lua-register: the registered entry of GetShapeStrength: passes side mask 3 (both halves) and LuaGetShapeStrength to LuaApiCall
+0x4bb120	LuaThunkGetShapeVoxelCount	found	read:lua-register: the registered entry of GetShapeVoxelCount: passes side mask 3 (both halves) and LuaGetShapeVoxelCount to LuaApiCall
+0x4bb150	LuaThunkGetShapeWorldTransform	found	read:lua-register: the registered entry of GetShapeWorldTransform: passes side mask 3 (both halves) and LuaGetShapeWorldTransform to LuaApiCall
+0x4bb180	LuaThunkGetSoundLoopProgress	found	read:lua-register: the registered entry of GetSoundLoopProgress: passes side mask 3 (both halves) and LuaGetSoundLoopProgress to LuaApiCall
+0x4bb1b0	LuaThunkGetSoundProgress	found	read:lua-register: the registered entry of GetSoundProgress: passes side mask 3 (both halves) and LuaGetSoundProgress to LuaApiCall
+0x4bb1e0	LuaThunkGetTagValue	found	read:lua-register: the registered entry of GetTagValue: passes side mask 3 (both halves) and LuaGetTagValue to LuaApiCall
+0x4bb210	LuaThunkGetToolAmmo	found	read:lua-register: the registered entry of GetToolAmmo: passes side mask 3 (both halves) and LuaGetToolAmmo to LuaApiCall
+0x4bb240	LuaThunkGetToolAmmoPickupAmount	found	read:lua-register: the registered entry of GetToolAmmoPickupAmount: passes side mask 3 (both halves) and LuaGetToolAmmoPickupAmount to LuaApiCall
+0x4bb270	LuaThunkGetToolBody	found	read:lua-register: the registered entry of GetToolBody: passes side mask 3 (both halves) and LuaGetToolBody to LuaApiCall
+0x4bb2a0	LuaThunkGetToolHandPoseLocalTransform	found	read:lua-register: the registered entry of GetToolHandPoseLocalTransform: passes side mask 3 (both halves) and LuaGetToolHandPoseLocalTransform to LuaApiCall
+0x4bb2d0	LuaThunkGetToolHandPoseWorldTransform	found	read:lua-register: the registered entry of GetToolHandPoseWorldTransform: passes side mask 3 (both halves) and LuaGetToolHandPoseWorldTransform to LuaApiCall
+0x4bb300	LuaThunkGetToolLocationLocalTransform	found	read:lua-register: the registered entry of GetToolLocationLocalTransform: passes side mask 3 (both halves) and LuaGetToolLocationLocalTransform to LuaApiCall
+0x4bb330	LuaThunkGetToolLocationWorldTransform	found	read:lua-register: the registered entry of GetToolLocationWorldTransform: passes side mask 3 (both halves) and LuaGetToolLocationWorldTransform to LuaApiCall
+0x4bb360	LuaThunkGetTriggerBounds	found	read:lua-register: the registered entry of GetTriggerBounds: passes side mask 3 (both halves) and LuaGetTriggerBounds to LuaApiCall
+0x4bb390	LuaThunkGetTriggerClosestPoint	found	read:lua-register: the registered entry of GetTriggerClosestPoint: passes side mask 3 (both halves) and LuaGetTriggerClosestPoint to LuaApiCall
+0x4bb3c0	LuaThunkGetTriggerDistance	found	read:lua-register: the registered entry of GetTriggerDistance: passes side mask 3 (both halves) and LuaGetTriggerDistance to LuaApiCall
+0x4bb3f0	LuaThunkGetTriggerTransform	found	read:lua-register: the registered entry of GetTriggerTransform: passes side mask 3 (both halves) and LuaGetTriggerTransform to LuaApiCall
+0x4bb420	LuaThunkGetUserName	found	read:lua-register: the registered entry of GetUserName: passes side mask 3 (both halves) and LuaGetUserName to LuaApiCall
+0x4bb450	LuaThunkGetVehicleAvailableSeatPos	found	read:lua-register: the registered entry of GetVehicleAvailableSeatPos: passes side mask 3 (both halves) and LuaGetVehicleAvailableSeatPos to LuaApiCall
+0x4bb480	LuaThunkGetVehicleBodies	found	read:lua-register: the registered entry of GetVehicleBodies: passes side mask 3 (both halves) and LuaGetVehicleBodies to LuaApiCall
+0x4bb4b0	LuaThunkGetVehicleBody	found	read:lua-register: the registered entry of GetVehicleBody: passes side mask 3 (both halves) and LuaGetVehicleBody to LuaApiCall
+0x4bb4e0	LuaThunkGetVehicleDrive	found	read:lua-register: the registered entry of GetVehicleDrive: passes side mask 3 (both halves) and LuaGetVehicleDrive to LuaApiCall
+0x4bb510	LuaThunkGetVehicleDriverPos	found	read:lua-register: the registered entry of GetVehicleDriverPos: passes side mask 3 (both halves) and LuaGetVehicleDriverPos to LuaApiCall
+0x4bb540	LuaThunkGetVehicleExhaustTransforms	found	read:lua-register: the registered entry of GetVehicleExhaustTransforms: passes side mask 3 (both halves) and LuaGetVehicleExhaustTransforms to LuaApiCall
+0x4bb570	LuaThunkGetVehicleHealth	found	read:lua-register: the registered entry of GetVehicleHealth: passes side mask 3 (both halves) and LuaGetVehicleHealth to LuaApiCall
+0x4bb5a0	LuaThunkGetVehicleLocationWorldTransform	found	read:lua-register: the registered entry of GetVehicleLocationWorldTransform: passes side mask 3 (both halves) and LuaGetVehicleLocationWorldTransform to LuaApiCall
+0x4bb5d0	LuaThunkGetVehicleParams	found	read:lua-register: the registered entry of GetVehicleParams: passes side mask 3 (both halves) and LuaGetVehicleParams to LuaApiCall
+0x4bb600	LuaThunkGetVehiclePassengerCount	found	read:lua-register: the registered entry of GetVehiclePassengerCount: passes side mask 3 (both halves) and LuaGetVehiclePassengerCount to LuaApiCall
+0x4bb630	LuaThunkGetVehicleSteering	found	read:lua-register: the registered entry of GetVehicleSteering: passes side mask 3 (both halves) and LuaGetVehicleSteering to LuaApiCall
+0x4bb660	LuaThunkGetVehicleTransform	found	read:lua-register: the registered entry of GetVehicleTransform: passes side mask 3 (both halves) and LuaGetVehicleTransform to LuaApiCall
+0x4bb690	LuaThunkGetVehicleVitalTransforms	found	read:lua-register: the registered entry of GetVehicleVitalTransforms: passes side mask 3 (both halves) and LuaGetVehicleVitalTransforms to LuaApiCall
+0x4bb6c0	LuaThunkGetWindVelocity	found	read:lua-register: the registered entry of GetWindVelocity: passes side mask 3 (both halves) and LuaGetWindVelocity to LuaApiCall
+0x4bb6f0	LuaThunkGetWorldBody	found	read:lua-register: the registered entry of GetWorldBody: passes side mask 3 (both halves) and LuaGetWorldBody to LuaApiCall
+0x4bb720	LuaThunkHapticIsPlaying	found	read:lua-register: the registered entry of HapticIsPlaying: passes side mask 1 (the client half only) and LuaHapticIsPlaying to LuaApiCall
+0x4bb750	LuaThunkHasTag	found	read:lua-register: the registered entry of HasTag: passes side mask 3 (both halves) and LuaHasTag to LuaApiCall
+0x4bb780	LuaThunkIsBodyActive	found	read:lua-register: the registered entry of IsBodyActive: passes side mask 3 (both halves) and LuaIsBodyActive to LuaApiCall
+0x4bb7b0	LuaThunkIsBodyBroken	found	read:lua-register: the registered entry of IsBodyBroken: passes side mask 3 (both halves) and LuaIsBodyBroken to LuaApiCall
+0x4bb7e0	LuaThunkIsBodyDynamic	found	read:lua-register: the registered entry of IsBodyDynamic: passes side mask 3 (both halves) and LuaIsBodyDynamic to LuaApiCall
+0x4bb810	LuaThunkIsBodyHitted	found	read:lua-register: the registered entry of IsBodyHitted: passes side mask 3 (both halves) and LuaIsBodyHitted to LuaApiCall
+0x4bb840	LuaThunkIsBodyInTrigger	found	read:lua-register: the registered entry of IsBodyInTrigger: passes side mask 3 (both halves) and LuaIsBodyInTrigger to LuaApiCall
+0x4bb870	LuaThunkIsBodyJointedToStatic	found	read:lua-register: the registered entry of IsBodyJointedToStatic: passes side mask 3 (both halves) and LuaIsBodyJointedToStatic to LuaApiCall
+0x4bb8a0	LuaThunkIsBodyVisible	found	read:lua-register: the registered entry of IsBodyVisible: passes side mask 3 (both halves) and LuaIsBodyVisible to LuaApiCall
+0x4bb8d0	LuaThunkIsHandleValid	found	read:lua-register: the registered entry of IsHandleValid: passes side mask 3 (both halves) and LuaIsHandleValid to LuaApiCall
+0x4bb900	LuaThunkIsJointBroken	found	read:lua-register: the registered entry of IsJointBroken: passes side mask 3 (both halves) and LuaIsJointBroken to LuaApiCall
+0x4bb930	LuaThunkIsLightActive	found	read:lua-register: the registered entry of IsLightActive: passes side mask 3 (both halves) and LuaIsLightActive to LuaApiCall
+0x4bb960	LuaThunkIsMultiplayer	found	read:lua-register: the registered entry of IsMultiplayer: passes side mask 3 (both halves) and LuaIsMultiplayer to LuaApiCall
+0x4bb990	LuaThunkIsMusicPlaying	found	read:lua-register: the registered entry of IsMusicPlaying: passes side mask 3 (both halves) and LuaIsMusicPlaying to LuaApiCall
+0x4bb9c0	LuaThunkIsPlayerDisabled	found	read:lua-register: the registered entry of IsPlayerDisabled: passes side mask 3 (both halves) and LuaIsPlayerDisabled to LuaApiCall
+0x4bb9f0	LuaThunkIsPlayerGrounded	found	read:lua-register: the registered entry of IsPlayerGrounded: passes side mask 3 (both halves) and LuaIsPlayerGrounded to LuaApiCall
+0x4bba20	LuaThunkIsPlayerHost	found	read:lua-register: the registered entry of IsPlayerHost: passes side mask 3 (both halves) and LuaIsPlayerHost to LuaApiCall
+0x4bba50	LuaThunkIsPlayerJumping	found	read:lua-register: the registered entry of IsPlayerJumping: passes side mask 3 (both halves) and LuaIsPlayerJumping to LuaApiCall
+0x4bba80	LuaThunkIsPlayerLocal	found	read:lua-register: the registered entry of IsPlayerLocal: passes side mask 3 (both halves) and LuaIsPlayerLocal to LuaApiCall
+0x4bbab0	LuaThunkIsPlayerValid	found	read:lua-register: the registered entry of IsPlayerValid: passes side mask 3 (both halves) and LuaIsPlayerValid to LuaApiCall
+0x4bbae0	LuaThunkIsPlayerVehicleDriver	found	read:lua-register: the registered entry of IsPlayerVehicleDriver: passes side mask 3 (both halves) and LuaIsPlayerVehicleDriver to LuaApiCall
+0x4bbb10	LuaThunkIsPlayerVehiclePassenger	found	read:lua-register: the registered entry of IsPlayerVehiclePassenger: passes side mask 3 (both halves) and LuaIsPlayerVehiclePassenger to LuaApiCall
+0x4bbb40	LuaThunkIsPointAffectedByLight	found	read:lua-register: the registered entry of IsPointAffectedByLight: passes side mask 3 (both halves) and LuaIsPointAffectedByLight to LuaApiCall
+0x4bbb70	LuaThunkIsPointInBoundaries	found	read:lua-register: the registered entry of IsPointInBoundaries: passes side mask 3 (both halves) and LuaIsPointInBoundaries to LuaApiCall
+0x4bbba0	LuaThunkIsPointInTrigger	found	read:lua-register: the registered entry of IsPointInTrigger: passes side mask 3 (both halves) and LuaIsPointInTrigger to LuaApiCall
+0x4bbbd0	LuaThunkIsPointInWater	found	read:lua-register: the registered entry of IsPointInWater: passes side mask 3 (both halves) and LuaIsPointInWater to LuaApiCall
+0x4bbc00	LuaThunkIsRunningOnClient	found	read:lua-register: the registered entry of IsRunningOnClient: passes side mask 3 (both halves) and LuaIsRunningOnClient to LuaApiCall
+0x4bbc30	LuaThunkIsScreenEnabled	found	read:lua-register: the registered entry of IsScreenEnabled: passes side mask 3 (both halves) and LuaIsScreenEnabled to LuaApiCall
+0x4bbc60	LuaThunkIsShapeBroken	found	read:lua-register: the registered entry of IsShapeBroken: passes side mask 3 (both halves) and LuaIsShapeBroken to LuaApiCall
+0x4bbc90	LuaThunkIsShapeDisconnected	found	read:lua-register: the registered entry of IsShapeDisconnected: passes side mask 3 (both halves) and LuaIsShapeDisconnected to LuaApiCall
+0x4bbcc0	LuaThunkIsShapeInTrigger	found	read:lua-register: the registered entry of IsShapeInTrigger: passes side mask 3 (both halves) and LuaIsShapeInTrigger to LuaApiCall
+0x4bbcf0	LuaThunkIsShapeTouching	found	read:lua-register: the registered entry of IsShapeTouching: passes side mask 3 (both halves) and LuaIsShapeTouching to LuaApiCall
+0x4bbd20	LuaThunkIsShapeVisible	found	read:lua-register: the registered entry of IsShapeVisible: passes side mask 3 (both halves) and LuaIsShapeVisible to LuaApiCall
+0x4bbd50	LuaThunkIsSoundPlaying	found	read:lua-register: the registered entry of IsSoundPlaying: passes side mask 3 (both halves) and LuaIsSoundPlaying to LuaApiCall
+0x4bbd80	LuaThunkIsStaticShapeDetached	found	read:lua-register: the registered entry of IsStaticShapeDetached: passes side mask 3 (both halves) and LuaIsStaticShapeDetached to LuaApiCall
+0x4bbdb0	LuaThunkIsTestingMp	found	read:lua-register: the registered entry of IsTestingMp: passes side mask 3 (both halves) and LuaIsTestingMp to LuaApiCall
+0x4bbde0	LuaThunkIsToolEnabled	found	read:lua-register: the registered entry of IsToolEnabled: passes side mask 3 (both halves) and LuaIsToolEnabled to LuaApiCall
+0x4bbe10	LuaThunkIsTriggerEmpty	found	read:lua-register: the registered entry of IsTriggerEmpty: passes side mask 3 (both halves) and LuaIsTriggerEmpty to LuaApiCall
+0x4bbe40	LuaThunkIsVehicleInTrigger	found	read:lua-register: the registered entry of IsVehicleInTrigger: passes side mask 3 (both halves) and LuaIsVehicleInTrigger to LuaApiCall
+0x4bbe70	LuaThunkKillClient	found	read:lua-register: the registered entry of KillClient: passes side mask 3 (both halves) and LuaKillClient to LuaApiCall
+0x4bbea0	LuaThunkListTags	found	read:lua-register: the registered entry of ListTags: passes side mask 3 (both halves) and LuaListTags to LuaApiCall
+0x4bbed0	LuaThunkLoadHaptic	found	read:lua-register: the registered entry of LoadHaptic: passes side mask 1 (the client half only) and LuaLoadHaptic to LuaApiCall
+0x4bbf00	LuaThunkLoadLoop	found	read:lua-register: the registered entry of LoadLoop: passes side mask 3 (both halves) and LuaLoadLoop to LuaApiCall
+0x4bbf30	LuaThunkLoadSound	found	read:lua-register: the registered entry of LoadSound: passes side mask 3 (both halves) and LuaLoadSound to LuaApiCall
+0x4bbf60	LuaThunkLoadSprite	found	read:lua-register: the registered entry of LoadSprite: passes side mask 3 (both halves) and LuaLoadSprite to LuaApiCall
+0x4bbf90	LuaThunkMakeHole	found	read:lua-register: the registered entry of MakeHole: passes side mask 2 (the server half only) and LuaMakeHole to LuaApiCall
+0x4bbfc0	LuaThunkMakeRagdoll	found	read:lua-register: the registered entry of MakeRagdoll: passes side mask 3 (both halves) and LuaMakeRagdoll to LuaApiCall
+0x4bbff0	LuaThunkMergeShape	found	read:lua-register: the registered entry of MergeShape: passes side mask 3 (both halves) and LuaMergeShape to LuaApiCall
+0x4bc020	LuaThunkNetSessionCreate	found	read:lua-register: the registered entry of NetSessionCreate: passes side mask 3 (both halves) and LuaNetSessionCreate to LuaApiCall
+0x4bc050	LuaThunkNetSessionGetCurrent	found	read:lua-register: the registered entry of NetSessionGetCurrent: passes side mask 3 (both halves) and LuaNetSessionGetCurrent to LuaApiCall
+0x4bc080	LuaThunkNetSessionGetLastError	found	read:lua-register: the registered entry of NetSessionGetLastError: passes side mask 3 (both halves) and LuaNetSessionGetLastError to LuaApiCall
+0x4bc0b0	LuaThunkNetSessionGetPlayersCountRange	found	read:lua-register: the registered entry of NetSessionGetPlayersCountRange: passes side mask 3 (both halves) and LuaNetSessionGetPlayersCountRange to LuaApiCall
+0x4bc0e0	LuaThunkNetSessionJoinByCode	found	read:lua-register: the registered entry of NetSessionJoinByCode: passes side mask 3 (both halves) and LuaNetSessionJoinByCode to LuaApiCall
+0x4bc110	LuaThunkNetSessionJoinById	found	read:lua-register: the registered entry of NetSessionJoinById: passes side mask 3 (both halves) and LuaNetSessionJoinById to LuaApiCall
+0x4bc140	LuaThunkNetSessionKickMember	found	read:lua-register: the registered entry of NetSessionKickMember: passes side mask 3 (both halves) and LuaNetSessionKickMember to LuaApiCall
+0x4bc170	LuaThunkNetSessionLeave	found	read:lua-register: the registered entry of NetSessionLeave: passes side mask 3 (both halves) and LuaNetSessionLeave to LuaApiCall
+0x4bc1a0	LuaThunkNetSessionListGetAt	found	read:lua-register: the registered entry of NetSessionListGetAt: passes side mask 3 (both halves) and LuaNetSessionListGetAt to LuaApiCall
+0x4bc1d0	LuaThunkNetSessionListGetCount	found	read:lua-register: the registered entry of NetSessionListGetCount: passes side mask 3 (both halves) and LuaNetSessionListGetCount to LuaApiCall
+0x4bc200	LuaThunkNetSessionListRefresh	found	read:lua-register: the registered entry of NetSessionListRefresh: passes side mask 3 (both halves) and LuaNetSessionListRefresh to LuaApiCall
+0x4bc230	LuaThunkNetSessionOpStatus	found	read:lua-register: the registered entry of NetSessionOpStatus: passes side mask 3 (both halves) and LuaNetSessionOpStatus to LuaApiCall
+0x4bc260	LuaThunkPaint	found	read:lua-register: the registered entry of Paint: passes side mask 2 (the server half only) and LuaPaint to LuaApiCall
+0x4bc290	LuaThunkPaintRGBA	found	read:lua-register: the registered entry of PaintRGBA: passes side mask 2 (the server half only) and LuaPaintRGBA to LuaApiCall
+0x4bc2c0	LuaThunkParticleAlpha	found	read:lua-register: the registered entry of ParticleAlpha: passes side mask 3 (both halves) and LuaParticleAlpha to LuaApiCall
+0x4bc2f0	LuaThunkParticleCollide	found	read:lua-register: the registered entry of ParticleCollide: passes side mask 3 (both halves) and LuaParticleCollide to LuaApiCall
+0x4bc320	LuaThunkParticleColor	found	read:lua-register: the registered entry of ParticleColor: passes side mask 3 (both halves) and LuaParticleColor to LuaApiCall
+0x4bc350	LuaThunkParticleDrag	found	read:lua-register: the registered entry of ParticleDrag: passes side mask 3 (both halves) and LuaParticleDrag to LuaApiCall
+0x4bc380	LuaThunkParticleEmissive	found	read:lua-register: the registered entry of ParticleEmissive: passes side mask 3 (both halves) and LuaParticleEmissive to LuaApiCall
+0x4bc3b0	LuaThunkParticleFlags	found	read:lua-register: the registered entry of ParticleFlags: passes side mask 3 (both halves) and LuaParticleFlags to LuaApiCall
+0x4bc3e0	LuaThunkParticleGravity	found	read:lua-register: the registered entry of ParticleGravity: passes side mask 3 (both halves) and LuaParticleGravity to LuaApiCall
+0x4bc410	LuaThunkParticleOrientation	found	read:lua-register: the registered entry of ParticleOrientation: passes side mask 3 (both halves) and LuaParticleOrientation to LuaApiCall
+0x4bc440	LuaThunkParticleRadius	found	read:lua-register: the registered entry of ParticleRadius: passes side mask 3 (both halves) and LuaParticleRadius to LuaApiCall
+0x4bc470	LuaThunkParticleReset	found	read:lua-register: the registered entry of ParticleReset: passes side mask 3 (both halves) and LuaParticleReset to LuaApiCall
+0x4bc4a0	LuaThunkParticleRotation	found	read:lua-register: the registered entry of ParticleRotation: passes side mask 3 (both halves) and LuaParticleRotation to LuaApiCall
+0x4bc4d0	LuaThunkParticleSticky	found	read:lua-register: the registered entry of ParticleSticky: passes side mask 3 (both halves) and LuaParticleSticky to LuaApiCall
+0x4bc500	LuaThunkParticleStretch	found	read:lua-register: the registered entry of ParticleStretch: passes side mask 3 (both halves) and LuaParticleStretch to LuaApiCall
+0x4bc530	LuaThunkParticleTile	found	read:lua-register: the registered entry of ParticleTile: passes side mask 3 (both halves) and LuaParticleTile to LuaApiCall
+0x4bc560	LuaThunkParticleType	found	read:lua-register: the registered entry of ParticleType: passes side mask 3 (both halves) and LuaParticleType to LuaApiCall
+0x4bc590	LuaThunkPathPlannerQuery	found	read:lua-register: the registered entry of PathPlannerQuery: passes side mask 3 (both halves) and LuaPathPlannerQuery to LuaApiCall
+0x4bc5c0	LuaThunkPlayAnimation	found	read:lua-register: the registered entry of PlayAnimation: passes side mask 3 (both halves) and LuaPlayAnimation to LuaApiCall
+0x4bc5f0	LuaThunkPlayAnimationFrame	found	read:lua-register: the registered entry of PlayAnimationFrame: passes side mask 3 (both halves) and LuaPlayAnimationFrame to LuaApiCall
+0x4bc620	LuaThunkPlayAnimationInstance	found	read:lua-register: the registered entry of PlayAnimationInstance: passes side mask 3 (both halves) and LuaPlayAnimationInstance to LuaApiCall
+0x4bc650	LuaThunkPlayAnimationInstances	found	read:lua-register: the registered entry of PlayAnimationInstances: passes side mask 3 (both halves) and LuaPlayAnimationInstances to LuaApiCall
+0x4bc680	LuaThunkPlayAnimationLoop	found	read:lua-register: the registered entry of PlayAnimationLoop: passes side mask 3 (both halves) and LuaPlayAnimationLoop to LuaApiCall
+0x4bc6b0	LuaThunkPlayHaptic	found	read:lua-register: the registered entry of PlayHaptic: passes side mask 1 (the client half only) and LuaPlayHaptic to LuaApiCall
+0x4bc6e0	LuaThunkPlayHapticDirectional	found	read:lua-register: the registered entry of PlayHapticDirectional: passes side mask 1 (the client half only) and LuaPlayHapticDirectional to LuaApiCall
+0x4bc710	LuaThunkPlayLoop	found	read:lua-register: the registered entry of PlayLoop: passes side mask 3 (both halves) and LuaPlayLoop to LuaApiCall
+0x4bc740	LuaThunkPlayMusic	found	read:lua-register: the registered entry of PlayMusic: passes side mask 3 (both halves) and LuaPlayMusic to LuaApiCall
+0x4bc770	LuaThunkPlaySound	found	read:lua-register: the registered entry of PlaySound: passes side mask 3 (both halves) and LuaPlaySound to LuaApiCall
+0x4bc7a0	LuaThunkPlaySoundForUser	found	read:lua-register: the registered entry of PlaySoundForUser: passes side mask 1 (the client half only) and LuaPlaySoundForUser to LuaApiCall
+0x4bc7d0	LuaThunkPointLight	found	read:lua-register: the registered entry of PointLight: passes side mask 3 (both halves) and LuaPointLight to LuaApiCall
+0x4bc800	LuaThunkPresenceOpenInviteOverlay	found	read:lua-register: the registered entry of PresenceOpenInviteOverlay: passes side mask 3 (both halves) and LuaPresenceOpenInviteOverlay to LuaApiCall
+0x4bc830	LuaThunkQueryAabbBodies	found	read:lua-register: the registered entry of QueryAabbBodies: passes side mask 3 (both halves) and LuaQueryAabbBodies to LuaApiCall
+0x4bc860	LuaThunkQueryAabbFireCount	found	read:lua-register: the registered entry of QueryAabbFireCount: passes side mask 3 (both halves) and LuaQueryAabbFireCount to LuaApiCall
+0x4bc890	LuaThunkQueryAabbShapes	found	read:lua-register: the registered entry of QueryAabbShapes: passes side mask 3 (both halves) and LuaQueryAabbShapes to LuaApiCall
+0x4bc8c0	LuaThunkQueryClosestFire	found	read:lua-register: the registered entry of QueryClosestFire: passes side mask 3 (both halves) and LuaQueryClosestFire to LuaApiCall
+0x4bc8f0	LuaThunkQueryClosestPoint	found	read:lua-register: the registered entry of QueryClosestPoint: passes side mask 3 (both halves) and LuaQueryClosestPoint to LuaApiCall
+0x4bc920	LuaThunkQueryCollisionMask	found	read:lua-register: the registered entry of QueryCollisionMask: passes side mask 3 (both halves) and LuaQueryCollisionMask to LuaApiCall
+0x4bc950	LuaThunkQueryInclude	found	read:lua-register: the registered entry of QueryInclude: passes side mask 3 (both halves) and LuaQueryInclude to LuaApiCall
+0x4bc980	LuaThunkQueryPath	found	read:lua-register: the registered entry of QueryPath: passes side mask 3 (both halves) and LuaQueryPath to LuaApiCall
+0x4bc9b0	LuaThunkQueryRaycast	found	read:lua-register: the registered entry of QueryRaycast: passes side mask 3 (both halves) and LuaQueryRaycast to LuaApiCall
+0x4bc9e0	LuaThunkQueryRaycastRope	found	read:lua-register: the registered entry of QueryRaycastRope: passes side mask 3 (both halves) and LuaQueryRaycastRope to LuaApiCall
+0x4bca10	LuaThunkQueryRaycastWater	found	read:lua-register: the registered entry of QueryRaycastWater: passes side mask 3 (both halves) and LuaQueryRaycastWater to LuaApiCall
+0x4bca40	LuaThunkQueryRejectAnimator	found	read:lua-register: the registered entry of QueryRejectAnimator: passes side mask 3 (both halves) and LuaQueryRejectAnimator to LuaApiCall
+0x4bca70	LuaThunkQueryRejectBodies	found	read:lua-register: the registered entry of QueryRejectBodies: passes side mask 3 (both halves) and LuaQueryRejectBodies to LuaApiCall
+0x4bcaa0	LuaThunkQueryRejectBody	found	read:lua-register: the registered entry of QueryRejectBody: passes side mask 3 (both halves) and LuaQueryRejectBody to LuaApiCall
+0x4bcad0	LuaThunkQueryRejectPlayer	found	read:lua-register: the registered entry of QueryRejectPlayer: passes side mask 3 (both halves) and LuaQueryRejectPlayer to LuaApiCall
+0x4bcb00	LuaThunkQueryRejectShape	found	read:lua-register: the registered entry of QueryRejectShape: passes side mask 3 (both halves) and LuaQueryRejectShape to LuaApiCall
+0x4bcb30	LuaThunkQueryRejectShapes	found	read:lua-register: the registered entry of QueryRejectShapes: passes side mask 3 (both halves) and LuaQueryRejectShapes to LuaApiCall
+0x4bcb60	LuaThunkQueryRejectVehicle	found	read:lua-register: the registered entry of QueryRejectVehicle: passes side mask 3 (both halves) and LuaQueryRejectVehicle to LuaApiCall
+0x4bcb90	LuaThunkQueryRequire	found	read:lua-register: the registered entry of QueryRequire: passes side mask 3 (both halves) and LuaQueryRequire to LuaApiCall
+0x4bcbc0	LuaThunkQueryShot	found	read:lua-register: the registered entry of QueryShot: passes side mask 3 (both halves) and LuaQueryShot to LuaApiCall
+0x4bcbf0	LuaThunkRadiolinkCheckConnectionCPP	found	read:lua-register: the registered entry of RadiolinkCheckConnectionCPP: passes side mask 3 (both halves) and LuaRadiolinkCheckConnectionCPP to LuaApiCall
+0x4bcc20	LuaThunkRadiolinkDrawLinesCPP	found	read:lua-register: the registered entry of RadiolinkDrawLinesCPP: passes side mask 3 (both halves) and LuaRadiolinkDrawLinesCPP to LuaApiCall
+0x4bcc50	LuaThunkRegisterListenerTo	found	read:lua-register: the registered entry of RegisterListenerTo: passes side mask 3 (both halves) and LuaRegisterListenerTo to LuaApiCall
+0x4bcc80	LuaThunkRegisterTool	found	read:lua-register: the registered entry of RegisterTool: passes side mask 2 (the server half only) and LuaRegisterTool to LuaApiCall
+0x4bccb0	LuaThunkRejoinClient	found	read:lua-register: the registered entry of RejoinClient: passes side mask 3 (both halves) and LuaRejoinClient to LuaApiCall
+0x4bcce0	LuaThunkReleasePlayerGrab	found	read:lua-register: the registered entry of ReleasePlayerGrab: passes side mask 2 (the server half only) and LuaReleasePlayerGrab to LuaApiCall
+0x4bcd10	LuaThunkRemoveAabbFires	found	read:lua-register: the registered entry of RemoveAabbFires: passes side mask 2 (the server half only) and LuaRemoveAabbFires to LuaApiCall
+0x4bcd40	LuaThunkRemoveTag	found	read:lua-register: the registered entry of RemoveTag: passes side mask 3 (both halves) and LuaRemoveTag to LuaApiCall
+0x4bcd70	LuaThunkRequestFirstPerson	found	read:lua-register: the registered entry of RequestFirstPerson: passes side mask 1 (the client half only) and LuaRequestFirstPerson to LuaApiCall
+0x4bcda0	LuaThunkRequestThirdPerson	found	read:lua-register: the registered entry of RequestThirdPerson: passes side mask 1 (the client half only) and LuaRequestThirdPerson to LuaApiCall
+0x4bcdd0	LuaThunkResizeShape	found	read:lua-register: the registered entry of ResizeShape: passes side mask 3 (both halves) and LuaResizeShape to LuaApiCall
+0x4bce00	LuaThunkRespawnPlayer	found	read:lua-register: the registered entry of RespawnPlayer: passes side mask 2 (the server half only) and LuaRespawnPlayer to LuaApiCall
+0x4bce30	LuaThunkRespawnPlayerAtTransform	found	read:lua-register: the registered entry of RespawnPlayerAtTransform: passes side mask 2 (the server half only) and LuaRespawnPlayerAtTransform to LuaApiCall
+0x4bce60	LuaThunkRobotAimUpdateCPP	found	read:lua-register: the registered entry of RobotAimUpdateCPP: passes side mask 3 (both halves) and LuaRobotAimUpdateCPP to LuaApiCall
+0x4bce90	LuaThunkRobotFootStepCPP	found	read:lua-register: the registered entry of RobotFootStepCPP: passes side mask 3 (both halves) and LuaRobotFootStepCPP to LuaApiCall
+0x4bcec0	LuaThunkRobotGetBodyParametersCPP	found	read:lua-register: the registered entry of RobotGetBodyParametersCPP: passes side mask 3 (both halves) and LuaRobotGetBodyParametersCPP to LuaApiCall
+0x4bcef0	LuaThunkRobotGetTransformAndAxesCPP	found	read:lua-register: the registered entry of RobotGetTransformAndAxesCPP: passes side mask 3 (both halves) and LuaRobotGetTransformAndAxesCPP to LuaApiCall
+0x4bcf20	LuaThunkRobotHoverGetUpCPP	found	read:lua-register: the registered entry of RobotHoverGetUpCPP: passes side mask 3 (both halves) and LuaRobotHoverGetUpCPP to LuaApiCall
+0x4bcf50	LuaThunkRobotHoverUprightCPP	found	read:lua-register: the registered entry of RobotHoverUprightCPP: passes side mask 3 (both halves) and LuaRobotHoverUprightCPP to LuaApiCall
+0x4bcf80	LuaThunkRobotProcessSamplesCPP	found	read:lua-register: the registered entry of RobotProcessSamplesCPP: passes side mask 3 (both halves) and LuaRobotProcessSamplesCPP to LuaApiCall
+0x4bcfb0	LuaThunkRobotRejectAllBodiesCPP	found	read:lua-register: the registered entry of RobotRejectAllBodiesCPP: passes side mask 3 (both halves) and LuaRobotRejectAllBodiesCPP to LuaApiCall
+0x4bcfe0	LuaThunkRobotRemoveTaggedJointsCPP	found	read:lua-register: the registered entry of RobotRemoveTaggedJointsCPP: passes side mask 3 (both halves) and LuaRobotRemoveTaggedJointsCPP to LuaApiCall
+0x4bd010	LuaThunkRobotSensorGetBlockedCPP	found	read:lua-register: the registered entry of RobotSensorGetBlockedCPP: passes side mask 3 (both halves) and LuaRobotSensorGetBlockedCPP to LuaApiCall
+0x4bd040	LuaThunkRobotSetBodyCollisionFilterCPP	found	read:lua-register: the registered entry of RobotSetBodyCollisionFilterCPP: passes side mask 3 (both halves) and LuaRobotSetBodyCollisionFilterCPP to LuaApiCall
+0x4bd070	LuaThunkRobotSetFootConstraintsCPP	found	read:lua-register: the registered entry of RobotSetFootConstraintsCPP: passes side mask 3 (both halves) and LuaRobotSetFootConstraintsCPP to LuaApiCall
+0x4bd0a0	LuaThunkRotateBone	found	read:lua-register: the registered entry of RotateBone: passes side mask 3 (both halves) and LuaRotateBone to LuaApiCall
+0x4bd0d0	LuaThunkSaveCameraOverrideTransform	found	read:lua-register: the registered entry of SaveCameraOverrideTransform: passes side mask 1 (the client half only) and LuaSaveCameraOverrideTransform to LuaApiCall
+0x4bd100	LuaThunkSaveShape	found	read:lua-register: the registered entry of SaveShape: passes side mask 3 (both halves) and LuaSaveShape to LuaApiCall
+0x4bd130	LuaThunkSelectedMapMarker	found	read:lua-register: the registered entry of SelectedMapMarker: passes side mask 1 (the client half only) and LuaSelectedMapMarker to LuaApiCall
+0x4bd160	LuaThunkSetAnimationClipFade	found	read:lua-register: the registered entry of SetAnimationClipFade: passes side mask 3 (both halves) and LuaSetAnimationClipFade to LuaApiCall
+0x4bd190	LuaThunkSetAnimationClipLoopPosition	found	read:lua-register: the registered entry of SetAnimationClipLoopPosition: passes side mask 3 (both halves) and LuaSetAnimationClipLoopPosition to LuaApiCall
+0x4bd1c0	LuaThunkSetAnimationClipSpeed	found	read:lua-register: the registered entry of SetAnimationClipSpeed: passes side mask 3 (both halves) and LuaSetAnimationClipSpeed to LuaApiCall
+0x4bd1f0	LuaThunkSetAnimatorPositionIK	found	read:lua-register: the registered entry of SetAnimatorPositionIK: passes side mask 3 (both halves) and LuaSetAnimatorPositionIK to LuaApiCall
+0x4bd220	LuaThunkSetAnimatorTransform	found	read:lua-register: the registered entry of SetAnimatorTransform: passes side mask 3 (both halves) and LuaSetAnimatorTransform to LuaApiCall
+0x4bd250	LuaThunkSetAnimatorTransformIK	found	read:lua-register: the registered entry of SetAnimatorTransformIK: passes side mask 3 (both halves) and LuaSetAnimatorTransformIK to LuaApiCall
+0x4bd280	LuaThunkSetBodyActive	found	read:lua-register: the registered entry of SetBodyActive: passes side mask 3 (both halves) and LuaSetBodyActive to LuaApiCall
+0x4bd2b0	LuaThunkSetBodyAngularVelocity	found	read:lua-register: the registered entry of SetBodyAngularVelocity: passes side mask 3 (both halves) and LuaSetBodyAngularVelocity to LuaApiCall
+0x4bd2e0	LuaThunkSetBodyDynamic	found	read:lua-register: the registered entry of SetBodyDynamic: passes side mask 3 (both halves) and LuaSetBodyDynamic to LuaApiCall
+0x4bd310	LuaThunkSetBodyGravityScale	found	read:lua-register: the registered entry of SetBodyGravityScale: passes side mask 3 (both halves) and LuaSetBodyGravityScale to LuaApiCall
+0x4bd340	LuaThunkSetBodyTransform	found	read:lua-register: the registered entry of SetBodyTransform: passes side mask 3 (both halves) and LuaSetBodyTransform to LuaApiCall
+0x4bd370	LuaThunkSetBodyVelocity	found	read:lua-register: the registered entry of SetBodyVelocity: passes side mask 3 (both halves) and LuaSetBodyVelocity to LuaApiCall
+0x4bd3a0	LuaThunkSetBoneLookAt	found	read:lua-register: the registered entry of SetBoneLookAt: passes side mask 3 (both halves) and LuaSetBoneLookAt to LuaApiCall
+0x4bd3d0	LuaThunkSetBoneRotation	found	read:lua-register: the registered entry of SetBoneRotation: passes side mask 3 (both halves) and LuaSetBoneRotation to LuaApiCall
+0x4bd400	LuaThunkSetBrush	found	read:lua-register: the registered entry of SetBrush: passes side mask 3 (both halves) and LuaSetBrush to LuaApiCall
+0x4bd430	LuaThunkSetCameraDof	found	read:lua-register: the registered entry of SetCameraDof: passes side mask 1 (the client half only) and LuaSetCameraDof to LuaApiCall
+0x4bd460	LuaThunkSetCameraFov	found	read:lua-register: the registered entry of SetCameraFov: passes side mask 1 (the client half only) and LuaSetCameraFov to LuaApiCall
+0x4bd490	LuaThunkSetCameraOffsetTransform	found	read:lua-register: the registered entry of SetCameraOffsetTransform: passes side mask 1 (the client half only) and LuaSetCameraOffsetTransform to LuaApiCall
+0x4bd4c0	LuaThunkSetCameraTransform	found	read:lua-register: the registered entry of SetCameraTransform: passes side mask 1 (the client half only) and LuaSetCameraTransform to LuaApiCall
+0x4bd4f0	LuaThunkSetDescription	found	read:lua-register: the registered entry of SetDescription: passes side mask 3 (both halves) and LuaSetDescription to LuaApiCall
+0x4bd520	LuaThunkSetEnvironmentDefault	found	read:lua-register: the registered entry of SetEnvironmentDefault: passes side mask 2 (the server half only) and LuaSetEnvironmentDefault to LuaApiCall
+0x4bd550	LuaThunkSetEnvironmentProperty	found	read:lua-register: the registered entry of SetEnvironmentProperty: passes side mask 2 (the server half only) and LuaSetEnvironmentProperty to LuaApiCall
+0x4bd580	LuaThunkSetFlashlight	found	read:lua-register: the registered entry of SetFlashlight: passes side mask 3 (both halves) and LuaSetFlashlight to LuaApiCall
+0x4bd5b0	LuaThunkSetGravity	found	read:lua-register: the registered entry of SetGravity: passes side mask 2 (the server half only) and LuaSetGravity to LuaApiCall
+0x4bd5e0	LuaThunkSetJointMotor	found	read:lua-register: the registered entry of SetJointMotor: passes side mask 3 (both halves) and LuaSetJointMotor to LuaApiCall
+0x4bd610	LuaThunkSetJointMotorTarget	found	read:lua-register: the registered entry of SetJointMotorTarget: passes side mask 3 (both halves) and LuaSetJointMotorTarget to LuaApiCall
+0x4bd640	LuaThunkSetLightColor	found	read:lua-register: the registered entry of SetLightColor: passes side mask 3 (both halves) and LuaSetLightColor to LuaApiCall
+0x4bd670	LuaThunkSetLightEnabled	found	read:lua-register: the registered entry of SetLightEnabled: passes side mask 3 (both halves) and LuaSetLightEnabled to LuaApiCall
+0x4bd6a0	LuaThunkSetLightIntensity	found	read:lua-register: the registered entry of SetLightIntensity: passes side mask 3 (both halves) and LuaSetLightIntensity to LuaApiCall
+0x4bd6d0	LuaThunkSetLowHealthBlurThreshold	found	read:lua-register: the registered entry of SetLowHealthBlurThreshold: passes side mask 1 (the client half only) and LuaSetLowHealthBlurThreshold to LuaApiCall
+0x4bd700	LuaThunkSetMapOrientation	found	read:lua-register: the registered entry of SetMapOrientation: passes side mask 3 (both halves) and LuaSetMapOrientation to LuaApiCall
+0x4bd730	LuaThunkSetMusicLowPass	found	read:lua-register: the registered entry of SetMusicLowPass: passes side mask 3 (both halves) and LuaSetMusicLowPass to LuaApiCall
+0x4bd760	LuaThunkSetMusicPaused	found	read:lua-register: the registered entry of SetMusicPaused: passes side mask 3 (both halves) and LuaSetMusicPaused to LuaApiCall
+0x4bd790	LuaThunkSetMusicProgress	found	read:lua-register: the registered entry of SetMusicProgress: passes side mask 3 (both halves) and LuaSetMusicProgress to LuaApiCall
+0x4bd7c0	LuaThunkSetMusicVolume	found	read:lua-register: the registered entry of SetMusicVolume: passes side mask 3 (both halves) and LuaSetMusicVolume to LuaApiCall
+0x4bd7f0	LuaThunkSetPivotClipBody	found	read:lua-register: the registered entry of SetPivotClipBody: passes side mask 1 (the client half only) and LuaSetPivotClipBody to LuaApiCall
+0x4bd820	LuaThunkSetPlayerAnimator	found	read:lua-register: the registered entry of SetPlayerAnimator: passes side mask 3 (both halves) and LuaSetPlayerAnimator to LuaApiCall
+0x4bd850	LuaThunkSetPlayerCameraOffsetTransform	found	read:lua-register: the registered entry of SetPlayerCameraOffsetTransform: passes side mask 1 (the client half only) and LuaSetPlayerCameraOffsetTransform to LuaApiCall
+0x4bd880	LuaThunkSetPlayerCharacter	found	read:lua-register: the registered entry of SetPlayerCharacter: passes side mask 1 (the client half only) and LuaSetPlayerCharacter to LuaApiCall
+0x4bd8b0	LuaThunkSetPlayerColor	found	read:lua-register: the registered entry of SetPlayerColor: passes side mask 3 (both halves) and LuaSetPlayerColor to LuaApiCall
+0x4bd8e0	LuaThunkSetPlayerCrouchSpeedScale	found	read:lua-register: the registered entry of SetPlayerCrouchSpeedScale: passes side mask 2 (the server half only) and LuaSetPlayerCrouchSpeedScale to LuaApiCall
+0x4bd910	LuaThunkSetPlayerGroundVelocity	found	read:lua-register: the registered entry of SetPlayerGroundVelocity: passes side mask 2 (the server half only) and LuaSetPlayerGroundVelocity to LuaApiCall
+0x4bd940	LuaThunkSetPlayerHealth	found	read:lua-register: the registered entry of SetPlayerHealth: passes side mask 2 (the server half only) and LuaSetPlayerHealth to LuaApiCall
+0x4bd970	LuaThunkSetPlayerHidden	found	read:lua-register: the registered entry of SetPlayerHidden: passes side mask 3 (both halves) and LuaSetPlayerHidden to LuaApiCall
+0x4bd9a0	LuaThunkSetPlayerHurtSpeedScale	found	read:lua-register: the registered entry of SetPlayerHurtSpeedScale: passes side mask 2 (the server half only) and LuaSetPlayerHurtSpeedScale to LuaApiCall
+0x4bd9d0	LuaThunkSetPlayerOrientation	found	read:lua-register: the registered entry of SetPlayerOrientation: passes side mask 3 (both halves) and LuaSetPlayerOrientation to LuaApiCall
+0x4bda00	LuaThunkSetPlayerParam	found	read:lua-register: the registered entry of SetPlayerParam: passes side mask 2 (the server half only) and LuaSetPlayerParam to LuaApiCall
+0x4bda30	LuaThunkSetPlayerPitch	found	read:lua-register: the registered entry of SetPlayerPitch: passes side mask 3 (both halves) and LuaSetPlayerPitch to LuaApiCall
+0x4bda60	LuaThunkSetPlayerRegenerationState	found	read:lua-register: the registered entry of SetPlayerRegenerationState: passes side mask 2 (the server half only) and LuaSetPlayerRegenerationState to LuaApiCall
+0x4bda90	LuaThunkSetPlayerRig	found	read:lua-register: the registered entry of SetPlayerRig: passes side mask 3 (both halves) and LuaSetPlayerRig to LuaApiCall
+0x4bdac0	LuaThunkSetPlayerRigLocationLocalTransform	found	read:lua-register: the registered entry of SetPlayerRigLocationLocalTransform: passes side mask 3 (both halves) and LuaSetPlayerRigLocationLocalTransform to LuaApiCall
+0x4bdaf0	LuaThunkSetPlayerRigTags	found	read:lua-register: the registered entry of SetPlayerRigTags: passes side mask 1 (the client half only) and LuaSetPlayerRigTags to LuaApiCall
+0x4bdb20	LuaThunkSetPlayerRigTransform	found	read:lua-register: the registered entry of SetPlayerRigTransform: passes side mask 3 (both halves) and LuaSetPlayerRigTransform to LuaApiCall
+0x4bdb50	LuaThunkSetPlayerScreen	found	read:lua-register: the registered entry of SetPlayerScreen: passes side mask 2 (the server half only) and LuaSetPlayerScreen to LuaApiCall
+0x4bdb80	LuaThunkSetPlayerSpawnHealth	found	read:lua-register: the registered entry of SetPlayerSpawnHealth: passes side mask 2 (the server half only) and LuaSetPlayerSpawnHealth to LuaApiCall
+0x4bdbb0	LuaThunkSetPlayerSpawnTool	found	read:lua-register: the registered entry of SetPlayerSpawnTool: passes side mask 2 (the server half only) and LuaSetPlayerSpawnTool to LuaApiCall
+0x4bdbe0	LuaThunkSetPlayerSpawnTransform	found	read:lua-register: the registered entry of SetPlayerSpawnTransform: passes side mask 2 (the server half only) and LuaSetPlayerSpawnTransform to LuaApiCall
+0x4bdc10	LuaThunkSetPlayerTool	found	read:lua-register: the registered entry of SetPlayerTool: passes side mask 2 (the server half only) and LuaSetPlayerTool to LuaApiCall
+0x4bdc40	LuaThunkSetPlayerTransform	found	read:lua-register: the registered entry of SetPlayerTransform: passes side mask 2 (the server half only) and LuaSetPlayerTransform to LuaApiCall
+0x4bdc70	LuaThunkSetPlayerTransformWithPitch	found	read:lua-register: the registered entry of SetPlayerTransformWithPitch: passes side mask 2 (the server half only) and LuaSetPlayerTransformWithPitch to LuaApiCall
+0x4bdca0	LuaThunkSetPlayerVehicle	found	read:lua-register: the registered entry of SetPlayerVehicle: passes side mask 2 (the server half only) and LuaSetPlayerVehicle to LuaApiCall
+0x4bdcd0	LuaThunkSetPlayerVelocity	found	read:lua-register: the registered entry of SetPlayerVelocity: passes side mask 2 (the server half only) and LuaSetPlayerVelocity to LuaApiCall
+0x4bdd00	LuaThunkSetPlayerWalkingSpeed	found	read:lua-register: the registered entry of SetPlayerWalkingSpeed: passes side mask 2 (the server half only) and LuaSetPlayerWalkingSpeed to LuaApiCall
+0x4bdd30	LuaThunkSetPostProcessingDefault	found	read:lua-register: the registered entry of SetPostProcessingDefault: passes side mask 3 (both halves) and LuaSetPostProcessingDefault to LuaApiCall
+0x4bdd60	LuaThunkSetPostProcessingProperty	found	read:lua-register: the registered entry of SetPostProcessingProperty: passes side mask 3 (both halves) and LuaSetPostProcessingProperty to LuaApiCall
+0x4bdd90	LuaThunkSetProperty	found	read:lua-register: the registered entry of SetProperty: passes side mask 3 (both halves) and LuaSetProperty to LuaApiCall
+0x4bddc0	LuaThunkSetRigLocationLocalTransform	found	read:lua-register: the registered entry of SetRigLocationLocalTransform: passes side mask 3 (both halves) and LuaSetRigLocationLocalTransform to LuaApiCall
+0x4bddf0	LuaThunkSetRigLocationWorldTransform	found	read:lua-register: the registered entry of SetRigLocationWorldTransform: passes side mask 3 (both halves) and LuaSetRigLocationWorldTransform to LuaApiCall
+0x4bde20	LuaThunkSetRigWorldTransform	found	read:lua-register: the registered entry of SetRigWorldTransform: passes side mask 3 (both halves) and LuaSetRigWorldTransform to LuaApiCall
+0x4bde50	LuaThunkSetRopeSlack	found	read:lua-register: the registered entry of SetRopeSlack: passes side mask 3 (both halves) and LuaSetRopeSlack to LuaApiCall
+0x4bde80	LuaThunkSetScreenEnabled	found	read:lua-register: the registered entry of SetScreenEnabled: passes side mask 3 (both halves) and LuaSetScreenEnabled to LuaApiCall
+0x4bdeb0	LuaThunkSetShapeBody	found	read:lua-register: the registered entry of SetShapeBody: passes side mask 3 (both halves) and LuaSetShapeBody to LuaApiCall
+0x4bdee0	LuaThunkSetShapeCollisionFilter	found	read:lua-register: the registered entry of SetShapeCollisionFilter: passes side mask 3 (both halves) and LuaSetShapeCollisionFilter to LuaApiCall
+0x4bdf10	LuaThunkSetShapeDensity	found	read:lua-register: the registered entry of SetShapeDensity: passes side mask 3 (both halves) and LuaSetShapeDensity to LuaApiCall
+0x4bdf40	LuaThunkSetShapeEmissiveScale	found	read:lua-register: the registered entry of SetShapeEmissiveScale: passes side mask 3 (both halves) and LuaSetShapeEmissiveScale to LuaApiCall
+0x4bdf70	LuaThunkSetShapeLocalTransform	found	read:lua-register: the registered entry of SetShapeLocalTransform: passes side mask 3 (both halves) and LuaSetShapeLocalTransform to LuaApiCall
+0x4bdfa0	LuaThunkSetShapeStrength	found	read:lua-register: the registered entry of SetShapeStrength: passes side mask 3 (both halves) and LuaSetShapeStrength to LuaApiCall
+0x4bdfd0	LuaThunkSetSoundLoopProgress	found	read:lua-register: the registered entry of SetSoundLoopProgress: passes side mask 3 (both halves) and LuaSetSoundLoopProgress to LuaApiCall
+0x4be000	LuaThunkSetSoundLoopUser	found	read:lua-register: the registered entry of SetSoundLoopUser: passes side mask 1 (the client half only) and LuaSetSoundLoopUser to LuaApiCall
+0x4be030	LuaThunkSetSoundProgress	found	read:lua-register: the registered entry of SetSoundProgress: passes side mask 3 (both halves) and LuaSetSoundProgress to LuaApiCall
+0x4be060	LuaThunkSetTag	found	read:lua-register: the registered entry of SetTag: passes side mask 3 (both halves) and LuaSetTag to LuaApiCall
+0x4be090	LuaThunkSetTimeScale	found	read:lua-register: the registered entry of SetTimeScale: passes side mask 2 (the server half only) and LuaSetTimeScale to LuaApiCall
+0x4be0c0	LuaThunkSetToolAllowedZoom	found	read:lua-register: the registered entry of SetToolAllowedZoom: passes side mask 1 (the client half only) and LuaSetToolAllowedZoom to LuaApiCall
+0x4be0f0	LuaThunkSetToolAmmo	found	read:lua-register: the registered entry of SetToolAmmo: passes side mask 2 (the server half only) and LuaSetToolAmmo to LuaApiCall
+0x4be120	LuaThunkSetToolAmmoPickupAmount	found	read:lua-register: the registered entry of SetToolAmmoPickupAmount: passes side mask 2 (the server half only) and LuaSetToolAmmoPickupAmount to LuaApiCall
+0x4be150	LuaThunkSetToolEnabled	found	read:lua-register: the registered entry of SetToolEnabled: passes side mask 2 (the server half only) and LuaSetToolEnabled to LuaApiCall
+0x4be180	LuaThunkSetToolHandPoseLocalTransform	found	read:lua-register: the registered entry of SetToolHandPoseLocalTransform: passes side mask 1 (the client half only) and LuaSetToolHandPoseLocalTransform to LuaApiCall
+0x4be1b0	LuaThunkSetToolHaptic	found	read:lua-register: the registered entry of SetToolHaptic: passes side mask 1 (the client half only) and LuaSetToolHaptic to LuaApiCall
+0x4be1e0	LuaThunkSetToolOffset	found	read:lua-register: the registered entry of SetToolOffset: passes side mask 1 (the client half only) and LuaSetToolOffset to LuaApiCall
+0x4be210	LuaThunkSetToolTransform	found	read:lua-register: the registered entry of SetToolTransform: passes side mask 1 (the client half only) and LuaSetToolTransform to LuaApiCall
+0x4be240	LuaThunkSetToolTransformOverride	found	read:lua-register: the registered entry of SetToolTransformOverride: passes side mask 1 (the client half only) and LuaSetToolTransformOverride to LuaApiCall
+0x4be270	LuaThunkSetTriggerTransform	found	read:lua-register: the registered entry of SetTriggerTransform: passes side mask 3 (both halves) and LuaSetTriggerTransform to LuaApiCall
+0x4be2a0	LuaThunkSetVehicleEngineHealth	found	read:lua-register: the registered entry of SetVehicleEngineHealth: passes side mask 2 (the server half only) and LuaSetVehicleEngineHealth to LuaApiCall
+0x4be2d0	LuaThunkSetVehicleHealth	found	read:lua-register: the registered entry of SetVehicleHealth: passes side mask 2 (the server half only) and LuaSetVehicleHealth to LuaApiCall
+0x4be300	LuaThunkSetVehicleParam	found	read:lua-register: the registered entry of SetVehicleParam: passes side mask 2 (the server half only) and LuaSetVehicleParam to LuaApiCall
+0x4be330	LuaThunkShakeCamera	found	read:lua-register: the registered entry of ShakeCamera: passes side mask 1 (the client half only) and LuaShakeCamera to LuaApiCall
+0x4be360	LuaThunkShoot	found	read:lua-register: the registered entry of Shoot: passes side mask 2 (the server half only) and LuaShoot to LuaApiCall
+0x4be390	LuaThunkSpawn	found	read:lua-register: the registered entry of Spawn: passes side mask 3 (both halves) and LuaSpawn to LuaApiCall
+0x4be3c0	LuaThunkSpawnFire	found	read:lua-register: the registered entry of SpawnFire: passes side mask 2 (the server half only) and LuaSpawnFire to LuaApiCall
+0x4be3f0	LuaThunkSpawnLayer	found	read:lua-register: the registered entry of SpawnLayer: passes side mask 3 (both halves) and LuaSpawnLayer to LuaApiCall
+0x4be420	LuaThunkSpawnParticle	found	read:lua-register: the registered entry of SpawnParticle: passes side mask 3 (both halves) and LuaSpawnParticle to LuaApiCall
+0x4be450	LuaThunkSpawnTool	found	read:lua-register: the registered entry of SpawnTool: passes side mask 3 (both halves) and LuaSpawnTool to LuaApiCall
+0x4be480	LuaThunkSplitShape	found	read:lua-register: the registered entry of SplitShape: passes side mask 3 (both halves) and LuaSplitShape to LuaApiCall
+0x4be4b0	LuaThunkStopAnimationInstance	found	read:lua-register: the registered entry of StopAnimationInstance: passes side mask 3 (both halves) and LuaStopAnimationInstance to LuaApiCall
+0x4be4e0	LuaThunkStopHaptic	found	read:lua-register: the registered entry of StopHaptic: passes side mask 1 (the client half only) and LuaStopHaptic to LuaApiCall
+0x4be510	LuaThunkStopMusic	found	read:lua-register: the registered entry of StopMusic: passes side mask 3 (both halves) and LuaStopMusic to LuaApiCall
+0x4be540	LuaThunkStopSound	found	read:lua-register: the registered entry of StopSound: passes side mask 3 (both halves) and LuaStopSound to LuaApiCall
+0x4be570	LuaThunkTornadoBodiesSuctionCPP	found	read:lua-register: the registered entry of TornadoBodiesSuctionCPP: passes side mask 3 (both halves) and LuaTornadoBodiesSuctionCPP to LuaApiCall
+0x4be5a0	LuaThunkTornadoSpawnParticlesCPP	found	read:lua-register: the registered entry of TornadoSpawnParticlesCPP: passes side mask 3 (both halves) and LuaTornadoSpawnParticlesCPP to LuaApiCall
+0x4be5d0	LuaThunkTriggerEvent	found	read:lua-register: the registered entry of TriggerEvent: passes side mask 3 (both halves) and LuaTriggerEvent to LuaApiCall
+0x4be600	LuaThunkTrimAnimationClip	found	read:lua-register: the registered entry of TrimAnimationClip: passes side mask 3 (both halves) and LuaTrimAnimationClip to LuaApiCall
+0x4be630	LuaThunkTrimShape	found	read:lua-register: the registered entry of TrimShape: passes side mask 3 (both halves) and LuaTrimShape to LuaApiCall
+0x4be660	LuaThunkUnRagdoll	found	read:lua-register: the registered entry of UnRagdoll: passes side mask 3 (both halves) and LuaUnRagdoll to LuaApiCall
+0x4be690	LuaThunkUnloadLoop	found	read:lua-register: the registered entry of UnloadLoop: passes side mask 3 (both halves) and LuaUnloadLoop to LuaApiCall
+0x4be6c0	LuaThunkUnloadSound	found	read:lua-register: the registered entry of UnloadSound: passes side mask 3 (both halves) and LuaUnloadSound to LuaApiCall
+0x4be6f0	LuaThunkUnregisterListener	found	read:lua-register: the registered entry of UnregisterListener: passes side mask 3 (both halves) and LuaUnregisterListener to LuaApiCall
+0x4be720	LuaThunkWatchBodyHit	found	read:lua-register: the registered entry of WatchBodyHit: passes side mask 3 (both halves) and LuaWatchBodyHit to LuaApiCall
+0x4be750	LuaThunkWinddustSpawnParticlesCPP	found	read:lua-register: the registered entry of WinddustSpawnParticlesCPP: passes side mask 3 (both halves) and LuaWinddustSpawnParticlesCPP to LuaApiCall
+0x4be780	LuaThunkexplosionDebrisCPP	found	read:lua-register: the registered entry of explosionDebrisCPP: passes side mask 3 (both halves) and LuaexplosionDebrisCPP to LuaApiCall
+0x4be7b0	LuaThunkexplosionSparksCPP	found	read:lua-register: the registered entry of explosionSparksCPP: passes side mask 3 (both halves) and LuaexplosionSparksCPP to LuaApiCall
+0x4be7e0	LuaThunkfireUpdateCPP	found	read:lua-register: the registered entry of fireUpdateCPP: passes side mask 3 (both halves) and LuafireUpdateCPP to LuaApiCall
+0x4be810	LuaThunksmokeUpdateCPP	found	read:lua-register: the registered entry of smokeUpdateCPP: passes side mask 3 (both halves) and LuasmokeUpdateCPP to LuaApiCall
+0x4be840	LuaThunktrailUpdateCPP	found	read:lua-register: the registered entry of trailUpdateCPP: passes side mask 3 (both halves) and LuatrailUpdateCPP to LuaApiCall
+0x4be8f0	LuaActivityAvailabilityChange	found	read:lua-register: registered as ActivityAvailabilityChange in the registry, parameter, time, input and session table (no side check)
+0x4beac0	LuaActivityEnd	found	read:lua-register: registered as ActivityEnd in the registry, parameter, time, input and session table (no side check)
+0x4beba0	LuaActivityResume	found	read:lua-register: registered as ActivityResume in the registry, parameter, time, input and session table (no side check)
+0x4bed10	LuaActivityStart	found	read:lua-register: registered as ActivityStart in the registry, parameter, time, input and session table (no side check)
+0x4bedd0	LuaActivityTerminate	found	read:lua-register: registered as ActivityTerminate in the registry, parameter, time, input and session table (no side check)
+0x4bee40	LuaClearKey	found	read:lua-register: registered as ClearKey in the registry, parameter, time, input and session table (no side check)
+0x4beed0	LuaClearQuickSave	found	read:lua-register: registered as ClearQuickSave in the registry, parameter, time, input and session table (no side check)
+0x4bef60	LuaClientCall	found	read:lua-register: registered as ClientCall in the registry, parameter, time, input and session table (no side check)
+0x4bf100	LuaCommand	found	read:lua-register: registered as Command in the registry, parameter, time, input and session table (no side check)
+0x4c1010	LuaCompleteAchievement	found	read:lua-register: registered as CompleteAchievement in the registry, parameter, time, input and session table (no side check)
+0x4c10d0	LuaGetBool	found	read:lua-register: registered as GetBool in the registry, parameter, time, input and session table (no side check)
+0x4c1180	LuaGetBoolParam	found	read:lua-register: registered as GetBoolParam in the registry, parameter, time, input and session table (no side check)
+0x4c1270	LuaGetClipboardText	found	read:lua-register: registered as GetClipboardText in the registry, parameter, time, input and session table (no side check)
+0x4c1300	LuaGetColor	found	read:lua-register: registered as GetColor in the registry, parameter, time, input and session table (no side check)
+0x4c13d0	LuaGetColorParam	found	read:lua-register: registered as GetColorParam in the registry, parameter, time, input and session table (no side check)
+0x4c1560	LuaGetEvent	found	read:lua-register: registered as GetEvent in the registry, parameter, time, input and session table (no side check)
+0x4c1830	LuaGetEventCount	found	read:lua-register: registered as GetEventCount in the registry, parameter, time, input and session table (no side check)
+0x4c1920	LuaGetFloat	found	read:lua-register: registered as GetFloat in the registry, parameter, time, input and session table (no side check)
+0x4c19d0	LuaGetFloatParam	found	read:lua-register: registered as GetFloatParam in the registry, parameter, time, input and session table (no side check)
+0x4c1ad0	LuaGetInt	found	read:lua-register: registered as GetInt in the registry, parameter, time, input and session table (no side check)
+0x4c1b80	LuaGetIntParam	found	read:lua-register: registered as GetIntParam in the head entry of its table
+0x4c1c70	LuaGetString	found	read:lua-register: registered as GetString in the registry, parameter, time, input and session table (no side check)
+0x4c1d30	LuaGetStringParam	found	read:lua-register: registered as GetStringParam in the registry, parameter, time, input and session table (no side check)
+0x4c1e10	LuaGetTime	found	read:lua-register: registered as GetTime in the registry, parameter, time, input and session table (no side check)
+0x4c1e20	LuaGetTimeStep	found	read:lua-register: registered as GetTimeStep in the registry, parameter, time, input and session table (no side check)
+0x4c1e30	LuaGetTranslatedStringByKey	found	read:lua-register: registered as GetTranslatedStringByKey in the registry, parameter, time, input and session table (no side check)
+0x4c1fe0	LuaGetUserNickname	found	read:lua-register: registered as GetUserNickname in the registry, parameter, time, input and session table (no side check)
+0x4c2040	LuaGetVersion	found	read:lua-register: registered as GetVersion in the registry, parameter, time, input and session table (no side check)
+0x4c2050	LuaHasFile	found	read:lua-register: registered as HasFile in the registry, parameter, time, input and session table (no side check)
+0x4c2130	LuaHasInputController	found	read:lua-register: registered as HasInputController in the registry, parameter, time, input and session table (no side check)
+0x4c2200	LuaHasKey	found	read:lua-register: registered as HasKey in the registry, parameter, time, input and session table (no side check)
+0x4c22b0	LuaHasTranslationByKey	found	read:lua-register: registered as HasTranslationByKey in the registry, parameter, time, input and session table (no side check)
+0x4c2330	LuaHasVersion	found	read:lua-register: registered as HasVersion in the registry, parameter, time, input and session table (no side check)
+0x4c2440	LuaIndicateAchievementProgress	found	read:lua-register: registered as IndicateAchievementProgress in the registry, parameter, time, input and session table (no side check)
+0x4c2540	LuaInputClear	found	read:lua-register: registered as InputClear in the registry, parameter, time, input and session table (no side check)
 0x4c2550	LuaInputDown	found	read:code: Lua InputDown (from the Lua function table): action entry byte +4 at input +0xd60 + 8*id
+0x4c2750	LuaInputLastPressedKey	found	read:lua-register: registered as InputLastPressedKey in the registry, parameter, time, input and session table (no side check)
 0x4c2840	LuaInputPressed	found	read:code: Lua InputPressed (from the Lua function table): action entry byte +5
 0x4c2a40	LuaInputReleased	found	read:code: Lua InputReleased (from the Lua function table): action entry byte +6
+0x4c2c40	LuaInputResetOnTransition	found	read:lua-register: registered as InputResetOnTransition in the registry, parameter, time, input and session table (no side check)
+0x4c2c80	LuaInputValue	found	read:lua-register: registered as InputValue in the registry, parameter, time, input and session table (no side check)
+0x4c2e80	LuaIsAchievementCompleted	found	read:lua-register: registered as IsAchievementCompleted in the registry, parameter, time, input and session table (no side check)
+0x4c2f60	LuaIsControllerButtonDown	found	read:lua-register: registered as IsControllerButtonDown in the registry, parameter, time, input and session table (no side check)
+0x4c3090	LuaIsRunningOnApple	found	read:lua-register: registered as IsRunningOnApple in the registry, parameter, time, input and session table (no side check)
+0x4c3100	LuaIsRunningOnEgs	found	read:lua-register: registered as IsRunningOnEgs in the registry, parameter, time, input and session table (no side check)
+0x4c3170	LuaIsRunningOnIOS	found	read:lua-register: registered as IsRunningOnIOS in the registry, parameter, time, input and session table (no side check)
+0x4c31e0	LuaIsRunningOnMac	found	read:lua-register: registered as IsRunningOnMac in the registry, parameter, time, input and session table (no side check)
+0x4c3250	LuaIsRunningOnPC	found	read:lua-register: registered as IsRunningOnPC in the registry, parameter, time, input and session table (no side check)
+0x4c32c0	LuaIsRunningOnPlaystation5	found	read:lua-register: registered as IsRunningOnPlaystation5 in the registry, parameter, time, input and session table (no side check)
+0x4c3330	LuaIsRunningOnPlaystation	found	read:lua-register: registered as IsRunningOnPlaystation in the registry, parameter, time, input and session table (no side check)
+0x4c33a0	LuaIsRunningOnSteam	found	read:lua-register: registered as IsRunningOnSteam in the registry, parameter, time, input and session table (no side check)
+0x4c3410	LuaIsRunningOnSteamDeck	found	read:lua-register: registered as IsRunningOnSteamDeck in the registry, parameter, time, input and session table (no side check)
+0x4c3480	LuaIsRunningOnSwitch	found	read:lua-register: registered as IsRunningOnSwitch in the registry, parameter, time, input and session table (no side check)
+0x4c34f0	LuaIsRunningOnXbox	found	read:lua-register: registered as IsRunningOnXbox in the registry, parameter, time, input and session table (no side check)
+0x4c3560	LuaIsRunningOnXboxS	found	read:lua-register: registered as IsRunningOnXboxS in the registry, parameter, time, input and session table (no side check)
+0x4c35d0	LuaIsRunningOnXboxX	found	read:lua-register: registered as IsRunningOnXboxX in the registry, parameter, time, input and session table (no side check)
 0x4c3640	LuaLastInputDevice	found	read:code: Lua LastInputDevice, from the Lua function table: the input device field (player +0x121c) of the given or held player
+0x4c36c0	LuaListKeys	found	read:lua-register: registered as ListKeys in the registry, parameter, time, input and session table (no side check)
+0x4c3810	LuaLoadLanguageTable	found	read:lua-register: registered as LoadLanguageTable in the registry, parameter, time, input and session table (no side check)
+0x4c38f0	LuaMenu	found	read:lua-register: registered as Menu in the registry, parameter, time, input and session table (no side check)
+0x4c3920	LuaPauseMenuButton	found	read:lua-register: registered as PauseMenuButton in the registry, parameter, time, input and session table (no side check)
+0x4c3d60	LuaPostEvent	found	read:lua-register: registered as PostEvent in the registry, parameter, time, input and session table (no side check)
+0x4c3e70	LuaRestart	found	read:lua-register: registered as Restart in the registry, parameter, time, input and session table (no side check)
+0x4c3e80	LuaResumeLevel	found	read:lua-register: registered as ResumeLevel in the registry, parameter, time, input and session table (no side check)
+0x4c41d0	LuaServerCall	found	read:lua-register: registered as ServerCall in the registry, parameter, time, input and session table (no side check)
+0x4c4420	LuaSetBool	found	read:lua-register: registered as SetBool in the registry, parameter, time, input and session table (no side check)
+0x4c44f0	LuaSetClipboardText	found	read:lua-register: registered as SetClipboardText in the registry, parameter, time, input and session table (no side check)
+0x4c45d0	LuaSetColor	found	read:lua-register: registered as SetColor in the registry, parameter, time, input and session table (no side check)
+0x4c4700	LuaSetFloat	found	read:lua-register: registered as SetFloat in the registry, parameter, time, input and session table (no side check)
+0x4c47d0	LuaSetInt	found	read:lua-register: registered as SetInt in the registry, parameter, time, input and session table (no side check)
+0x4c48a0	LuaSetPaused	found	read:lua-register: registered as SetPaused in the registry, parameter, time, input and session table (no side check)
+0x4c48d0	LuaSetPresence	found	read:lua-register: registered as SetPresence in the registry, parameter, time, input and session table (no side check)
+0x4c4bb0	LuaSetSaveGamePlayerCharacter	found	read:lua-register: registered as SetSaveGamePlayerCharacter in the registry, parameter, time, input and session table (no side check)
+0x4c4cd0	LuaSetString	found	read:lua-register: registered as SetString in the registry, parameter, time, input and session table (no side check)
+0x4c4dd0	LuaSetValue	found	read:lua-register: registered as SetValue in the registry, parameter, time, input and session table (no side check)
+0x4c4f80	LuaSetValueInTable	found	read:lua-register: registered as SetValueInTable in the registry, parameter, time, input and session table (no side check)
+0x4c5260	LuaStartLevel	found	read:lua-register: registered as StartLevel in the registry, parameter, time, input and session table (no side check)
+0x4c6c40	LuaApiCall_4c6c40	found	read:code: a copy of LuaApiCall used by the entries of InputClear and InputResetOnTransition (mask 1)
+0x4c7040	LuaThunkInputClear	found	read:lua-register: the registered entry of InputClear: passes side mask 1 (the client half only) and LuaInputClear to LuaApiCall_4c6c40
+0x4c7070	LuaThunkInputResetOnTransition	found	read:lua-register: the registered entry of InputResetOnTransition: passes side mask 1 (the client half only) and LuaInputResetOnTransition to LuaApiCall_4c6c40
+0x4c70a0	LuaGetQuatEuler	found	read:lua-register: registered as GetQuatEuler in the math table (no side check)
+0x4c7130	LuaGetRandomBool	found	read:lua-register: registered as GetRandomBool in the math table (no side check)
+0x4c7180	LuaGetRandomDirection	found	read:lua-register: registered as GetRandomDirection in the math table (no side check)
+0x4c7210	LuaGetRandomFloat	found	read:lua-register: registered as GetRandomFloat in the math table (no side check)
+0x4c72c0	LuaGetRandomInt	found	read:lua-register: registered as GetRandomInt in the math table (no side check)
+0x4c7370	LuaQuat	found	read:lua-register: registered as Quat in the math table (no side check)
+0x4c7440	LuaQuatAlignXZ	found	read:lua-register: registered as QuatAlignXZ in the math table (no side check)
+0x4c76f0	LuaQuatAxisAngle	found	read:lua-register: registered as QuatAxisAngle in the math table (no side check)
+0x4c7770	LuaQuatCopy	found	read:lua-register: registered as QuatCopy in the math table (no side check)
+0x4c77c0	LuaQuatDeltaNormals	found	read:lua-register: registered as QuatDeltaNormals in the math table (no side check)
+0x4c7970	LuaQuatDeltaVectors	found	read:lua-register: registered as QuatDeltaVectors in the math table (no side check)
+0x4c7a10	LuaQuatEuler	found	read:lua-register: registered as QuatEuler in the math table (no side check)
+0x4c7ad0	LuaQuatLookAt	found	read:lua-register: registered as QuatLookAt in the math table (no side check)
+0x4c7b90	LuaQuatRotateQuat	found	read:lua-register: registered as QuatRotateQuat in the math table (no side check)
+0x4c7d60	LuaQuatRotateVec	found	read:lua-register: registered as QuatRotateVec in the math table (no side check)
+0x4c7f40	LuaQuatSlerp	found	read:lua-register: registered as QuatSlerp in the math table (no side check)
+0x4c7ff0	LuaQuatStr	found	read:lua-register: registered as QuatStr in the math table (no side check)
+0x4c8090	LuaSetRandomSeed	found	read:lua-register: registered as SetRandomSeed in the math table (no side check)
+0x4c80c0	LuaTransform	found	read:lua-register: registered as Transform in the math table (no side check)
+0x4c8200	LuaTransformCopy	found	read:lua-register: registered as TransformCopy in the math table (no side check)
+0x4c8320	LuaTransformStr	found	read:lua-register: registered as TransformStr in the math table (no side check)
+0x4c8440	LuaTransformToLocalPoint	found	read:lua-register: registered as TransformToLocalPoint in the math table (no side check)
+0x4c8570	LuaTransformToLocalTransform	found	read:lua-register: registered as TransformToLocalTransform in the math table (no side check)
+0x4c87c0	LuaTransformToLocalVec	found	read:lua-register: registered as TransformToLocalVec in the math table (no side check)
+0x4c88c0	LuaTransformToParentPoint	found	read:lua-register: registered as TransformToParentPoint in the math table (no side check)
+0x4c89f0	LuaTransformToParentTransform	found	read:lua-register: registered as TransformToParentTransform in the math table (no side check)
+0x4c8bf0	LuaTransformToParentVec	found	read:lua-register: registered as TransformToParentVec in the math table (no side check)
+0x4c8cf0	LuaVec	found	read:lua-register: registered as Vec in the head entry of its table
+0x4c8d80	LuaVecAdd	found	read:lua-register: registered as VecAdd in the math table (no side check)
+0x4c8e40	LuaVecCopy	found	read:lua-register: registered as VecCopy in the math table (no side check)
+0x4c8e90	LuaVecCross	found	read:lua-register: registered as VecCross in the math table (no side check)
+0x4c8f80	LuaVecDot	found	read:lua-register: registered as VecDot in the math table (no side check)
+0x4c9020	LuaVecLength	found	read:lua-register: registered as VecLength in the math table (no side check)
+0x4c90b0	LuaVecLerp	found	read:lua-register: registered as VecLerp in the math table (no side check)
+0x4c91a0	LuaVecNormalize	found	read:lua-register: registered as VecNormalize in the math table (no side check)
+0x4c92b0	LuaVecScale	found	read:lua-register: registered as VecScale in the math table (no side check)
+0x4c9350	LuaVecStr	found	read:lua-register: registered as VecStr in the math table (no side check)
+0x4c9400	LuaVecSub	found	read:lua-register: registered as VecSub in the math table (no side check)
 0x4ca6d0	TTextRenderer::TIconRenderer::vf3	same	read:rtti: virtual slot 3 of TTextRenderer::TIconRenderer
 0x4ca700	ScriptUi::TUiIconRenderer::vf3	same	read:rtti: virtual slot 3 of ScriptUi::TUiIconRenderer
+0x4ca730	LuaGetDisplayCount	found	read:lua-register: registered as GetDisplayCount in the UI table (no side check)
+0x4ca7d0	LuaGetDisplayName	found	read:lua-register: registered as GetDisplayName in the UI table (no side check)
+0x4ca870	LuaGetDisplayResolution	found	read:lua-register: registered as GetDisplayResolution in the UI table (no side check)
+0x4ca980	LuaGetDisplayResolutionCount	found	read:lua-register: registered as GetDisplayResolutionCount in the UI table (no side check)
+0x4ca9f0	LuaPermitScreenRecord	found	read:lua-register: registered as PermitScreenRecord in the UI table (no side check)
+0x4caad0	LuaProhibitScreenRecord	found	read:lua-register: registered as ProhibitScreenRecord in the UI table (no side check)
+0x4cabb0	LuaUiAddDrawObject	found	read:lua-register: registered as UiAddDrawObject in the UI table (no side check)
+0x4cad60	LuaUiAlign	found	read:lua-register: registered as UiAlign in the UI table (no side check)
+0x4caf20	LuaUiAutoTranslate	found	read:lua-register: registered as UiAutoTranslate in the UI table (no side check)
+0x4cafc0	LuaUiBackgroundBlur	found	read:lua-register: registered as UiBackgroundBlur in the UI table (no side check)
+0x4cb080	LuaUiBeginFrame	found	read:lua-register: registered as UiBeginFrame in the UI table (no side check)
+0x4cb290	LuaUiBlankButton	found	read:lua-register: registered as UiBlankButton in the UI table (no side check)
+0x4cb360	LuaUiBlur	found	read:lua-register: registered as UiBlur in the UI table (no side check)
+0x4cca00	LuaUiButtonHoverColor	found	read:lua-register: registered as UiButtonHoverColor in the UI table (no side check)
+0x4ccb10	LuaUiButtonImageBox	found	read:lua-register: registered as UiButtonImageBox in the UI table (no side check)
+0x4cccb0	LuaUiButtonPressColor	found	read:lua-register: registered as UiButtonPressColor in the UI table (no side check)
+0x4ccdc0	LuaUiButtonPressDist	found	read:lua-register: registered as UiButtonPressDist in the UI table (no side check)
+0x4cce90	LuaUiButtonTextHandling	found	read:lua-register: registered as UiButtonTextHandling in the UI table (no side check)
+0x4ccf50	LuaUiCanvasSize	found	read:lua-register: registered as UiCanvasSize in the UI table (no side check)
+0x4cd0c0	LuaUiCenter	found	read:lua-register: registered as UiCenter in the UI table (no side check)
+0x4cd160	LuaUiCircle	found	read:lua-register: registered as UiCircle in the UI table (no side check)
+0x4cd2a0	LuaUiCircleOutline	found	read:lua-register: registered as UiCircleOutline in the UI table (no side check)
+0x4cd3e0	LuaUiClipRect	found	read:lua-register: registered as UiClipRect in the UI table (no side check)
+0x4cd4d0	LuaUiColor	found	read:lua-register: registered as UiColor in the UI table (no side check)
+0x4cd690	LuaUiColorFilter	found	read:lua-register: registered as UiColorFilter in the UI table (no side check)
+0x4cd8d0	LuaUiDisableInput	found	read:lua-register: registered as UiDisableInput in the UI table (no side check)
+0x4cd950	LuaUiDisableReplication	found	read:lua-register: registered as UiDisableReplication in the UI table (no side check)
+0x4cda40	LuaUiDrawLater	found	read:lua-register: registered as UiDrawLater in the UI table (no side check)
+0x4cdc10	LuaUiEnableInput	found	read:lua-register: registered as UiEnableInput in the UI table (no side check)
+0x4cdc90	LuaUiEnableMenuSync	found	read:lua-register: registered as UiEnableMenuSync in the UI table (no side check)
+0x4cdd90	LuaUiEndFrame	found	read:lua-register: registered as UiEndFrame in the UI table (no side check)
+0x4cdf40	LuaUiFillImage	found	read:lua-register: registered as UiFillImage in the UI table (no side check)
+0x4ce510	LuaUiFocusedComponentId	found	read:lua-register: registered as UiFocusedComponentId in the UI table (no side check)
+0x4ce5c0	LuaUiFocusedComponentRect	found	read:lua-register: registered as UiFocusedComponentRect in the UI table (no side check)
+0x4ce740	LuaUiFont	found	read:lua-register: registered as UiFont in the UI table (no side check)
+0x4ceaf0	LuaUiFontHeight	found	read:lua-register: registered as UiFontHeight in the UI table (no side check)
+0x4ceb90	LuaUiForceFocus	found	read:lua-register: registered as UiForceFocus in the UI table (no side check)
+0x4cec60	LuaUiForceMouse	found	read:lua-register: registered as UiForceMouse in the UI table (no side check)
+0x4ced30	LuaUiFrameOccupy	found	read:lua-register: registered as UiFrameOccupy in the UI table (no side check)
+0x4cee40	LuaUiFrameSkipItem	found	read:lua-register: registered as UiFrameSkipItem in the UI table (no side check)
+0x4ceee0	LuaUiGetCanvasMousePos	found	read:lua-register: registered as UiGetCanvasMousePos in the UI table (no side check)
+0x4cf0c0	LuaUiGetCurrentWindow	found	read:lua-register: registered as UiGetCurrentWindow in the UI table (no side check)
+0x4cf220	LuaUiGetCursorPos	found	read:lua-register: registered as UiGetCursorPos in the UI table (no side check)
+0x4cf290	LuaUiGetFrameNo	found	read:lua-register: registered as UiGetFrameNo in the UI table (no side check)
+0x4cf2b0	LuaUiGetImageSize	found	read:lua-register: registered as UiGetImageSize in the UI table (no side check)
+0x4cf350	LuaUiGetInputScreenTouchAction	found	read:lua-register: registered as UiGetInputScreenTouchAction in the UI table (no side check)
+0x4cf440	LuaUiGetItemSize	found	read:lua-register: registered as UiGetItemSize in the UI table (no side check)
+0x4cf4e0	LuaUiGetLanguage	found	read:lua-register: registered as UiGetLanguage in the UI table (no side check)
+0x4cf530	LuaUiGetModById	found	read:lua-register: registered as UiGetModById in the UI table (no side check)
+0x4cf620	LuaUiGetModsList	found	read:lua-register: registered as UiGetModsList in the UI table (no side check)
+0x4cf770	LuaUiGetMousePos	found	read:lua-register: registered as UiGetMousePos in the UI table (no side check)
+0x4cf8c0	LuaUiGetRelativePos	found	read:lua-register: registered as UiGetRelativePos in the UI table (no side check)
+0x4cfa00	LuaUiGetScale	found	read:lua-register: registered as UiGetScale in the UI table (no side check)
+0x4cfa60	LuaUiGetScreen	found	read:lua-register: registered as UiGetScreen in the UI table (no side check)
+0x4cfab0	LuaUiGetScreenInitialTouchPos	found	read:lua-register: registered as UiGetScreenInitialTouchPos in the UI table (no side check)
+0x4cfc80	LuaUiGetScreenTouchDiff	found	read:lua-register: registered as UiGetScreenTouchDiff in the UI table (no side check)
+0x4cfe80	LuaUiGetScreenTouchDiffZoom	found	read:lua-register: registered as UiGetScreenTouchDiffZoom in the UI table (no side check)
+0x4cff90	LuaUiGetScreenTouchDrag	found	read:lua-register: registered as UiGetScreenTouchDrag in the UI table (no side check)
+0x4d0190	LuaUiGetScreenTouchIdInCircle	found	read:lua-register: registered as UiGetScreenTouchIdInCircle in the UI table (no side check)
+0x4d04b0	LuaUiGetScreenTouchIdInRect	found	read:lua-register: registered as UiGetScreenTouchIdInRect in the UI table (no side check)
+0x4d0830	LuaUiGetScreenTouchIdStartedAndContinuedInCircle	found	read:lua-register: registered as UiGetScreenTouchIdStartedAndContinuedInCircle in the UI table (no side check)
+0x4d0bd0	LuaUiGetScreenTouchIdStartedAndContinuedInRect	found	read:lua-register: registered as UiGetScreenTouchIdStartedAndContinuedInRect in the UI table (no side check)
+0x4d0fe0	LuaUiGetScreenTouchIdStartedInCircle	found	read:lua-register: registered as UiGetScreenTouchIdStartedInCircle in the UI table (no side check)
+0x4d1300	LuaUiGetScreenTouchIdStartedInRect	found	read:lua-register: registered as UiGetScreenTouchIdStartedInRect in the UI table (no side check)
+0x4d1680	LuaUiGetScreenTouchPos	found	read:lua-register: registered as UiGetScreenTouchPos in the UI table (no side check)
+0x4d1850	LuaUiGetSymbolsCount	found	read:lua-register: registered as UiGetSymbolsCount in the UI table (no side check)
+0x4d18e0	LuaUiGetTextSize	found	read:lua-register: registered as UiGetTextSize in the UI table (no side check)
+0x4d1ab0	LuaUiHasImage	found	read:lua-register: registered as UiHasImage in the UI table (no side check)
+0x4d1bd0	LuaUiHasInputScreenTouchAction	found	read:lua-register: registered as UiHasInputScreenTouchAction in the UI table (no side check)
+0x4d1d00	LuaUiHeight	found	read:lua-register: registered as UiHeight in the UI table (no side check)
+0x4d1da0	LuaUiIgnoreNavigation	found	read:lua-register: registered as UiIgnoreNavigation in the UI table (no side check)
+0x4d1e40	LuaUiImage	found	read:lua-register: registered as UiImage in the UI table (no side check)
+0x4d22d0	LuaUiImageAlpha	found	read:lua-register: registered as UiImageAlpha in the UI table (no side check)
+0x4d28e0	LuaUiImageBox	found	read:lua-register: registered as UiImageBox in the UI table (no side check)
+0x4d2d70	LuaUiImageButton	found	read:lua-register: registered as UiImageButton in the UI table (no side check)
+0x4d2e40	LuaUiImageOverlayAlpha	found	read:lua-register: registered as UiImageOverlayAlpha in the UI table (no side check)
+0x4d34b0	LuaUiIsComponentInFocus	found	read:lua-register: registered as UiIsComponentInFocus in the UI table (no side check)
+0x4d3590	LuaUiIsFullyClipped	found	read:lua-register: registered as UiIsFullyClipped in the UI table (no side check)
+0x4d38b0	LuaUiIsInClipRegion	found	read:lua-register: registered as UiIsInClipRegion in the UI table (no side check)
+0x4d3b80	LuaUiIsInCurrentWindow	found	read:lua-register: registered as UiIsInCurrentWindow in the UI table (no side check)
+0x4d3d60	LuaUiIsMenuSyncEnabled	found	read:lua-register: registered as UiIsMenuSyncEnabled in the UI table (no side check)
+0x4d3e60	LuaUiIsMouseInRect	found	read:lua-register: registered as UiIsMouseInRect in the UI table (no side check)
+0x4d40f0	LuaUiIsRectFullyClipped	found	read:lua-register: registered as UiIsRectFullyClipped in the UI table (no side check)
+0x4d43d0	LuaUiIsReplicating	found	read:lua-register: registered as UiIsReplicating in the UI table (no side check)
+0x4d4460	LuaUiIsScreenTouchIdHandled	found	read:lua-register: registered as UiIsScreenTouchIdHandled in the UI table (no side check)
+0x4d4570	LuaUiIsScreenTouchValid	found	read:lua-register: registered as UiIsScreenTouchValid in the UI table (no side check)
+0x4d4640	LuaUiLinkColor	found	read:lua-register: registered as UiLinkColor in the UI table (no side check)
+0x4d47a0	LuaUiMakeInteractive	found	read:lua-register: registered as UiMakeInteractive in the head entry of its table
+0x4d4820	LuaUiMeasureText	found	read:lua-register: registered as UiMeasureText in the UI table (no side check)
+0x4d4a50	LuaUiMiddle	found	read:lua-register: registered as UiMiddle in the UI table (no side check)
+0x4d4af0	LuaUiModFillImage	found	read:lua-register: registered as UiModFillImage in the UI table (no side check)
+0x4d4d90	LuaUiModalBegin	found	read:lua-register: registered as UiModalBegin in the UI table (no side check)
+0x4d4ea0	LuaUiModalEnd	found	read:lua-register: registered as UiModalEnd in the UI table (no side check)
+0x4d4f30	LuaUiMute	found	read:lua-register: registered as UiMute in the UI table (no side check)
+0x4d5050	LuaUiNavComponent	found	read:lua-register: registered as UiNavComponent in the UI table (no side check)
+0x4d5400	LuaUiNavGroupBegin	found	read:lua-register: registered as UiNavGroupBegin in the UI table (no side check)
+0x4d5510	LuaUiNavGroupEnd	found	read:lua-register: registered as UiNavGroupEnd in the UI table (no side check)
+0x4d5690	LuaUiNavGroupSize	found	read:lua-register: registered as UiNavGroupSize in the UI table (no side check)
+0x4d59a0	LuaUiNavSkipUpdate	found	read:lua-register: registered as UiNavSkipUpdate in the UI table (no side check)
+0x4d5a20	LuaUiPixelToWorld	found	read:lua-register: registered as UiPixelToWorld in the UI table (no side check)
+0x4d5b60	LuaUiPop	found	read:lua-register: registered as UiPop in the UI table (no side check)
+0x4d5cf0	LuaUiPush	found	read:lua-register: registered as UiPush in the UI table (no side check)
+0x4d5e10	LuaUiReceivesInput	found	read:lua-register: registered as UiReceivesInput in the UI table (no side check)
+0x4d5ec0	LuaUiRecieveStream	found	read:lua-register: registered as UiRecieveStream in the UI table (no side check)
+0x4d5f50	LuaUiRect	found	read:lua-register: registered as UiRect in the UI table (no side check)
+0x4d6090	LuaUiRectOutline	found	read:lua-register: registered as UiRectOutline in the UI table (no side check)
+0x4d61e0	LuaUiRemoveDrawObject	found	read:lua-register: registered as UiRemoveDrawObject in the UI table (no side check)
+0x4d62c0	LuaUiReplicate	found	read:lua-register: registered as UiReplicate in the UI table (no side check)
+0x4d6360	LuaUiResetColor	found	read:lua-register: registered as UiResetColor in the UI table (no side check)
+0x4d65b0	LuaUiResetFrame	found	read:lua-register: registered as UiResetFrame in the UI table (no side check)
+0x4d6650	LuaUiResetNavigation	found	read:lua-register: registered as UiResetNavigation in the UI table (no side check)
+0x4d66d0	LuaUiRichTextSplitByWords	found	read:lua-register: registered as UiRichTextSplitByWords in the UI table (no side check)
+0x4d6ed0	LuaUiRotate	found	read:lua-register: registered as UiRotate in the UI table (no side check)
+0x4d7020	LuaUiRoundedRect	found	read:lua-register: registered as UiRoundedRect in the UI table (no side check)
+0x4d7240	LuaUiRoundedRectOutline	found	read:lua-register: registered as UiRoundedRectOutline in the UI table (no side check)
+0x4d73a0	LuaUiSafeMargins	found	read:lua-register: registered as UiSafeMargins in the UI table (no side check)
+0x4d7480	LuaUiScale	found	read:lua-register: registered as UiScale in the UI table (no side check)
+0x4d75d0	LuaUiSendInputScreenTouchAction	found	read:lua-register: registered as UiSendInputScreenTouchAction in the UI table (no side check)
+0x4d76f0	LuaUiSetCursorState	found	read:lua-register: registered as UiSetCursorState in the UI table (no side check)
+0x4d7780	LuaUiSetScreenTouchIdHandled	found	read:lua-register: registered as UiSetScreenTouchIdHandled in the UI table (no side check)
+0x4d7900	LuaUiSlider	found	read:lua-register: registered as UiSlider in the UI table (no side check)
+0x4d8460	LuaUiSliderHoverColorFilter	found	read:lua-register: registered as UiSliderHoverColorFilter in the UI table (no side check)
+0x4d8550	LuaUiSliderThumbSize	found	read:lua-register: registered as UiSliderThumbSize in the UI table (no side check)
+0x4d8600	LuaUiSound	found	read:lua-register: registered as UiSound in the UI table (no side check)
+0x4d88f0	LuaUiSoundLoop	found	read:lua-register: registered as UiSoundLoop in the UI table (no side check)
+0x4d8b50	LuaUiText	found	read:lua-register: registered as UiText in the UI table (no side check)
+0x4d9570	LuaUiTextAlignment	found	read:lua-register: registered as UiTextAlignment in the UI table (no side check)
+0x4d96c0	LuaUiTextButton	found	read:lua-register: registered as UiTextButton in the UI table (no side check)
+0x4d9790	LuaUiTextDisableWildcards	found	read:lua-register: registered as UiTextDisableWildcards in the UI table (no side check)
+0x4d9840	LuaUiTextInput	found	read:lua-register: registered as UiTextInput in the UI table (no side check)
+0x4dacb0	LuaUiTextInputKeyBoardShortCutKey	found	read:lua-register: registered as UiTextInputKeyBoardShortCutKey in the UI table (no side check)
+0x4dad90	LuaUiTextLineSpacing	found	read:lua-register: registered as UiTextLineSpacing in the UI table (no side check)
+0x4dae40	LuaUiTextOutline	found	read:lua-register: registered as UiTextOutline in the UI table (no side check)
+0x4dafd0	LuaUiTextShadow	found	read:lua-register: registered as UiTextShadow in the UI table (no side check)
+0x4db190	LuaUiTextSymbolsSub	found	read:lua-register: registered as UiTextSymbolsSub in the UI table (no side check)
+0x4db390	LuaUiTextToLower	found	read:lua-register: registered as UiTextToLower in the UI table (no side check)
+0x4db4c0	LuaUiTextToUpper	found	read:lua-register: registered as UiTextToUpper in the UI table (no side check)
+0x4db5f0	LuaUiTextUnderline	found	read:lua-register: registered as UiTextUnderline in the UI table (no side check)
+0x4db6a0	LuaUiTextUniformHeight	found	read:lua-register: registered as UiTextUniformHeight in the UI table (no side check)
+0x4db750	LuaUiTranslate	found	read:lua-register: registered as UiTranslate in the UI table (no side check)
+0x4db8a0	LuaUiUnloadImage	found	read:lua-register: registered as UiUnloadImage in the UI table (no side check)
+0x4db980	LuaUiWasScreenTouchCompletedWithoutLeavingCircle	found	read:lua-register: registered as UiWasScreenTouchCompletedWithoutLeavingCircle in the UI table (no side check)
+0x4dbc90	LuaUiWasScreenTouchCompletedWithoutLeavingRect	found	read:lua-register: registered as UiWasScreenTouchCompletedWithoutLeavingRect in the UI table (no side check)
+0x4dc010	LuaUiWidth	found	read:lua-register: registered as UiWidth in the UI table (no side check)
+0x4dc0b0	LuaUiWindow	found	read:lua-register: registered as UiWindow in the UI table (no side check)
+0x4dc3e0	LuaUiWordWrap	found	read:lua-register: registered as UiWordWrap in the UI table (no side check)
+0x4dc490	LuaUiWorldToPixel	found	read:lua-register: registered as UiWorldToPixel in the UI table (no side check)
 0x4dd280	ScriptUi::TUiIconRenderer::vf0	changed (same place)	read:rtti: virtual slot 0 of ScriptUi::TUiIconRenderer
 0x4de870	ScriptUi::TUiIconRenderer::vf1	same	read:rtti: virtual slot 1 of ScriptUi::TUiIconRenderer
 0x4df290	ScriptUi::TUiIconRenderer::vf2	same	read:rtti: virtual slot 2 of ScriptUi::TUiIconRenderer

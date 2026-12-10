@@ -158,7 +158,7 @@ strings, data tables and call sites; no game window, hook or debugger). Tags, mo
 
 | Tag | How | Count (modtest) |
 |---|---|---|
-| `read:lua-register` | the Lua API registration: each `(name, C function)` pair; `LuaGetPlayerTransform` is the C function behind `GetPlayerTransform` | 486 |
+| `read:lua-register` | the Lua API registration: each `(name, C function)` pair; `LuaGetPlayerTransform` is the C function behind `GetPlayerTransform`. Since 2026-12-10 (build 0x6b17ca5e only) also the functions of the three tables without a side check (math, registry, input, `Ui*`) and each checked function's thunk (`LuaThunkGetPlayerTransform`: side mask, name and C function to `LuaApiCall`) | 1,237 |
 | `read:lua-lib` | Lua 5.1's own library tables (`Lua51_string_format`, ...) | 126 |
 | `read:lua51-string` | Lua 5.1 interpreter functions that alone use one of its error strings (`Lua51_luaV_execute`); others may be inlined into them | 30 |
 | `read:fn-string` | a `Class::method` string used by exactly one function (D3D12 error checks, `NetworkSession::handleMessage`) | 26 |
@@ -182,7 +182,9 @@ is `BroadPhaseJob::vf1`, ...). Seven Teardown-PhysX or guessed names turned out 
 only starts the empty per-frame SPAWN_FIRE message) in all four tables. On 2026-12-09 also
 `SceneQueueChangedBox` (was `ClearShape`: it only queues the shape's world box; its callers do the clearing)
 in all four tables. On 2026-12-10 `PtrListReserve` (was `SplitIslands`: it only grows a list of 8-byte
-entries, the same code in the three saved builds) in all four tables. Names are not verified at run time.
+entries, the same code in the three saved builds) in all four tables. Also on 2026-12-10 `LuaApiCall` (was
+`LuaRegisterFunction`: it runs at every call of a checked API function, checking the side, and registers
+nothing) in all four tables. Names are not verified at run time.
 
 ## The skill
 
