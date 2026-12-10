@@ -139,7 +139,49 @@ items are listed at the end. Re-measure after a game update: the probes are in
   - The spawned probe's `GetTime()` read 3.6 while the level's own time was about 11: more
     support for the per-script clock observed below.
 - **Call `Constrain*` from `server.update`, never from `server.tick`:** from `tick` it crashed
-  the engine on a worker thread within minutes (access violations in teardown.exe).
+  the engine on a worker thread within minutes (access violations in teardown.exe). The next
+  entry is the likely reason.
+- **`Constrain*` requests wait for the physics step, and a server half's request outlives its
+  body** (measured 2026-12-10, 2.3.0, teardown_modtest.exe build 0x6b17ca5e, one-window
+  multiplayer test, probe `playground/script/probeconstrain.lua`; the queue and its cleanup
+  were first read in the engine's code by the dedicated-server project):
+  - A `Constrain*` call wakes both bodies at once and queues a request in the calling script
+    half, holding the bodies' memory addresses, not their handles. The physics step after every
+    script's `update` applies each half's queue and empties it.
+  - `Delete(body)` takes that body's requests out of client halves only. In a **server half**
+    the request stays, and the step applies it to the freed body: `ConstrainVelocity(A, X)` then
+    `Delete(A)` in one `server.update` still spun a sleeping body X as much as without the
+    delete (6 of 6 rounds); in a client half it did not (0 of 6). A body spawned right after
+    the delete reuses the freed memory and gets the request instead: pushed at 1.9 m/s
+    (`ConstrainVelocity`) or 2.3 m/s (`ConstrainPosition`), spun at 5 rad/s
+    (`ConstrainAngularVelocity`, `ConstrainOrientation`), in 32 of 32 server rounds; 0 of 9
+    without a constraint, 0 of 24 in a client half.
+  - `Delete(vehicle)` takes nothing out, in either half (4 of 4 each): the cleanup runs only for
+    a body handle. A vehicle's body deleted by its own handle is cleaned like any body (client
+    half). `Delete` of a body's only shape and `Explosion` on a small glass body left the body
+    alive within the step: nothing freed, nothing stale.
+  - A request made in `server.tick` waits for the frame's first step, so a `Delete` in that
+    frame's `update` leaves it stale too (5 of 5), as would one in the next frame's `tick` when
+    a frame has no step.
+  - **It crashes.** 10 bodies per step spawned, constrained and deleted in `server.update`, with
+    registry strings and small prefabs (two bodies, a hinge, a rope, a light) spawned and
+    deleted next to them: the host died (0xC0000005) within about 20 s, 2 of 2 runs. The same
+    churn without the constraint: no crash in 56 s, nor the version without hinge and rope in
+    35 s. Bodies alone (20 per step, about 86,000 stale requests in 72 s, nothing else
+    allocated): no crash. So a stale request does harm once the freed memory holds something
+    else by the time of the step.
+  - So: **do not `Delete` a body, or its vehicle, in the same physics step after server code
+    constrained it**, whichever script deletes. Delete in `tick` (it runs before that frame's
+    `update`s, whose `Constrain*` calls then name a dead handle: see the last point) or in
+    `postUpdate` (the queue is empty then), and call `Constrain*` only from `update`. A joined
+    client has no server halves, so there only `Delete(vehicle)` after a client half's
+    `Constrain*` can do it. The mock reports a script's own case (`constrain-deleted`);
+    `check_mod` warns about `Constrain*` in `tick`.
+  - Not measured: single-player (it has both halves too), `Delete` of other parents (a script
+    entity with bodies under it), breakage that frees a body, other scripts' client halves.
+    A `Constrain*` on an already deleted handle still gave the other body a small push (0.02 to
+    0.08 rad/s, in both halves): not understood, and not checked whether it touches freed
+    memory (no crash seen).
 - `GetTimeStep()` is capped at 1/30 s on both halves (it read 33 ms while the game ran at
   4 FPS); `GetFps()` follows the real frame time (0.2 to 1 during multi-second freezes). A
   script cannot time a freeze with `GetTimeStep`. The cap is the main loop's: it clamps
@@ -821,9 +863,10 @@ Tested on host and joined client in the multiplayer test; none of these crashed:
 - deleting script entities spawned with a prefab (6 and 4 at once);
 - `Delete` on an invalid or already deleted handle.
 
-The one deletion that crashes is a script deleting its own entity (section 1). The engine
-frees the entity during the `Delete` call (its code, build 0x6b17ca5e), so a script that
-deletes its own entity is freed while it runs.
+Two deletions crash: a script deleting its own entity, and deleting a body (or its vehicle) in
+the same physics step after server code called `Constrain*` on it (both in section 1). The
+engine frees the entity during the `Delete` call (its code, build 0x6b17ca5e), so a script
+that deletes its own entity is freed while it runs.
 
 Measured 2026-12-10 (2.3.0, multiplayer test host, `playground/script/probeapiopen.lua`):
 - **`Delete` on a vehicle's body deletes the whole vehicle**: after `Delete(GetVehicleBody(v))`

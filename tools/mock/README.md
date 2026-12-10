@@ -60,6 +60,7 @@ for _, l in ipairs(s:traffic_report(30)) do print(l) end   -- calls and values p
 | API calls refused while the file loads | yes |
 | `GetTime` per script half: a frame clock in `tick` / `render`, a tick-step clock in `update` / `postUpdate`; differs between machines; late joiners get synced keys and `shared` | yes (a host's halves start at 120, a joiner's at 0) |
 | A player function without an id on the server is the host | works so, and is reported |
+| `Constrain*` requests wait for the next physics step; `Delete` of their body before it leaves them on freed memory (server halves; client halves for `Delete(vehicle)`) | reported (`constrain-deleted`) for this script's own calls; a body another script deletes is not seen |
 | Physics, destruction, rendering, sound | no: bodies stay where they are put; rays hit y = 0 and unscaled shape boxes |
 
 Other options: `fps`, `latency`, `xml` (spawn the entities around this script in a level or prefab),

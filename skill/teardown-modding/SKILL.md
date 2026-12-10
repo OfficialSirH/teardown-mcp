@@ -124,8 +124,11 @@ too: a script that checks `GetBool("level.<mod>.<flag>")` can be driven with `re
   is enough: it re-hashes the mod on host and client and both load the new files (measured
   by the skill-test session, 2026-11-28). Restart the test only for a changed global mod
   (the bridge itself, say).
-- **Two ways to crash the game outright:** a script deleting its own entity inside its own
-  callback, and `Constrain*` called from `server.tick` instead of `server.update`.
+- **Three ways to crash the game outright:** a script deleting its own entity inside its own
+  callback; `Constrain*` called from `server.tick` instead of `server.update`; and deleting a
+  body (or its vehicle) in the same physics step after server code constrained it: the request
+  stays queued and the step applies it to the freed memory. Delete in `tick` or `postUpdate`
+  (quirks.md section 1).
 - **Most API calls fail at a script's top level** (while the file loads): registry reads,
   parameters, `GetTime` and vector math work there, entities, players and sounds do not.
 - **Vectors, quaternions and transforms are plain Lua tables** (`v[1]`, `v[2]`, `v[3]` for

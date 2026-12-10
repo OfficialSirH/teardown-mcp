@@ -54,8 +54,9 @@ CHECKS = {
                                  "literal."),
     "call-missing": ("error", "ServerCall / ClientCall names a function that the script does not define."),
     "clientcall-in-init": ("error", "The engine refuses ClientCall in init."),
-    "constrain-in-tick": ("warning", "Constrain* called from server.tick crashed the game in one project; call it from "
-                                     "server.update."),
+    "constrain-in-tick": ("warning", "Constrain* from server.tick waits for the frame's first physics step; a body any "
+                                     "script deletes before it (in tick or update) leaves the server half holding a "
+                                     "request on freed memory, which crashed the game. Call it from server.update."),
     "find-all-empty": ("error", "FindEntities with no tag, global true and no type always returns an empty list "
                                 "(measured, 2.3.0). Pass a tag, or call it once per type name (\"body\", \"shape\", ...)."),
     "delete-self": ("error", "A script deleting its own entity inside its own callback crashes the game."),

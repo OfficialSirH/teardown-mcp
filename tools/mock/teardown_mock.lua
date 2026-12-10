@@ -748,6 +748,7 @@ function Session:run(seconds)
 		self:call(sv, "tick", cdt)
 		for _ = 1, steps do
 			self:call(sv, "update", 1 / 60)
+			sv.pending = nil   -- the physics step applies the Constrain* requests and empties the queue
 			self:call(sv, "postUpdate", 1 / 60)
 		end
 		self:sync_shared()
@@ -756,6 +757,7 @@ function Session:run(seconds)
 			self:call(c, "tick", cdt)
 			for _ = 1, steps do
 				self:call(c, "update", 1 / 60)
+				c.pending = nil
 				self:call(c, "postUpdate", 1 / 60)
 			end
 			self:call(c, "render", cdt)
@@ -1293,6 +1295,40 @@ function IMPL.RemoveTag(half, h, tag) local e = ent(half, h) if e then e.tags[ta
 function IMPL.HasTag(half, h, tag) local e = ent(half, h) return e ~= nil and e.tags[tag] ~= nil end
 function IMPL.GetTagValue(half, h, tag) local e = ent(half, h) return e and e.tags[tag] or "" end
 function IMPL.ListTags(half, h) local e, o = ent(half, h), {} for k in pairs(e and e.tags or {}) do o[#o + 1] = k end table.sort(o) return o end
+-- A Constrain* call queues a request in the calling half, holding the bodies' memory, until the next physics step
+-- (the step runs after update). Delete(body) takes the body's requests out of client halves only; Delete(vehicle)
+-- out of neither. The step then applies what is left to the freed memory: wrong bodies pushed, and crashes
+-- (quirks.md section 1, measured 2026-12-10). half.pending: body handle -> where it was constrained.
+local function constrain(half, a, b)
+	local s = half.session
+	for _, h in ipairs({ a, b }) do
+		local e = ent(half, h)
+		if e and e.type == "body" then
+			half.pending = half.pending or {}
+			half.pending[h] = half.pending[h] or where(s)
+		end
+	end
+end
+for _, name in ipairs({ "ConstrainVelocity", "ConstrainAngularVelocity", "ConstrainPosition", "ConstrainOrientation" }) do
+	IMPL[name] = function(half, a, b) constrain(half, a, b) end
+end
+local function stale_requests(half, cleaned, gone)
+	local s, m = half.session, half.machine
+	for _, other in ipairs({ m and m.server, m and m.client }) do
+		if other and other.pending then
+			for x in pairs(gone) do
+				local b = x.handle
+				local at = x.type == "body" and other.pending[b]
+				if at and (not other.client or b ~= cleaned) then
+					s:report("constrain-deleted", where(s), "Delete frees body " .. b .. ", constrained in " .. other.side ..
+						" code at " .. at .. " in the same physics step: the request stays queued and the step applies it" ..
+						" to the freed memory (crashes; delete in tick or postUpdate instead)", half)
+				end
+				other.pending[b] = nil
+			end
+		end
+	end
+end
 function IMPL.Delete(half, h)
 	local s, e = half.session, ent(half, h)
 	if h == IMPL.GetScriptId(half) then
@@ -1301,6 +1337,7 @@ function IMPL.Delete(half, h)
 	if not e then return end
 	-- A body inside a vehicle deletes the vehicle (measured 2026-12-10; the engine climbs to an animator the same way,
 	-- not modelled here). The entity goes with everything below it, at once.
+	local cleaned = e.type == "body" and h or nil   -- client halves drop this body's Constrain* requests
 	if e.type == "body" then
 		for vh, v in pairs(s.entities) do
 			if v.type == "vehicle" and v.body == e and sees(half, v) then e, h = v, vh break end
@@ -1315,6 +1352,7 @@ function IMPL.Delete(half, h)
 			if not gone[x] and x.parent and gone[x.parent] then gone[x] = true more = true end
 		end
 	end
+	stale_requests(half, cleaned, gone)
 	for x in pairs(gone) do
 		s.entities[x.handle] = nil
 		for _, sh in ipairs(x.shapes or {}) do s.entities[sh] = nil end

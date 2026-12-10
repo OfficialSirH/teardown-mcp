@@ -235,7 +235,34 @@ check(c.rok and c.rx == 8 and c.rt == false, "client.render may move a server bo
 check(c.own < 0 and c.ok2, "a client's own entities have negative handles")
 check(s.joiners[2].client.env.own ~= nil and s.entities[c.own], "each client spawns its own")
 
--- players, late join, ids not reused, host-player
+-- Constrain* requests wait for the physics step: deleting their body before it leaves a stale request
+-- (server halves always; client halves only for a vehicle, whose Delete takes no body's request out)
+s = session([[
+BOX = '<body dynamic="true"><voxbox size="10 10 10"/></body>'
+local function body(xml) for _, h in ipairs(Spawn(xml, Transform())) do if GetEntityType(h) == "body" then return h end end end
+function server.update()
+	n = (n or 0) + 1
+	if n == 1 then a = body(BOX) ConstrainVelocity(a, 0, Vec(), Vec(0, 1, 0), 1) Delete(a) end   -- want: reported
+	if n == 2 then b = body(BOX) ConstrainPosition(b, 0, Vec(), Vec(), 1) end
+	if n == 3 then Delete(b) end                                                                   -- next step: fine
+	if n == 4 then c = body(BOX) Delete(c) ConstrainOrientation(c, 0, Quat(), Quat(), 1) end      -- dead handle: fine
+end
+function server.postUpdate() if n == 5 then d = body(BOX) ConstrainVelocity(d, 0, Vec(), Vec(), 1) Delete(d) end end
+function client.update()
+	k = (k or 0) + 1
+	if k == 1 then e = body(BOX) ConstrainVelocity(e, 0, Vec(), Vec(), 1) Delete(e) end   -- body handle: cleaned
+	if k == 2 then
+		local hs = Spawn('<vehicle><body dynamic="true"><voxbox size="10 10 10"/></body></vehicle>', Transform())
+		for _, h in ipairs(hs) do if GetEntityType(h) == "body" then f = h elseif GetEntityType(h) == "vehicle" then v = h end end
+		ConstrainVelocity(f, 0, Vec(), Vec(), 1) Delete(v)                                   -- want: reported
+	end
+end
+]], { joiners = 0 })
+s:run(0.2)
+local cd = s:findings("constrain-deleted")
+local function cd_has(pat) for _, f in ipairs(cd) do if f.message:find(pat) then return true end end end
+check(#cd == 3, "three stale Constrain* requests reported (" .. #cd .. ")")
+check(cd_has("constrained in server code") and cd_has("constrained in client code"), "server constrain + delete, client vehicle delete")
 s = session([[
 #include "script/include/player.lua"
 joined, left = {}, {}
