@@ -448,6 +448,7 @@
 0x16c820	FireSpread	found	read:code: FireUpdate's host-only spread pass: from each fire with progress between 0.5/game.fire.spread and 0.7 and fewer than 2 children, a probe 0.4 m out (random direction + 0.8 x up); a new fire on wood or plastic within 0.2 m of it, none within 0.6 m; at most 4 a tick
 0x16cfd0	TJobManager::Z::QEAAXM::FireSystem::1update::VFirePositioningJob::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::Z::QEAAXM::FireSystem::?1??update::VFirePositioningJob::?$JobGroup
 0x16d090	FireSystem::vf0	same	read:rtti: virtual slot 0 of FireSystem
+0x16d110	LeafblowerFireBoost	found	read:code: for each fire within the given radius of the blower, raises its burn boost (fire +0x28) to max(old, clamp(dir . forward, 0, 1) x (1 - d / radius))
 0x16d680	QueryAabbFireCountImpl	same	guessed:lua-callee: the only engine function LuaQueryAabbFireCount calls besides the Lua argument helpers
 0x16d760	QueryClosestFireImpl	same	guessed:lua-callee: the only engine function LuaQueryClosestFire calls besides the Lua argument helpers
 0x16d890	FireClosestDistance	found	read:code: distance from a point to the closest fire (positions from the bodies' current transforms); the player update's fire damage uses it
@@ -602,6 +603,7 @@
 0x1b0800	SetToolHapticImpl	changed (same place)	guessed:lua-callee: the only engine function LuaSetToolHaptic calls besides the Lua argument helpers
 0x1b0890	PlayHapticDirectionalImpl	changed (same place)	guessed:lua-callee: the only engine function LuaPlayHapticDirectional calls besides the Lua argument helpers; 2 other caller(s)
 0x1b09f0	PlayHapticImpl	changed (same place)	guessed:lua-callee: the only engine function LuaPlayHaptic calls besides the Lua argument helpers; 20 other caller(s)
+0x1b17d0	VehicleDriverHapticsUpdate	found	read:code: per frame from FrameUpdate, the local driver's rumble: picks the haptic by vehicle +0x17c (set by a turbo) and the tags tracks / truck, stops the old one and starts the new; partly read
 0x1b2f20	StopHapticImpl	same	guessed:lua-callee: the only engine function LuaStopHaptic calls besides the Lua argument helpers; 11 other caller(s)
 0x3e9830	InputBackendCommon::Gamepad::vf0	same	read:rtti: virtual slot 0 of InputBackendCommon::Gamepad
 0x3e9890	InputBackendGDK::GamepadGDK::vf0	same	read:rtti: virtual slot 0 of InputBackendGDK::GamepadGDK
@@ -977,6 +979,7 @@
 0x453e50	GetToolAmmoImpl	same	guessed:lua-callee: the only engine function LuaGetToolAmmo calls besides the Lua argument helpers
 0x453ee0	GetToolAmmoPickupAmountImpl	same	guessed:lua-callee: the only engine function LuaGetToolAmmoPickupAmount calls besides the Lua argument helpers
 0x4541e0	ToolNumberFromId	found	read:code: built-in tool number (1 sledge .. 17 steroid) from a tool id string, 0 if not built in
+0x4543d0	WireColor	found	read:code: the wire tool's rope colour: a registry colour when its key exists, else (0.9, 0.8, 0.2, 1)
 0x454750	CustomTool::vf14	same	read:rtti: virtual slot 14 of CustomTool
 0x454780	IsToolEnabledImpl	same	guessed:lua-callee: the only engine function LuaIsToolEnabled calls besides the Lua argument helpers
 0x454910	BlowtorchTool::vf13	same	read:rtti: virtual slot 13 of BlowtorchTool
@@ -986,8 +989,8 @@
 0x455900	SpawnBomb	same	guessed:msg-case: the one function the case for network message SPAWN_BOMB (id 0x47) calls after reading it; also called elsewhere
 0x455d80	SpawnBooster	same	guessed:msg-case: the one function the case for network message SPAWN_BOOSTER (id 0x48) calls after reading it; also called elsewhere
 0x456320	SpawnCable	changed (same place)	guessed:msg-case: the one function the case for network message SPAWN_CABLE (id 0x4b) calls after reading it; also called elsewhere
-0x4569d0	SpawnExplosive	changed (same place)	guessed:msg-case: the one function the case for network message SPAWN_EXPLOSIVE (id 0x45) calls after reading it; also called elsewhere
-0x456df0	SpawnPlank	changed (same place)	guessed:msg-case: the one function the case for network message SPAWN_PLANK (id 0x4a) calls after reading it; also called elsewhere
+0x4569d0	SpawnExplosive	changed (same place)	read:code: a shape from vox/explosive.vox on the given body, tag explosive = 2 + clamp((game.tool.explosive.damage - 5) / 3, 0, 1), nocull, noquery, entity flag 0x100; on the host centres it and sends SPAWN_EXPLOSIVE (0x45)
+0x456df0	SpawnPlank	changed (same place)	read:code: the plank: two w x 1 x n wood grids, a dynamic body with two shapes tagged plank, ball joints (rotstrength 0.01, strength 3000, break 0.8) to one or two shapes; the host sends SPAWN_PLANK (0x4a)
 0x4574e0	SpawnTurbo	same	guessed:msg-case: the one function the case for network message SPAWN_TURBO (id 0x49) calls after reading it; also called elsewhere
 0x457f30	PlayerRequestTool	same	guessed:msg-case: the one function the case for network message PLAYER_REQUEST_TOOL (id 0x53) calls after reading it; also called elsewhere
 0x458a60	BlowtorchTool::vf12	same	read:rtti: virtual slot 12 of BlowtorchTool
