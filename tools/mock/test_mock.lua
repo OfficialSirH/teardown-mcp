@@ -63,6 +63,18 @@ check(s.host.server.env.serverSees == nil and s.host.client.env.clientSees == ni
 check(s.joiners[1].client.env.got == 1, "shared is there in client.init")
 check(s.host.client.env.ui == nil and s.host.client.env.drawUi ~= nil, "Ui functions exist only in client.draw")
 
+-- tool ammo (quirks.md, "The built-in tools in play")
+s = session([[
+function server.tick()
+	for _, t in ipairs({ "sledge", "leafblower", "blowtorch", "plank", "rifle" }) do SetToolAmmo(t, 2.5, 1) end
+	ammo = { GetToolAmmo("sledge", 1), GetToolAmmo("leafblower", 1), GetToolAmmo("blowtorch", 1), GetToolAmmo("plank", 1), GetToolAmmo("rifle", 1) }
+end
+]])
+s:run(0.1)
+local am = s.host.server.env.ammo
+check(am[1] == 1 and am[2] == 1, "sledge and leaf blower ammo is always 1")
+check(am[3] == 2.5 and am[4] == 2 and am[5] == 2, "blowtorch ammo keeps a fraction, plank and rifle store whole numbers")
+
 -- wrong side: that half stops after the callback, the other goes on
 s = session([[
 function client.tick() n = (n or 0) + 1 if n == 3 then SetPlayerVelocity(Vec(0, 1, 0)) after = true end end

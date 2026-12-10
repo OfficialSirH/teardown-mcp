@@ -377,7 +377,7 @@ function Session:add_machine(host)
 	self.next_id = id + 1
 	local m = { id = id, host = host, reg = {}, clock = host and 120 or 0, name = host and "Host" or ("Client" .. (id - 1)) }
 	self.players[id] = { id = id, pos = { (id - 1) * 5, 0, 0 }, rot = { 0, 0, 0, 1 }, pitch = 0, vel = { 0, 0, 0 }, health = 1,
-		vehicle = 0, tool = "", name = m.name, down = {}, pressed = {}, released = {}, params = {}, tools = {},
+		vehicle = 0, tool = "", name = m.name, down = {}, pressed = {}, released = {}, params = {}, tools = {}, ammo = {},
 		character = "james_thorvaldsson" }
 	self.order[#self.order + 1] = id
 	self.machines[#self.machines + 1] = m
@@ -1068,6 +1068,23 @@ function IMPL.SetPlayerTool(half, t, p) local x = pl(half, p) if x then x.tool =
 function IMPL.GetPlayerCanUseTool(half, p) local x = pl(half, p) return x ~= nil and x.vehicle == 0 and x.health > 0 end
 function IMPL.SetToolEnabled(half, tool, on, p) local x = pl(half, p) if x then x.tools[tool] = on and true or nil end end
 function IMPL.IsToolEnabled(half, tool, p) local x = pl(half, p) return x ~= nil and x.tools[tool] == true end
+-- Tool ammo (quirks.md, "The built-in tools in play"): the sledge, spray can, extinguisher and leaf blower always
+-- read 1 and ignore SetToolAmmo; the blowtorch keeps a fraction (fuel in seconds); other tools store whole numbers.
+local AMMO_ONE = { sledge = true, spraycan = true, extinguisher = true, leafblower = true }
+function IMPL.SetToolAmmo(half, tool, ammo, p)
+	local x = pl(half, p)
+	tool = tostring(tool):lower()
+	if not x or AMMO_ONE[tool] then return end
+	ammo = n(ammo)
+	if tool ~= "blowtorch" then ammo = math.floor(ammo) end
+	x.ammo[tool] = ammo
+end
+function IMPL.GetToolAmmo(half, tool, p)
+	local x = pl(half, p)
+	tool = tostring(tool):lower()
+	if AMMO_ONE[tool] then return 1 end
+	return x and x.ammo[tool] or 0
+end
 function IMPL.GetPlayerParam(half, name, p) local x = pl(half, p) return x and x.params[tostring(name):lower()] or 0 end
 function IMPL.SetPlayerParam(half, name, value, p) local x = pl(half, p) if x then x.params[tostring(name):lower()] = value end end
 function IMPL.InputDown(half, k, p) local x = pl(half, p) return x ~= nil and x.down[k] == true end

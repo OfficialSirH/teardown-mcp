@@ -17,8 +17,8 @@ items are listed at the end. Re-measure after a game update: the probes are in
 4. Registry, `shared`, and what reaches whom
    (with engine events)
 5. Entities and handles: tags the engine reads, spawn and prefabs, deleting things, shape editing, materials and
-   .vox files, destruction and debris, bodies moved by script, client-side entities and
-   animation, light and environment
+   .vox files, destruction and debris, bodies moved by script, the built-in tools in play,
+   client-side entities and animation, light and environment
 6. Players
 7. Lua sandbox and files: engine vector and quaternion functions
 8. Savegame
@@ -1180,6 +1180,60 @@ Probe: `playground/voxscript/probe.lua`, placed twice in the playground's `main.
   Not checked by eye: `ShakeCamera` strength values, `SetPostProcessingProperty`
   `saturation` / `colorbalance` changes from client code, `SetPlayerParam("walkingSpeed")`
   set by the server for a joined client.
+
+### The built-in tools in play (measured 2026-12-10, 2.3.0 build 0x6b17ca5e, multiplayer test host)
+
+Measured in the playground with `level.sandbox.disabled` set (so ammo stays where it is set),
+the host player using each tool through `send_input`, and `tools/probe` `probetool.lua`
+logging voxel counts, body velocities, `bomb`-tagged shapes and explosion events per frame.
+The engine's rules behind these numbers are in the dedicated-server docs (`destruction.md`,
+"The other tools").
+
+- **Ammo:** `GetToolAmmo` for the sledge, spray can, extinguisher and leaf blower is always 1;
+  `SetToolAmmo` on them does nothing. `SetToolAmmo(t, 2.5)` kept 2.5 for the blowtorch (its
+  ammo is fuel in seconds) and stored 2 for plank, wire and rifle (whole numbers). Holding
+  the blowtorch for 1.0 s used exactly 1.0 of fuel. Every rifle shot, pipe bomb, bomb and
+  plank took 1.
+- **Sledge:** one swing hits **0.25 s after the click** (0.251 to 0.256 s, six swings). It
+  reaches a surface **3.3 m from the eye** (3.28 m hit, 3.34 m missed), farther than the
+  3 m pick, since it casts a 0.3 m sphere 3 m along the view. A hit makes exactly the hole
+  `MakeHole(contact point, 1.0, 0, 0)` makes (380 voxels from a 0.2 m wood wall either way):
+  soft materials only, so a masonry wall lost nothing. Clicks 0.24 s and 0.28 s after a
+  swing began started no new swing; 0.53 s after did (cooldown 0.3 s). Every loose body with a
+  shape within 1 m of the contact point is pushed with an impulse of 200 there, from the
+  player's feet toward the contact point, through the engine's push limit (speed change at
+  the push point at most 5 m/s, spin at most 20 rad/s): a 216 kg cube behind the target got
+  exactly 200/216 m/s, an 8 kg one and an off-centre 64 kg box much less than 200/m. The hole
+  leaves loose debris, which takes the next swing's hit.
+- **Rifle:** one shot goes through up to **10 surfaces**: of 12 wood plates 0.1 m thick, the
+  first 10 got a hole the size of `MakeHole(p, 0.4, 0.3, 0)` (33 voxels each), the last two
+  nothing, all in the frame of the click. Each hole opens before the bullet goes on, so it
+  bores through soft material: 0.5 m wood plates took two hits each (five plates holed, the
+  sixth not). Inside material it cannot break (heavy metal) it keeps hitting: a 324 kg cube
+  lost no voxel and was pushed to 10 m/s (one hit gives 1000/m, 3.1 m/s here; the push limit
+  is 10 m/s).
+- **Pipe bomb:** leaves with velocity view × 20 + (0, 4, 0) (measured (0, 4.000, -20.000) for a
+  level throw) and explodes **1.5 s** later (1.505, 1.511 s) with size 1.0;
+  `game.tool.pipebomb.damage` (4 or 10) changed nothing.
+- **Bomb:** needs a surface within the 3 m pick; explodes **3.0 s** after the click (3.010 s)
+  with size `1.5 + 0.5 × clamp((game.tool.bomb.damage - 4) × 0.5, 0, 1)` (2.0 with the
+  key at 6, 1.75 at 5). It threw the player 2 m away back 3.5 m and took 80 % of their health
+  (size 1.75).
+- **The `bomb` tag is the fuse, for any shape:** a script's `SetTag(s, "bomb", "1.0")` and
+  `bombstrength` 1.0 on a plain voxbox exploded about 1.03 s later with size 1.0, and the shape
+  was deleted. **The explosion is at the shape's origin**, the corner of its voxel box, not its
+  centre (bombs and pipe bombs included: a placed bomb exploded 0.2 m off the aimed point).
+  **A broken shape's fuse does not run:** a shape `MakeHole` had broken (`IsShapeBroken`
+  true), then tagged the same, never exploded, and its tag stayed "1.0".
+- **Plank:** a 1 m plank (width key 5) was two shapes of 5 × 1 × 5 voxels tagged `plank` on one
+  new body, held by one ball joint tagged `plank` at the wall it started on (none at the free
+  end). Its direction was 10° off the line to where the view pointed 2 m out at the release
+  [not explained].
+- **Choosing a tool for an input test:** the number keys (group key; pressed again it cycles
+  within the group, in `game.tool.<id>.index` order) were reliable. `SetPlayerTool(t, 1)` on
+  the host's own player changed the server half's `GetPlayerTool` at once, but the client half
+  kept the old tool, and within about 0.3 s the server half read the old tool again (seen
+  three times in one scene; the player had not moved or respawned; cause not found).
 
 ### World-space sprites (`DrawSprite`) and UI mapped onto the world
 
