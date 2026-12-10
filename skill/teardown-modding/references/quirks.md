@@ -601,6 +601,14 @@ teardown.exe, next to each other): `playerhurt`, `playerhit`, `playerdied`, `exp
   shape; with `QueryCollisionMask(255 - 4)` before it, it did not (also together with
   `QueryRequire("physical")`). One call instead of a `QueryRejectBody` per corpse or prop
   before every ray. (`QueryRejectBodies(list)` takes a list, too.)
+- **A query filter lasts for one query, inside one callback** (measured 2026-12-10, 2.3.0,
+  multiplayer test host, `playground/script/probeapiopen.lua`): a ray down onto static
+  ground missed after `QueryRequire("dynamic")`, and the next ray, with no new call, hit. A
+  `QueryRequire("dynamic")` made at the end of `server.tick` did not apply to a ray in the
+  following `server.update`, nor one made in `update` to a ray in `postUpdate`. The engine
+  resets the filter after every query function and at the start of every callback (its code,
+  build 0x6b17ca5e). So call `QueryRequire` / `QueryReject*` right before each query. A
+  missed `QueryRaycast` returns `maxDist` as its distance.
 - `GetVehicleParams(v)` returned exactly `acceleration`, `antiroll`, `antispin`, `damping`,
   `difflock`, `friction`, `spring`, `steerassist`, `strength`, `topspeed` (2026-11-21).
 - **`GetVehicleDriverPos(v)` returns two vectors**, both in the vehicle's frame (the official
@@ -777,7 +785,16 @@ Tested on host and joined client in the multiplayer test; none of these crashed:
 - deleting script entities spawned with a prefab (6 and 4 at once);
 - `Delete` on an invalid or already deleted handle.
 
-The one deletion that crashes is a script deleting its own entity (section 1).
+The one deletion that crashes is a script deleting its own entity (section 1). The engine
+frees the entity during the `Delete` call (its code, build 0x6b17ca5e), so a script that
+deletes its own entity is freed while it runs.
+
+Measured 2026-12-10 (2.3.0, multiplayer test host, `playground/script/probeapiopen.lua`):
+- **`Delete` on a vehicle's body deletes the whole vehicle**: after `Delete(GetVehicleBody(v))`
+  the vehicle handle was invalid in the same tick. The engine's code goes from a body up to
+  the vehicle it belongs to, or else to an animator above it, and deletes that.
+- After deleting one of two bodies a script had spawned, its own `FindBodies(tag)` returned 1
+  at once and in the next tick, and the deleted handle was invalid at once.
 
 ### Shape editing (measured 2026-11-20, 2.2.0, local multiplayer test, host and joined client)
 
@@ -1172,6 +1189,13 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   `LoadLoop` (seen by the skill-test session), with `data/snd/<name>` for bare names: check
   `read_log` with `contains: "Couldn't find sound"` or your mod's folder name
   after adding sounds.
+- **Sound and loop handles are numbered per script half, from 1** (measured 2026-12-10,
+  2.3.0, multiplayer test host, `playground/script/probeapiopen.lua`): in each half's `init`,
+  `LoadSound(a)`, `LoadSound(a)`, `LoadSound(b)`, `LoadLoop(c)`, `LoadSound(b)`, `LoadLoop(c)`
+  returned 1 1 2 3 2 3, the same in both halves. Loading a path again gives its old handle,
+  and sounds and loops share one numbering (the engine keeps one resource list per half). A
+  handle means nothing in another script or the other half. `PlaySound` returned 1 for a
+  loaded sound and 0 for the handle 999.
 - **Where asset functions look for a bare file name** (measured 2026-11-29, 2.2.0,
   multiplayer test host; a script in `<mod>/tmp_assets/` with `near.ogg` / `near.png` beside
   it, `rootonly.ogg` at the mod root):

@@ -598,6 +598,7 @@ function Session:call(half, name, ...)
 	end
 	self.now = { half = half, name = name }
 	half.callback = name
+	half.qfilter = nil
 	if name == "draw" then for k, f in pairs(half.ui) do half.env[k] = f end end
 	self:protected(half, half.side .. "." .. name, fn, ...)
 	if name == "draw" then for k in pairs(half.ui) do half.env[k] = nil end end
@@ -955,7 +956,17 @@ local function loader(half, path)
 	if not s.assets[path or ""] then s.assets_n = s.assets_n + 1 s.assets[path or ""] = s.assets_n end
 	return s.assets[path or ""]
 end
-IMPL.LoadSound, IMPL.LoadLoop, IMPL.LoadSprite = loader, loader, loader
+-- Sounds and loops: one list per script half, numbered from 1 in loading order; the same kind and path give the
+-- same handle, and sounds and loops share the numbering (measured 2026-12-10, quirks.md "Sounds").
+local function sound_loader(kind)
+	return function(half, path)
+		half.sounds = half.sounds or { n = 0 }
+		local key = kind .. "|" .. tostring(path or "")
+		if not half.sounds[key] then half.sounds.n = half.sounds.n + 1 half.sounds[key] = half.sounds.n end
+		return half.sounds[key]
+	end
+end
+IMPL.LoadSound, IMPL.LoadLoop, IMPL.LoadSprite = sound_loader("sound"), sound_loader("loop"), loader
 function IMPL.GetScriptId(half) return half.session.script_handle or 999999 end
 function IMPL.IsMultiplayer() return true end
 
@@ -1263,9 +1274,27 @@ function IMPL.Delete(half, h)
 		s:report("delete-self", where(s), "a script deleting its own entity crashes the game", half)
 	end
 	if not e then return end
-	s.entities[h] = nil
-	for _, x in ipairs(e.shapes) do s.entities[x] = nil end
-	if e.body and e.body.shapes then
+	-- A body inside a vehicle deletes the vehicle (measured 2026-12-10; the engine climbs to an animator the same way,
+	-- not modelled here). The entity goes with everything below it, at once.
+	if e.type == "body" then
+		for vh, v in pairs(s.entities) do
+			if v.type == "vehicle" and v.body == e and sees(half, v) then e, h = v, vh break end
+		end
+	end
+	local gone = { [e] = true }
+	if e.type == "vehicle" and e.body then gone[e.body] = true end
+	local more = true
+	while more do
+		more = false
+		for _, x in pairs(s.entities) do
+			if not gone[x] and x.parent and gone[x.parent] then gone[x] = true more = true end
+		end
+	end
+	for x in pairs(gone) do
+		s.entities[x.handle] = nil
+		for _, sh in ipairs(x.shapes or {}) do s.entities[sh] = nil end
+	end
+	if e.type == "shape" and e.body and e.body.shapes then
 		for i, x in ipairs(e.body.shapes) do if x == h then table.remove(e.body.shapes, i) break end end
 	end
 end
@@ -1340,15 +1369,44 @@ function IMPL.IsPlayerDisabled() return false end
 function IMPL.GetPlayerOrientation() return M.Quat() end
 function IMPL.MakeHole(half, pos, r) return math.floor(n(r) * 100) end
 
+-- The query filter: one per script half, used by the next query and then reset; also reset at the start of every
+-- callback (measured 2026-12-10, quirks.md section 5). Modelled: QueryRequire "dynamic" / "static" and the reject lists.
+local function qfilter(half)
+	half.qfilter = half.qfilter or { require = {}, bodies = {}, shapes = {} }
+	return half.qfilter
+end
+function IMPL.QueryRequire(half, layers)
+	local f = qfilter(half)
+	for w in tostring(layers or ""):gmatch("%S+") do f.require[w] = true end
+end
+function IMPL.QueryRejectBody(half, h) qfilter(half).bodies[h] = true end
+function IMPL.QueryRejectShape(half, h) qfilter(half).shapes[h] = true end
+function IMPL.QueryRejectBodies(half, list)
+	for _, h in ipairs(type(list) == "table" and list or {}) do qfilter(half).bodies[h] = true end
+end
+function IMPL.QueryRejectShapes(half, list)
+	for _, h in ipairs(type(list) == "table" and list or {}) do qfilter(half).shapes[h] = true end
+end
+local function query_takes(half, shape, body, dynamic)
+	local f = half.qfilter
+	if not f then return true end
+	if f.shapes[shape] or f.bodies[body] then return false end
+	if f.require.dynamic and not dynamic then return false end
+	if f.require.static and dynamic then return false end
+	return true
+end
 -- a ray against the ground plane y = 0 and the boxes of shapes
 function IMPL.QueryRaycast(half, o, d, max)
 	local ox, oy, oz = v3(o)
 	local dx, dy, dz = v3(d)
 	max = type(max) == "number" and max or 100
 	local best, shape, normal = max, 0, { 0, 1, 0 }
-	if dy < -1e-9 and oy >= 0 and oy / -dy < best then best, shape = oy / -dy, half.session.ground or 0 end
+	if dy < -1e-9 and oy >= 0 and oy / -dy < best and query_takes(half, half.session.ground or 0, 1, false) then
+		best, shape = oy / -dy, half.session.ground or 0
+	end
 	for h, e in pairs(half.session.entities) do
-		if e.type == "shape" and sees(half, e) and e.scale == 1 then
+		if e.type == "shape" and sees(half, e) and e.scale == 1
+			and query_takes(half, h, e.body and e.body.handle or 0, e.body ~= nil and e.body.dynamic == true) then
 			local lo, hi = bounds(e)
 			local t0, t1, axis = 0, best, nil
 			local O, D = { ox, oy, oz }, { dx, dy, dz }
@@ -1370,11 +1428,13 @@ function IMPL.QueryRaycast(half, o, d, max)
 			end
 		end
 	end
-	if best >= max then return false, 0, M.Vec(), 0 end
+	half.qfilter = nil
+	if best >= max then return false, max, M.Vec(), 0 end
 	return true, best, normal, shape
 end
 local function in_box(type_)
 	return function(half, lo, hi)
+		half.qfilter = nil
 		local out = {}
 		for h, e in pairs(half.session.entities) do
 			if e.type == type_ and not e.world and sees(half, e) then

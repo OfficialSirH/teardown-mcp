@@ -49,6 +49,9 @@ for _, l in ipairs(s:traffic_report(30)) do print(l) end   -- calls and values p
 | Registry per machine; only synced server writes reach joiners | yes; a joiner reading an unsynced key is reported |
 | Registry values are text (`GetBool` true only for "1", `SetFloat` 10 decimals); writing the same text again does nothing, sync flag included | yes |
 | Events are read in the frame after they were posted, and only then | yes |
+| Sound and loop handles per script half, from 1; the same path gives the same handle | yes (sprites: one list per machine) |
+| The query filter is used by one query and reset at the start of each callback; a missed ray returns `maxDist` | yes for `QueryRequire` "dynamic" / "static" and the `QueryReject*` lists; other layers are not modelled |
+| `Delete` on a vehicle's body deletes the vehicle, with everything below it | yes (an animator above a body: not modelled) |
 | `shared`: server to clients, at the end of each frame | yes; client writes are reported; changed and resent values are counted |
 | `ServerCall` / `ClientCall` by name, plain values, no caller | yes, `latency` frames later (default 1) |
 | Server entities: same handle everywhere, clients cannot change them (except to draw them elsewhere, in `client.render`) | yes; a client's own are negative |

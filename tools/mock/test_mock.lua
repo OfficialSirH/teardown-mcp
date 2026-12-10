@@ -115,6 +115,51 @@ s:run(0.2)
 local ev = s.host.server.env
 check(ev.now == 0 and ev.nextf == 1 and ev.after == 0, "an event is read in the next frame only")
 
+-- sounds: handles per script half, from 1; the same kind and path give the same handle (quirks.md "Sounds")
+s = session([[
+function server.init() h = { LoadSound("a.ogg"), LoadSound("a.ogg"), LoadSound("b.ogg"), LoadLoop("c.ogg"), LoadLoop("c.ogg") } end
+function client.init() h = { LoadSound("b.ogg") } end
+]], { joiners = 0 })
+s:run(0.1)
+check(table.concat(s.host.server.env.h, " ") == "1 1 2 3 3" and s.host.client.env.h[1] == 1,
+	"sound handles are numbered per script half")
+
+-- queries: the filter is used by one query and reset at the start of each callback (quirks.md section 5)
+s = session([[
+f = 0
+local function ray() local hit, d = QueryRaycast(Vec(0, 1, 0), Vec(0, -1, 0), 10) return hit, d end
+function server.tick()
+	f = f + 1
+	if f == 2 then
+		QueryRequire("dynamic")
+		req, reqd = ray()
+		again = ray()
+		QueryRequire("dynamic")
+		pending = true
+	end
+end
+function server.update() if pending then pending = false upd = ray() end end
+]], { joiners = 0 })
+s:run(0.2)
+local q = s.host.server.env
+check(q.req == false and q.reqd == 10 and q.again == true and q.upd == true,
+	"the query filter lasts for one query and one callback; a miss returns the full distance")
+
+-- Delete on a vehicle's body deletes the vehicle (quirks.md "Deleting things")
+s = session([[
+function server.tick()
+	if done then return end
+	done = true
+	for _, h in ipairs(Spawn('<vehicle><body><voxbox size="4 2 8"/></body></vehicle>', Transform(Vec(0, 5, 0)))) do
+		if GetEntityType(h) == "vehicle" then v = h end
+	end
+	Delete(GetVehicleBody(v))
+	valid = IsHandleValid(v)
+end
+]], { joiners = 0 })
+s:run(0.1)
+check(s.host.server.env.v ~= nil and s.host.server.env.valid == false, "deleting a vehicle's body deletes the vehicle")
+
 -- shared
 s = session([[
 function server.init() shared.list = { { x = 1 }, { x = 2 }, { x = 3 } } shared.n = 0 end
