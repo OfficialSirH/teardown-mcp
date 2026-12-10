@@ -991,6 +991,7 @@
 0x454980	CableTool::vf13	same	read:rtti: virtual slot 13 of CableTool
 0x4549f0	CustomTool::vf13	same	read:rtti: virtual slot 13 of CustomTool
 0x454a90	PlankTool::vf13	same	read:rtti: virtual slot 13 of PlankTool
+0x455310	QuatFromDirUp	found	read:code: a rotation from a direction and an up vector (z = the negated direction normalized, y = up made square to z, x from the two; fallbacks when one is zero); the plank tool's transform
 0x455900	SpawnBomb	same	guessed:msg-case: the one function the case for network message SPAWN_BOMB (id 0x47) calls after reading it; also called elsewhere
 0x455d80	SpawnBooster	same	guessed:msg-case: the one function the case for network message SPAWN_BOOSTER (id 0x48) calls after reading it; also called elsewhere
 0x456320	SpawnCable	changed (same place)	guessed:msg-case: the one function the case for network message SPAWN_CABLE (id 0x4b) calls after reading it; also called elsewhere
@@ -1039,6 +1040,8 @@
 0x46ac20	Promo::FolderSync::vf0	same	read:rtti: virtual slot 0 of Promo::FolderSync
 0x46c670	Promo::FolderSync::vf1	same	read:rtti: virtual slot 1 of Promo::FolderSync
 0x46d600	RegistryGetFloat	found	read:code: reads a registry key as a float (the registry at game +0x100); the tools read their game.tool.* values with it
+0x46db10	RegistryGetColor	found	read:code: reads a registry key's text and converts it to a colour (the converter not read); WireColor reads game.tool.wire.color with it
+0x46df80	RegistryHasKey	found	read:code: whether a registry key exists (under the registry's lock, the node lookup without creating it); WireColor
 0x46f830	TextureDecodePng	found	read:code: decoder table slot 1: PNG through TPngDecoder, then ImageToRgba8
 0x46f960	TextureDecodeJpeg	found	read:code: decoder table slot 2: JPEG through TJpegDecoder, then ImageToRgba8
 0x46fa90	TextureDecodeDds	found	read:code: decoder table slot 3: the DDS reader; logs its own error text on failure
