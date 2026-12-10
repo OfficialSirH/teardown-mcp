@@ -1474,13 +1474,28 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   0; one put at -25 fell to -29.92, was reset, health stayed 1).
 - **Falling heavy bodies hurt players; light ones do not.** The engine hurts a player for a
   contact with a dynamic body heavier than 1000 kg moving faster than 3 m/s (read in the
-  code), and with any body of a vehicle that has a driver (4 times as much, that driver named
-  as the attacker; read, not measured). Measured 2026-12-10 (2.3.0, multiplayer test host,
+  code), and with any body of a vehicle that has a driver, at any speed (4 times as much, that
+  driver named as the attacker). The driver rule was measured too (same day and test, the
+  playground's 1440 kg buggy pushed at 2.5 m/s, below the heavy-body limit, into player 2 standing
+  against a static wall): with no driver no damage; with the host in the seat (`SetPlayerVehicle`)
+  player 2 went down to 0.03 health and `playerhurt` named player 1 as the attacker. On open
+  ground the same pushes only shoved the player (0.5 to 1.7 m) without damage, even at 4 m/s:
+  the hit has to be hard (the player pinned) to count. The 4 times factor itself was not isolated. Measured 2026-12-10 (2.3.0, multiplayer test host,
   heavymetal boxes dropped on the standing host player, top speed before the hit):
   1500 kg at 2.89 m/s no damage, at 3.25 m/s 0.87, at 3.40 m/s 0.80, at 4.9 m/s killed;
   1093 kg at 4.6 m/s killed; 768 kg at 4.4 m/s no damage. Every box pressed the player about
   0.6 m into the ground first, hurt or not. So a mod's falling crate under 1000 kg is
   harmless, and one above 1000 kg is close to deadly above 3 m/s (a fall of about 0.5 m).
+- **`waterhurt` (environment property) drains health in water; `DisablePlayerDamage` does not
+  stop it.** Measured 2026-12-10 (2.3.0, multiplayer test host, a `<water>` spawned with
+  `Spawn('<water pos="0 2 14" size="8 8" depth="4"/>', Transform(), true)`, the host floating in
+  it): `SetEnvironmentProperty("waterhurt", 2)` took 0.455 health in 4.56 s, 0.1 a second
+  (value × 0.05, as read in the code), with no `playerhurt` event. With `DisablePlayerDamage(1)`
+  called every server update it still took 0.807 in 8.08 s, while the same switch did stop an
+  `ApplyPlayerDamage(1, 0.3)` made right after it in the same update (0 lost; 0.3 without it).
+  At health 0 the host was back at the spawn point with full health a few seconds later (who
+  respawned it was not checked). A player in deep water floats with the eyes above the surface
+  (feet 0.75 m under a 2 m surface, eyes 0.46 m above), so plain deep water does not drown it.
 - A player teleported by the server onto geometry the server built in the same tick fell
   through on the joined client (it had not received the shapes yet), dropped below the depth
   limit and respawned. Teleporting 1.5 s after the build worked; check positions afterwards

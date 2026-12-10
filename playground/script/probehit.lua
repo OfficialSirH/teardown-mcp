@@ -10,9 +10,13 @@
 --                vcon     that body's speed in the update before its first sudden slowdown (its first contact)
 --                hmin<p>  lowest health of player p seen in server.update
 --                ymin<p>  lowest y of player p seen in server.update
+--                evn, ev<i>  playerhurt events seen by server.update: "victim,before,after,attacker"
 --   client side (host: side client; joined client: side remote):
 --                cli      client ticks that saw game.player.hit true on that machine
 --                alive    true once the probe's client half has started there
+--   level.mcphit.nodmg (set it): DisablePlayerDamage(1) every server update while it is true
+--   level.mcphit.selfhit (set it): once, ApplyPlayerDamage(1, 0.3) right after that; the health lost
+--                in that call goes to level.mcphit.selfhitloss
 -- Clear level.mcphit (server) before each run; the client counters are per machine.
 
 local function bump(k)
@@ -29,6 +33,15 @@ local function lower(k, v)
 end
 
 function server.update(dt)
+	if GetBool("level.mcphit.nodmg") then
+		DisablePlayerDamage(1)
+	end
+	if GetBool("level.mcphit.selfhit") then
+		SetBool("level.mcphit.selfhit", false)
+		local before = GetPlayerHealth(1)
+		ApplyPlayerDamage(1, 0.3)
+		SetFloat("level.mcphit.selfhitloss", before - GetPlayerHealth(1))
+	end
 	if GetBool("game.player.hit") then
 		bump("level.mcphit.srv")
 	end
@@ -54,6 +67,12 @@ function server.update(dt)
 		lower("level.mcphit.ymin" .. p, GetPlayerTransform(p).pos[2])
 	end
 	prevV = s
+	for i = 1, GetEventCount("playerhurt") do
+		local v, before, after, attacker = GetEvent("playerhurt", i)
+		local k = GetInt("level.mcphit.evn") + 1
+		SetInt("level.mcphit.evn", k)
+		SetString("level.mcphit.ev" .. k, tostring(v) .. "," .. tostring(before) .. "," .. tostring(after) .. "," .. tostring(attacker))
+	end
 end
 
 function client.init()
