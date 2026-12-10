@@ -1185,7 +1185,8 @@ Probe: `playground/voxscript/probe.lua`, placed twice in the playground's `main.
 
 Measured in the playground with `level.sandbox.disabled` set (so ammo stays where it is set),
 the host player using each tool through `send_input`, and `tools/probe` `probetool.lua`
-logging voxel counts, body velocities, `bomb`-tagged shapes and explosion events per frame.
+logging voxel counts, body velocities, `bomb`-tagged shapes and explosion events per frame
+(and, for the booster and steroid, the tag and the player's speeds per frame).
 The engine's rules behind these numbers are in the dedicated-server docs (`destruction.md`,
 "The other tools").
 
@@ -1227,13 +1228,48 @@ The engine's rules behind these numbers are in the dedicated-server docs (`destr
   true), then tagged the same, never exploded, and its tag stayed "1.0".
 - **Plank:** a 1 m plank (width key 5) was two shapes of 5 × 1 × 5 voxels tagged `plank` on one
   new body, held by one ball joint tagged `plank` at the wall it started on (none at the free
-  end). Its direction was 10° off the line to where the view pointed 2 m out at the release
-  [not explained].
+  end). It points from the start point to where the view at the release reaches at the first
+  pick's distance (to 0.05°, with that distance 1.2 m and 2 m). It then swings on its one
+  joint (on a wide wall it later turned by 10°), so read its direction in the frame
+  it appears.
+- **Explosive:** its tag `explosive` is `2 + clamp((game.tool.explosive.damage - 5) / 3, 0, 1)`
+  (damage 5, 6.5 and 20 gave 2.0, 2.5 and 3.0). It sticks even to an `unbreakable` body, and
+  `MakeHole` breaks it there. Broken, it explodes with its tag as the size (2.5 for 2.5); that
+  set off two others 1 m away in the next two steps, each with its own tag as size and at its
+  shape's origin. The one broken directly exploded 0.5, 0.25 and 0.25 m from its origin
+  (near its middle).
+- **Steroid:** `GetPlayerParam` walking speed went 7 → 12 and jump speed 4 → 6, rising
+  linearly over the first second after the click, held until `game.tool.steroid.time` (6)
+  seconds after it, then falling linearly over one second.
+- **Booster:** sticks to the aimed body; `interact` on it lights it (and every unlit booster
+  within 8 m). Its tag `booster` then counts seconds (0 = unlit). Thrust starts when it
+  reaches 1, rises linearly over one second, and falls linearly from T to T + 1, T =
+  `clamp(game.tool.booster.time, 4, 6)` (6 to 7 with the key at 8). Full thrust is an
+  impulse of `game.tool.booster.power` (400) per tick along the booster's -z axis, times `1 -
+  clamp(v · axis / 50, 0, 1)`, v the body's whole velocity: a falling body's speed counts as
+  soon as the booster tilts (measured to 1 % on a 4096 kg cube that fell while pushed and
+  pitched up by 5 to 11°).
+- **Leaf blower:** each tick while held, every loose body within 10 m ahead gets an impulse at
+  the **centre of its voxel nearest the eye**: `50 × (n · view) × (1 - d / 10)` (`power` 50;
+  n and d the direction and distance from the eye to that voxel), along `normalize(n + (0, 0.5,
+  0))`, through the push limit (8 m/s by the engine's code; not reached here). In first person it blows from the eye along the
+  view, not from the tool model. On a free 216 kg cube 2 m ahead (gravity set to 0) one tick
+  gave Δv = (-0.0040, 0.0795, -0.1658), exactly that, and the spin matched within 1 %.
+- **Wire:** always a 3 m rope: on posts 2 m apart it hung 1.02 m, the sag of a 3 m rope; one
+  rope joint tagged `wire`. It needs a shape under the aim at the release.
+- **Extinguisher:** its spray ages fires until they go out (fires live 10 s; two sprayed for
+  1 s from 2 m were gone within 3.45 s), and it spreads: a fire 1.5 m to the side of the aim
+  went out too. Five `SpawnFire` calls 0.3 to 0.4 m apart made one fire (the engine keeps
+  0.5 m between new fires).
 - **Choosing a tool for an input test:** the number keys (group key; pressed again it cycles
   within the group, in `game.tool.<id>.index` order) were reliable. `SetPlayerTool(t, 1)` on
-  the host's own player changed the server half's `GetPlayerTool` at once, but the client half
-  kept the old tool, and within about 0.3 s the server half read the old tool again (seen
-  three times in one scene; the player had not moved or respawned; cause not found).
+  the host's own player worked in fresh scenes (both halves had the new tool in the same
+  frame). In one scene it did not: the server half had the new tool at once, the client half
+  kept the old one, and within about 0.3 s the server half read the old tool again (three
+  times; the player had not moved or respawned; cause not found).
+- **Never `Delete(GetToolBody())`:** the tool body is a client-side body (negative handle);
+  deleting it from the client half crashed the host window (access violation, no crash
+  report), once at the next tool switch and once within 1 s.
 
 ### World-space sprites (`DrawSprite`) and UI mapped onto the world
 

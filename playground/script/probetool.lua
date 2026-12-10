@@ -4,17 +4,24 @@
 -- send_input; read level.mcptool with registry_get. ClearKey("level.mcptool") between runs (the watch list too).
 -- Watch list (set it): level.mcptool.n and level.mcptool.shape<i> (shapes), level.mcptool.body (one body).
 -- Client half of the host, times from this half's GetTime():
---   pressn, press<k> / reln, rel<k>: times usetool was pressed / released
+--   pressn, press<k> / reln, rel<k>: "time eye x y z dir x y z cam x y z" when usetool was pressed / released
+--     (the eye position, the eye's forward and the camera's forward)
+--   with level.mcptool.trace set: trn, tr<k> = "time vx vy vz booster" each frame (the watched body's velocity and
+--     the first booster-tagged shape's tag value), at most 900
 --   hit<i>, lost<i>, vox<i>: first time shape i lost voxels, how many it had lost then, its count now
 --   dropn, drop<k>: "time i lost" for every frame in which watched shape i lost voxels
 --   bvt, bv0, bv1: first time the watched body's speed changed by more than 0.05 m/s, speed before and after;
 --   bvv, bav: its velocity and angular velocity then; bcom: its centre of mass in the world the frame before
+--   plankn, plank<k>: "time shape angle" of each shape tagged plank in the frame it is first seen (angle of its z axis
+--     in the xz plane, degrees from +x toward +z)
 --   bombn, bomb<k>: "time first seen, time gone, speed when first seen, vx vy vz" of shapes tagged bomb
 -- Both halves: tooln, tool<k> = "time half tool" when player 1's tool changes (each half's own clock).
--- Server half: expln, expl<k> = "time x y z size" of explosion events (its own clock).
+-- Server half: expln, expl<k> = "time x y z size" of explosion events (its own clock); with level.mcptool.trace set,
+--   psn, ps<k> = "time walkingSpeed jumpSpeed" of player 1 each tick, at most 900.
 local base = {}
 local last = {}
 local seen = {}
+local seenPlank = {}
 local prevV = nil
 local prevC = nil
 local function add(list, v)
@@ -28,8 +35,21 @@ function client.tick(dt)
 	local t = GetTime()
 	local tc = GetPlayerTool()
 	if tc ~= lastToolC then add("tool", string.format("%.3f client %s", t, tc)) lastToolC = tc end
-	if InputPressed("usetool") then add("press", string.format("%.3f", t)) end
-	if InputReleased("usetool") then add("rel", string.format("%.3f", t)) end
+	if InputPressed("usetool") or InputReleased("usetool") then
+		local e = TransformToParentVec(GetPlayerEyeTransform(), Vec(0, 0, -1))
+		local c = TransformToParentVec(GetCameraTransform(), Vec(0, 0, -1))
+		local ep = GetPlayerEyeTransform().pos
+		local s = string.format("%.3f eye %.4f %.4f %.4f dir %.4f %.4f %.4f cam %.4f %.4f %.4f", t, ep[1], ep[2], ep[3],
+			e[1], e[2], e[3], c[1], c[2], c[3])
+		if InputPressed("usetool") then add("press", s) else add("rel", s) end
+	end
+	if GetBool("level.mcptool.trace") and GetInt("level.mcptool.trn") < 900 then
+		local tb = GetInt("level.mcptool.body")
+		local v = (tb ~= 0 and IsHandleValid(tb)) and GetBodyVelocity(tb) or Vec()
+		local bs = FindShapes("booster", true)
+		local tv = #bs > 0 and GetTagValue(bs[1], "booster") or "-"
+		add("tr", string.format("%.3f %.4f %.4f %.4f %s", t, v[1], v[2], v[3], tv))
+	end
 	for i = 1, GetInt("level.mcptool.n") do
 		local s = GetInt("level.mcptool.shape" .. i)
 		local c = 0
@@ -60,6 +80,13 @@ function client.tick(dt)
 	else
 		prevV = nil
 	end
+	for _, s in ipairs(FindShapes("plank", true)) do
+		if not seenPlank[s] then
+			seenPlank[s] = true
+			local z = TransformToParentVec(GetShapeWorldTransform(s), Vec(0, 0, 1))
+			add("plank", string.format("%.3f %d %.2f", t, s, math.deg(math.atan2(z[3], z[1]))))
+		end
+	end
 	local now = {}
 	for _, s in ipairs(FindShapes("bomb", true)) do
 		now[s] = true
@@ -77,6 +104,9 @@ function client.tick(dt)
 end
 
 function server.tick(dt)
+	if GetBool("level.mcptool.trace") and GetInt("level.mcptool.psn") < 900 then
+		add("ps", string.format("%.3f %.3f %.3f", GetTime(), GetPlayerParam("walkingSpeed", 1), GetPlayerParam("jumpSpeed", 1)))
+	end
 	local ts = GetPlayerTool(1)
 	if ts ~= lastToolS then add("tool", string.format("%.3f server %s", GetTime(), ts)) lastToolS = ts end
 	for i = 1, GetEventCount("explosion") do
