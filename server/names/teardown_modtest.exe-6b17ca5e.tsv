@@ -19,6 +19,7 @@
 0x0316b0	SetBodyDynamicImpl	changed (same place)	read:code: sets a body dynamic or static and writes BODY_SET_DYNAMIC on the host; the only engine call of LuaSetBodyDynamic and the last call of the BODY_SET_DYNAMIC case; Teardown-PhysX called it SplitBodyOp
 0x031750	EntitySetTransform	found	read:code: sets an entity's transform (+0x40 position, +0x4c rotation) and refreshes the bounds of its child shapes; writes no velocity and wakes nothing; used by the wheel-body placement and the client's body-state reader for static bodies
 0x031a70	BodyWake	found	read:code: sets a dynamic body's sleep counter (+0x140) to 60 (a static one only when forced); a body that was asleep gets its shapes moved to the awake broad-phase trees
+0x031b10	CameraObjectInit	found	read:code: builds the object the game keeps at +0x60 (0x2f0 bytes; SetCameraTransform writes its transform +0x264, field of view +0x2c4, override flag +0x2cc); mode word +0 starts at 2, +4 and +8 too
 0x032680	VecNormalized	found	read:code: writes a vector normalized (a division 1 / length, then three products); (0, 0, 1) when the length is not above 0; normalizes the up vector of QuatLookAtUp
 0x032e20	SetCameraOffsetTransformImpl	same (re-found: references)	guessed:lua-callee: the only engine function LuaSetCameraOffsetTransform calls besides the Lua argument helpers
 0x033100	SetPivotClipBodyImpl	same (re-found: caller's call order)	guessed:lua-callee: the only engine function LuaSetPivotClipBody calls besides the Lua argument helpers
@@ -251,6 +252,7 @@
 0x0fe9d0	SoundsLoadBuiltin	found	read:code: queues a load task (SoundLoadTask) for every built-in soundbank entry, in a fixed order, on the sound object's queue +0x7608 (grab0, throw/s0, throw/m0, throw/l0, error ... )
 0x103a60	SoundLoadTask::vf1	same	read:rtti: virtual slot 1 of SoundLoadTask
 0x103fb0	GetSoundLoopProgressImpl	same	guessed:lua-callee: the only engine function LuaGetSoundLoopProgress calls besides the Lua argument helpers
+0x104260	MaterialBreakSoundClass	found	read:code: material type -> break-sound class by a 16-entry table at 0xc25920 (wood 0; none/masonry/plaster/rock/hardmasonry 1; metals 2; glass 3; foliage 4; plastic/unphysical 5; dirt 6; ice 7)
 0x104330	VehicleLoadSounds	found	read:code: from VehicleStart and Vehicle::vf3: loads a vehicle's sound entries and appends each loaded one to the sound object's numbered list
 0x1053f0	SoundbankEntryLoad	found	read:code: loads a soundbank entry's sound files (its variants at +0x78, count +0x70) by name; logs when none loads
 0x1058e0	SoundsQueueLoad	found	read:code: makes a SoundLoadTask for one soundbank entry and appends it to the sound object's load queue (+0x7608)
@@ -436,8 +438,11 @@
 0x162d60	Entity::vf2	same	read:rtti: virtual slot 2 of Entity
 0x162d70	EntityApplyTagFlags	found	read:code: the flag part of setting a tag: unbreakable, breakall, autobreak, inherittags, nocull, nonav, invisible (also clears shape flag 0x20), noquery (shape flag 0x200), noshadow; also used by the level loader
 0x162f30	SetTagImpl	same	guessed:lua-callee: the only engine function LuaSetTag calls besides the Lua argument helpers; 1 other caller(s)
+0x164d50	EnvironmentPropertyNameDup	found	read:code: byte-for-byte copy of EnvironmentPropertyName (property number -> name, empty text from 35 on); no direct caller found
+0x167ad0	EnvironmentPropertyName	found	read:code: environment property number -> name from the table at 0x9f4dd8 (skybox ... wind, 35 names), empty text from 35 on; used by the <environment> loader and Get/SetEnvironmentProperty
 0x167df0	ShapeAttrName	found	read:code: shape attribute number -> name: density, strength, size, emissiveScale, localTransform, worldTransform, texture, blendtexture, collide, prop
 0x167f30	VoxAttrName	found	read:code: <vox> attribute number -> name: file, object, layer, scale, color, material, pbr, mirrorx, mirrory, mirrorz
+0x1692c0	FogTypeFromName	found	read:code: fog type text -> number (classic 0, linear 1, exp 2, exp2 3); returns false and writes nothing for other text
 0x169fe0	SetEnvironmentDefaultImpl	same	guessed:lua-callee: the only engine function LuaSetEnvironmentDefault calls besides the Lua argument helpers; 3 other caller(s)
 0x16a620	EventsReset	found	read:code: empties both event buffers and sets write 0, read 1
 0x16a650	EventsClearBuffer	found	read:code: empties one event buffer (the per-type counts and the named events)
@@ -2510,6 +2515,7 @@
 0x509fa0	TdStringFromFloat	found	read:code: prints a float with %.<n>f (n given, 10 for the registry), then cuts trailing zeros down to one digit after the point
 0x50a710	TdStringHash	found	read:code: h = h * 0x1003f + byte over the text, case kept
 0x50a840	TdStringFind	found	read:code: position of a substring from a start index, exactly or (flag clear) ignoring case, or -1
+0x50ac40	TdStringWord	found	read:code: word n of a text, words split at spaces; the XML list readers use it
 0x50c6e0	TdStringStartsWith	found	read:code: whether TdStringFind gives 0
 0x50c700	TdStringSubstrFrom	found	read:code: the text from a character index to its end
 0x50ca70	TdStringToFloat	found	read:code: atof as a float, infinity and NaN read as 0
@@ -2522,6 +2528,10 @@
 0x513b40	DeterministicInitBatch	same	guessed:msg-case: the one function the case for network message DETERMINISTIC_INIT_BATCH (id 0x16) calls after reading it; also called elsewhere
 0x514260	TweakFloat	found	read:code: a float default looked up in the game's tweak table by source file and line; gives the default back when the table has no override
 0x51ad10	rapidxml::parse_error::vf0	same	read:rtti: virtual slot 0 of rapidxml::parse_error
+0x51b290	XmlAttrFloat	found	read:code: reads an XML attribute (exact, case-sensitive name) as a number; writes nothing and returns false when missing
+0x51b300	XmlAttrString	found	read:code: finds an XML attribute by exact name (byte comparison) and copies its text; returns false and writes nothing when missing
+0x51b450	XmlAttrBool	found	read:code: reads an XML attribute as a bool: true only for the exact text true; writes nothing when missing
+0x51b4c0	XmlAttrFloats	found	read:code: reads an XML attribute as n numbers (words split at spaces, TdStringWord); writes nothing when missing
 0x51c410	rapidxml::parse_error::vf1	same	read:rtti: virtual slot 1 of rapidxml::parse_error
 0x51c6f0	TFileInputStream::vf0	same	read:rtti: virtual slot 0 of TFileInputStream
 0x51c770	TFileInputStreamImpl::vf9	same	read:rtti: virtual slot 9 of TFileInputStreamImpl
