@@ -677,6 +677,11 @@
 0x4087e0	ModSetActive	found	read:code: makes a global mod active or not (not a level mod): the manager's active list and registry mods.available.<id>.active
 0x4094c0	ModRebuildOverrideList	found	read:code: the data override list: the level's mod, then every active global mod; lists each one's data folder files
 0x409a10	ModSetLevelMod	found	read:code: stores the level's mod in the mod manager, then ModRebuildOverrideList
+0x409c10	ModSubscribe	found	read:code: subscribes to a mod's workshop item through the platform layer; only for an id starting with steam-
+0x40a0d0	ModSubscriptionHasUpdate	found	read:code: for a steam- id asks the platform layer whether the subscribed item has an update
+0x40af10	ModUnsubscribe	found	read:code: splits a mod id at '-' and unsubscribes its workshop item through the platform layer; partly read
+0x40b250	ModSessionDropSubscriptions	found	read:code: at a session state change, unless options.multiplayer.keepsubscriptions is 1, unsubscribes every mod subscribed for this session and refreshes the mod list
+0x40b6d0	ModSyncClientCheckMods	found	read:code: client mod sync, per frame: for each mod in the host's list, hashes an installed one, re-subscribes an outdated workshop one, subscribes a missing steam- one (noted for the session), fails a dlc- one
 0x414ab0	DeterministicReplayBatch	same	guessed:msg-case: the one function the case for network message DETERMINISTIC_REPLAY_BATCH (id 0x15) calls after reading it; also called elsewhere
 0x415bd0	NetRecvClearShape	found	read:code: the CLEAR_SHAPE (0x31) case: reads the shape; if it has a grid: SceneQueueChangedBox, zeroes every voxel, VoxelGridMarkBricksDirty, VoxelGridRebuildRows, ShapeUpdateBounds without sweep and with the tree update, then the body's mass update (the same steps as LuaClearShape)
 0x416530	NetOnDeterministicFrameBatch	same	read:msg-switch: handles network message DETERMINISTIC_FRAME_BATCH (id 0x14); only called from its case of the dispatch switch
@@ -1050,7 +1055,7 @@
 0x4715d0	GetRopePointPositionImpl	same	guessed:lua-callee: the only engine function LuaGetRopePointPosition calls besides the Lua argument helpers; 2 other caller(s)
 0x471610	RopeInit	same (re-found: references)	read:code: rope length = end distance + slack; 10 to 256 points (0.2 m apart, 0.4 m from 5 m) on the straight line; stores strength and maxstretch
 0x471a80	RopeSetSlack	changed (same prologue)	read:code: recomputes rope length and points from two end points and a slack
-0x471c20	RopeSimulate	same (re-found: references)	read:code: one pass of the rope's point simulation (drawing only; the joint row is in JointAddRows)
+0x471c20	RopeSimulate	same (re-found: references)	read:code: one pass of the rope's point simulation: Verlet (0.997, gravity x dt x 0.02), push-out to 0.2 m from the scene, straightening when stretched, one bend and four stretch passes, ends pinned, end distance at +0x28, then the end-body damping
 0x472fb0	TJobManager::VSceneModifier::AsyncRange::VRangeTask::JobGroup::vf0	same	read:rtti: virtual slot 0 of TJobManager::VSceneModifier::?$AsyncRange::VRangeTask::?$JobGroup
 0x473070	SnowApplyJob	found	read:code: parallel worker: resizes the shape's volume to the box, moves the shape by the offset, writes palette 254 at the kept places
 0x4735e0	SnowPass	found	read:code: the level load's snow (snowonground): runs SnowCollectJob over every shape in parallel, then SnowApplyJob over the results
