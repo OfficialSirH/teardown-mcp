@@ -1287,9 +1287,15 @@ The engine's rules behind these numbers are in the dedicated-server docs (`destr
   every pellet on the body, rifle 0.9, sledge 0.3, blowtorch 0.1 every 0.2 s held on them. No
   hit moved the player: after a rifle hit the client's own velocity stayed exactly 0. The
   push only goes into `playerhurt` (its last value) and `playerdied`; the game's own
-  `script/playerbody.lua` uses it to throw the ragdoll of a player the hit killed (read in its
-  code, not measured). Health grows back 2 s after a hit (0.1 a second), so read damage right
-  after it.
+  `script/playerbody.lua` uses it to throw the ragdoll of the player that hit killed, on every
+  machine, each its own copy. Measured (`playground/script/proberagdoll.lua`): a `Shoot`
+  bullet killing player 2 gave its ragdoll a momentum of 397 (host) and 406 (joined client)
+  along the shot in its first frame, the push being 400; a kill by `ApplyPlayerDamage` (no
+  push) gave about 0. A later shot at the corpse makes no event (damage stops at health 0);
+  the bullet itself pushed the host's copy (2180 along the shot) and the client's did not
+  move, so the copies drift apart. The ragdoll: 24 bodies, 768 kg; `GetPlayerBodies` lists
+  some bodies twice, so remove repeats before adding masses. Health grows back 2 s after a
+  hit (0.1 a second), so read damage right after it.
 - **An explosion next to a joined client** took the same health as on the host, but the
   client's own player moved at about 0.6 of the speed the host computed for it (same
   direction); both ended with it at the same place. A client does not push its own player for
