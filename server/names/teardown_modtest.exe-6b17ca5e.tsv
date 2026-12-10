@@ -138,6 +138,7 @@
 0x0c18c0	PlayerViewTransform	found	read:code: a player's view start and direction: the camera (+0x2cfc, rotation +0x2d08) when the view flag is set (local +0x2cb6, others +0x2cb7), else the eye (+0x640, +0x64c); direction = rotation x (0, 0, -1)
 0x0c1980	PlayerViewPose	found	read:code: pointer to the player's view position and rotation: the eye (+0x640, rotation +0x64c), or the camera (+0x2cfc) when the view flag is set (+0x2cb6 for the machine's own player, +0x2cb7 for others)
 0x0c1a00	PlayerRewindOffset	found	read:code: offset from the current position (+0x570) to where the player was t seconds ago (t capped at 0.2), interpolated in the 20-entry history at +0x430; 0 when t <= 0
+0x0c1fd0	PlayerHeldSkipList	found	read:code: the bodies the player's own rows skip this step (from PlayerConstraints): while a body is held (+0x7b0), it and every body jointed to it under 10,000 kg; else none
 0x0c25c0	ToolAimRayFromCamera	found	read:code: an aim ray from the view position along the view direction with the tools' aim filter; the spray can's 9 m ray and the pipe bomb's and extinguisher's 100 m third-person aim
 0x0c2700	PlayerHeldToolNumber	found	read:code: the built-in number of the player's held tool (its id looked up in ToolNumberFromId; 0 for none or a custom tool)
 0x0c27c0	PlayerGrab	changed (re-found: references)	guessed:msg-case: the one function the case for network message PLAYER_GRAB (id 0x57) calls after reading it; also called elsewhere
