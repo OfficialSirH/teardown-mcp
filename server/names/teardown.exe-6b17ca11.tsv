@@ -194,6 +194,7 @@
 0x11d3f0	CSteamInterface::vf10_sub24	same	read:rtti: virtual slot 10 of CSteamInterface (+24 subobject); also in AchievementManager
 0x11d400	AchievementManager::vf5	same	read:rtti: virtual slot 5 of AchievementManager
 0x11d710	AchievementManager::vf4	same	read:rtti: virtual slot 4 of AchievementManager
+0x11da60	CSteamInterface::vf11_sub24	found	read:rtti: virtual slot 11 of CSteamInterface (+24 subobject); also in AchievementManager. Read from the exe file's type information (data, not code); a leaf function just before a 0x30-byte one, as at 0x11bcf0 in 0x6afda5ed
 0x125ab0	Animator::vf0	same	read:rtti: virtual slot 0 of Animator
 0x125f10	SpawnedJointsStateSync	same	guessed:msg-case: last of the functions the case for network message SPAWNED_JOINTS_STATE_SYNC (id 0x24) calls
 0x126550	AnimatorBegblendgroup	same	guessed:msg-case: the one function the case for network message ANIMATOR_BEGBLENDGROUP (id 0x97) calls after reading it; also called elsewhere
