@@ -198,6 +198,8 @@ pub fn send(actions: &[Value], window: Option<&str>, restore: bool) -> Result<St
 
         let mut done = Vec::new();
         let mut failure = None;
+        // Buttons and keys pressed by {"down": ...} and not yet let go by {"up": ...}: (name, release).
+        let mut held: Vec<(String, Box<dyn Fn()>)> = Vec::new();
         for a in actions {
             // Never type into another window: stop the moment the game loses focus.
             if GetForegroundWindow() != hwnd {
@@ -283,6 +285,49 @@ pub fn send(actions: &[Value], window: Option<&str>, restore: bool) -> Result<St
             } else if let Some(n) = a["scroll"].as_i64() {
                 mouse(0x0800, 0, 0, (n as i32 * 120) as u32);
                 done.push(format!("scroll {n}"));
+            } else if let Some(name) = a["down"].as_str() {
+                if held.iter().any(|h| h.0 == name) {
+                    failure = Some(format!("\"{name}\" is already down"));
+                    break;
+                }
+                let release: Box<dyn Fn()> = match name {
+                    "left" | "right" | "middle" => {
+                        let (down, up) = match name {
+                            "right" => (0x0008, 0x0010),
+                            "middle" => (0x0020, 0x0040),
+                            _ => (0x0002, 0x0004),
+                        };
+                        prime(&mut primed);
+                        mouse(down, 0, 0, 0);
+                        Box::new(move || mouse(up, 0, 0, 0))
+                    }
+                    _ => {
+                        let codes: Option<Vec<(u32, bool)>> = name.split('+').map(|k| vk(k.trim())).collect();
+                        let Some(codes) = codes else {
+                            failure = Some(format!("unknown key or button in \"{name}\""));
+                            break;
+                        };
+                        for &(code, ext) in &codes {
+                            key(code, ext, false);
+                            sleep_ms(20);
+                        }
+                        Box::new(move || {
+                            for &(code, ext) in codes.iter().rev() {
+                                key(code, ext, true);
+                                sleep_ms(20);
+                            }
+                        })
+                    }
+                };
+                held.push((name.to_string(), release));
+                done.push(format!("{name} down"));
+            } else if let Some(name) = a["up"].as_str() {
+                let Some(i) = held.iter().position(|h| h.0 == name) else {
+                    failure = Some(format!("\"{name}\" is not down (only what {{\"down\"}} pressed in this call can go up)"));
+                    break;
+                };
+                (held.remove(i).1)();
+                done.push(format!("{name} up"));
             } else if let Some(ms) = a["wait_ms"].as_u64() {
                 sleep_ms(ms.min(5000));
                 done.push(format!("wait {ms} ms"));
@@ -291,6 +336,11 @@ pub fn send(actions: &[Value], window: Option<&str>, restore: bool) -> Result<St
                 break;
             }
             sleep_ms(40);
+        }
+        // Never leave a button or key down after the call.
+        for (name, release) in held.drain(..).rev() {
+            release();
+            done.push(format!("{name} up (end of call)"));
         }
         if restore && !previous.is_null() && previous != hwnd {
             sleep_ms(60);

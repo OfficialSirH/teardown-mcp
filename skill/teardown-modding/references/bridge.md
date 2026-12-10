@@ -127,6 +127,23 @@ send_input { "actions": [
 ] }
 ```
 
+To hold a button or key while other actions run, press it with `down` and let it go with `up`
+(a mouse button `left` / `right` / `middle`, or a key or combo as in `key`). Anything still down
+is let go at the end of the call. `{ "action": "grab", "press": "down" }` does the same with
+the player's binding. Grab, wind up and throw:
+
+```
+send_input { "actions": [
+  { "down": "right" }, { "wait_ms": 1000 },             grab what the crosshair is on and hold it
+  { "scroll": 1 },                                      the wheel while holding: hold it further away
+  { "click": "left", "hold_ms": 400 },                  press: wind up the throw; release: throw
+  { "up": "right" }
+] }
+```
+
+Tested 2026-12-10 against a dedicated-server test client: the host saw the right press, the left
+press 1.1 s later and its release 0.4 s after that, and threw the plank.
+
 - `x`, `y` are fractions of the window: take a `screenshot`, read the pixel position of the
   control, divide by the image's width and height. That was accurate enough to hit 70-pixel
   buttons every time.
