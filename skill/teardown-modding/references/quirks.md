@@ -1331,6 +1331,20 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   for the joined client; doing it from the client's own tick a moment after it saw the change
   worked on both. It is a real shadowed cone, far better than a `PointLight` at the camera. In
   one measurement the two players' flashlights cost about 15 % of the frame rate.
+- **The flashlight's registry keys describe one player, not each** (measured 2026-12-10, 2.3.0,
+  multiplayer test, F pressed in each window; the code read in build 0x6b17ca5e agrees). The host
+  switches every player's flashlight, one player after another, and for each one it writes
+  `game.flashlight.active` (that player's state) and sets `game.flashlight.enabled` back to true
+  right after checking it. So on the host `active` is the last player's state (0 with only the
+  host's light on, 1 with only player 2's), and a joined client has no `game.flashlight.*` keys.
+  A script that sets `enabled` to false blocks only the first player: from `server.tick` or the
+  host's `client.tick` every frame, the host's presses were blocked (6 of 6) while player 2's went
+  through (2 of 2); set once it is undone at once; from `server.update` (not every frame) 3 of
+  5 presses went through. To take the flashlight from one player, use
+  `SetPlayerParam("flashlightallowed", false, p)`: it also switches a lit one off, on every
+  machine. Entering a vehicle switches it off and leaving switches it back on. The light sits
+  0.4 m left of and 0.4 m below the eye (`GetPlayerEyeTransform`), 0.4 m further forward for a
+  player drawn in third person, turned half a turn about the eye's up axis.
 
 ## 6. Players
 
