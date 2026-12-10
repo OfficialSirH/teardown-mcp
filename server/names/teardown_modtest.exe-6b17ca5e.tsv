@@ -323,6 +323,9 @@
 0x134e80	AnimatorSetcliptrim	same	guessed:msg-case: the one function the case for network message ANIMATOR_SETCLIPTRIM (id 0x9b) calls after reading it; also called elsewhere
 0x135ec0	AnimatorStopinstance	changed (same place)	guessed:msg-case: the one function the case for network message ANIMATOR_STOPINSTANCE (id 0x94) calls after reading it; also called elsewhere
 0x137040	AnimatorUnragdoll	same	guessed:msg-case: the one function the case for network message ANIMATOR_UNRAGDOLL (id 0x42) calls after reading it; also called elsewhere
+0x1374c0	RegistrySetBoolFromScript	found	read:code: SetBool's write: game.tool.<id>.enabled on the host, game.disableinteract and game.disableinput set every player's flag; then RegistrySetBool
+0x1376b0	RegistrySetIntFromScript	found	read:code: SetInt's write: game.tool.<id>.ammo (and .ammo.max) on the host sets every player's ammo; hud.notification as for strings; then RegistrySetInt
+0x137820	RegistrySetStringFromScript	found	read:code: SetString's write: game.player.tool on the host switches every player's tool; hud.notification keys sync from server halves only; then RegistrySetString
 0x13dfa0	TJobManager::VBreakageJob::JobGroup::vf0	changed (same prologue)	read:rtti: virtual slot 0 of TJobManager::VBreakageJob::?$JobGroup
 0x13e020	BreakageJob::vf0	changed (same prologue)	read:rtti: virtual slot 0 of BreakageJob
 0x140380	SplitJobs	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -422,6 +425,7 @@
 0x1627f0	GetEntityParentImpl	same	guessed:lua-callee: the only engine function LuaGetEntityParent calls besides the Lua argument helpers; 2 other caller(s)
 0x1628f0	EntityFindAncestor	found	read:code: nearest ancestor (parent chain at +0x10) whose kind (+0x8) is the given one, or null
 0x162a40	EntityTypeName	same	read:code: entity type number -> name (1 Body, 2 Shape, 3 Light, 4 Location, 5 Water, 6 Joint, 7 Vehicle, 8 Wheel, 9 Screen, 10 Trigger, 11 Script, 12 Animator, 13 Rig)
+0x162a90	EntityHasTag	found	read:code: false when the entity's has-tags bit (+0xa bit 0) is clear, else TagIndexHas
 0x162ac0	ListTagsImpl	same	guessed:lua-callee: the only engine function LuaListTags calls besides the Lua argument helpers; 5 other caller(s)
 0x162af0	Entity::vf3	same	read:rtti: virtual slot 3 of Entity
 0x162b00	EntitySetParent	found	read:code: virtual slot 1 of the entity: unlinks it from its parent and puts it at the head of the new parent's children
@@ -433,6 +437,15 @@
 0x167df0	ShapeAttrName	found	read:code: shape attribute number -> name: density, strength, size, emissiveScale, localTransform, worldTransform, texture, blendtexture, collide, prop
 0x167f30	VoxAttrName	found	read:code: <vox> attribute number -> name: file, object, layer, scale, color, material, pbr, mirrorx, mirrory, mirrorz
 0x169fe0	SetEnvironmentDefaultImpl	same	guessed:lua-callee: the only engine function LuaSetEnvironmentDefault calls besides the Lua argument helpers; 3 other caller(s)
+0x16a620	EventsReset	found	read:code: empties both event buffers and sets write 0, read 1
+0x16a650	EventsClearBuffer	found	read:code: empties one event buffer (the per-type counts and the named events)
+0x16a720	EventsSwapBuffers	found	read:code: swaps the event store's write and read buffers and empties the new write buffer; called once per frame by FrameUpdate
+0x16aa70	EventsGetNamed	found	read:code: the i-th named event with a name in the read buffer, or null
+0x16ab00	EventsNamedCount	found	read:code: the number of named events with a name in the read buffer
+0x16ab50	EventsGetOfType	found	read:code: the i-th event of an engine type in the read buffer
+0x16ab80	EventsTypeCount	found	read:code: the number of events of an engine type in the read buffer
+0x16abd0	EventTypeFromName	found	read:code: event name -> engine type (1 playerhurt ... 11 jipavailabilitychanged, 12 custom), 0 for any other name; exact compare
+0x16adc0	EventsPost	found	read:code: adds an event to the write buffer: its record and, for a named (script) event, its index under the name
 0x16b040	FileManager::WriteJob::vf0	same	read:rtti: virtual slot 0 of FileManager::WriteJob
 0x16b080	FileManager::vf8	same	read:rtti: virtual slot 8 of FileManager; also in FileManagerWinPc
 0x16b090	FileManager::WriteJob::vf1	same	read:rtti: virtual slot 1 of FileManager::WriteJob
@@ -501,6 +514,10 @@
 0x1833b0	NetSendPlayerGrab	found	read:code: builds PLAYER_GRAB (type 0x57): player, shape, the point in the shape's frame, the distance; called by PlayerGrab on the host
 0x183470	NetSendPlayerGrabThrow	same	guessed:msg-send: builds network message PLAYER_GRAB_THROW (id 0x58) and nothing else; may do more than send it
 0x1834f0	NetSendPlayerReleaseGrab	same	guessed:msg-send: builds network message PLAYER_RELEASE_GRAB (id 0x59) and nothing else; may do more than send it
+0x183560	NetSendPlayerRequestTool	found	read:code: builds and sends PLAYER_REQUEST_TOOL (0x53) with the player and the tool name to the host
+0x1835e0	NetSendPlayerSetTool	found	read:code: builds and sends PLAYER_SET_TOOL (0x52) with the player and the tool name to one member
+0x183680	NetSendPlayerToolAmmo	found	read:code: builds and sends PLAYER_TOOL_AMMO (0x54) with the player, the tool name and the ammo
+0x1837e0	NetSendPlayerToolEnabled	found	read:code: builds and sends PLAYER_TOOL_ENABLED (0x56) with the player, the tool name and the flag
 0x183960	NetSendPlayerRemoveVehicleRig	same	guessed:msg-send: builds network message PLAYER_REMOVE_VEHICLE_RIG (id 0x5b) and nothing else; may do more than send it
 0x1844a0	ScreenStatesApplyPending	found	read:code: applies each kept SCREEN_STATE record to its screen once the screen's UI runs: enabled (through ScreenSetEnabled when it differs), mouse position (unless the local player uses the screen), the UI stream
 0x184c90	NetDispatchScreenMsgs	found	read:code: switch for SCREEN_STATE and SCREEN_MOUSE_POS (0x8e-0x8f); the mouse position is stored on the screen (+0x4c4, +0x4c8) only while playing
@@ -1010,6 +1027,7 @@
 0x458d80	CableTool::vf7	same	read:rtti: virtual slot 7 of CableTool
 0x458d90	CustomTool::vf7	same	read:rtti: virtual slot 7 of CustomTool
 0x458da0	PlankTool::vf7	same	read:rtti: virtual slot 7 of PlankTool
+0x458dd0	PlayerSetDefaultTool	found	read:code: the respawn's tool when no spawn tool is set: the first tool of the ordered list whose enabled byte is set, switched to as PlayerSetTool does and always sent
 0x458f80	PlayerSetTool	changed (same prologue)	guessed:msg-case: the one function the case for network message PLAYER_SET_TOOL (id 0x52) calls after reading it; also called elsewhere
 0x459130	PlayerToolAmmo	changed (same prologue)	guessed:msg-case: the one function the case for network message PLAYER_TOOL_AMMO (id 0x54) calls after reading it; also called elsewhere
 0x459270	PlayerToolAmmoPickupAmount	same	guessed:msg-case: the one function the case for network message PLAYER_TOOL_AMMO_PICKUP_AMOUNT (id 0x55) calls after reading it; also called elsewhere
@@ -1042,9 +1060,19 @@
 0x46a790	RocketTrailEffects	found	guessed:code: particles along the rocket's step (random sizes and directions, easing names); effects only
 0x46ac20	Promo::FolderSync::vf0	same	read:rtti: virtual slot 0 of Promo::FolderSync
 0x46c670	Promo::FolderSync::vf1	same	read:rtti: virtual slot 1 of Promo::FolderSync
+0x46cef0	RegistryClearKey	found	read:code: unlinks a key with its subtree and frees it; marks the parent changed; never the root
+0x46d020	RegistryFindNode	found	read:code: finds (or with the flag creates) a registry node by dotted path, lower-cased; refuses "", ".", a trailing dot and ".."; new children go at the end of the list
+0x46d520	RegistryGetBool	found	read:code: whether a key's text is exactly "1"
 0x46d600	RegistryGetFloat	found	read:code: reads a registry key as a float (the registry at game +0x100); the tools read their game.tool.* values with it
+0x46d680	RegistryGetInt	found	read:code: atoi of a key's text
+0x46da80	RegistryGetString	found	read:code: a key's text under the registry lock, or the empty text
 0x46db10	RegistryGetColor	found	read:code: reads a registry key's text and converts it to a colour (the converter not read); WireColor reads game.tool.wire.color with it
 0x46df80	RegistryHasKey	found	read:code: whether a registry key exists (under the registry's lock, the node lookup without creating it); WireColor
+0x46e040	RegistryListKeys	found	read:code: a key's children's names, in list (creation) order
+0x46f160	RegistrySetBool	found	read:code: writes "1" or "0" through RegistrySetString
+0x46f1f0	RegistrySetFloat	found	read:code: writes the float through TdStringFromFloat (10 decimals, trailing zeros cut) through RegistrySetString
+0x46f280	RegistrySetInt	found	read:code: writes the integer printed with %i through RegistrySetString
+0x46f320	RegistrySetString	found	read:code: writes a key's text under the registry lock; nothing when unchanged; marks it changed, and when the sync flag is set on the host marks it synced and queues it (0x188070)
 0x46f830	TextureDecodePng	found	read:code: decoder table slot 1: PNG through TPngDecoder, then ImageToRgba8
 0x46f960	TextureDecodeJpeg	found	read:code: decoder table slot 2: JPEG through TJpegDecoder, then ImageToRgba8
 0x46fa90	TextureDecodeDds	found	read:code: decoder table slot 3: the DDS reader; logs its own error text on failure
@@ -1569,6 +1597,7 @@
 0x4a9190	UnregisterListenerImpl	same	guessed:lua-callee: the only engine function LuaUnregisterListener calls besides the Lua argument helpers
 0x4a9840	LuaWatchBodyHit	same	read:lua-register: registered as WatchBodyHit
 0x4a9950	LuaWinddustSpawnParticlesCPP	same	read:lua-register: registered as WinddustSpawnParticlesCPP
+0x4aa760	ScriptAddOwnEntity	found	read:code: appends an entity's handle to a script's own handle list (script +0x3c8), the list the non-global Find* search walks; called by the scene loader for each entity it creates
 0x4aa7b0	ParseQueryLayers	found	read:code: turns a space-separated layer list into bits (static 1, dynamic 2, large 4, small 8, physical 0x10, visible 0x20, tool 0x40, animator 0x80, player 0x100); used by LuaQueryRequire and LuaQueryInclude
 0x4aaea0	CreateShape	changed (same place)	guessed:msg-case: the one function the case for network message CREATE_SHAPE (id 0x30) calls after reading it; also called elsewhere
 0x4abe00	DrawShapeBox	same	guessed:msg-case: the one function the case for network message DRAW_SHAPE_BOX (id 0x36) calls after reading it; also called elsewhere
@@ -1576,8 +1605,11 @@
 0x4ad480	LuaexplosionDebrisCPP	changed (same prologue)	read:lua-register: registered as explosionDebrisCPP
 0x4ada70	LuaexplosionSparksCPP	changed (same prologue)	read:lua-register: registered as explosionSparksCPP
 0x4adf60	ShapeExtrude	changed (same prologue)	guessed:msg-case: the one function the case for network message SHAPE_EXTRUDE (id 0x2b) calls after reading it; also called elsewhere
+0x4aee50	ScriptFindEntitiesAnyType	found	read:code: the same search for FindEntities without a type: per-type lists in type order, the tag index, or the script's own list
+0x4af1a0	ScriptFindEntitiesOfType	found	read:code: the Find* search for one entity type: the calling script's own handle list (script +0x3c8 / +0x3d0) filtered by tag, the scene's per-type list (global, no tag) or the tag index's entity list (global with a tag)
 0x4b0360	LuafireUpdateCPP	same	read:lua-register: registered as fireUpdateCPP
 0x4b1420	ScriptGetPlayer	found	read:code: the Lua player functions' id lookup: negative ids count as 0, 0 is the local player (players[game +0x168], not range-checked), else GetPlayerById, else a second player list (game +0xd0)
+0x4b16e0	ScriptRegistryKey	found	read:code: rewrites a script's registry key: savegame.mod / session.mod get the mod id (script +0x420), and for writes savegame.* and options.* become the empty key
 0x4b2900	ScriptCore::vf0	same	read:rtti: virtual slot 0 of ScriptCore
 0x4b2a80	ScriptHalfLoad	found	read:code: loads a script file into one half's Lua state; handles the local- mod prefix and sets up the server and client tables
 0x4b3e60	MergeShapeImpl	same	guessed:lua-callee: the only engine function LuaMergeShape calls besides the Lua argument helpers
@@ -2364,6 +2396,12 @@
 0x4ec4c0	ShapeRaycast	found	read:code: a ray into a shape's frame, VoxelGridRaycast, the hit back to world space
 0x4ec6a0	ShapeResize	same	guessed:msg-case: last of the functions the case for network message SHAPE_RESIZE (id 0x2a) calls
 0x4ec6b0	Shape::vf2	changed (same place)	read:rtti: virtual slot 2 of Shape
+0x4ed270	TagIndexSlot	found	read:code: the tag index's hash lookup (h = h * 0x1003f + byte, linear probing over 0x30-byte slots, a warning after 100 probes): tag name -> slot number, or -1
+0x4ed3a0	TagIndexGetValue	found	read:code: an entity's value for a tag, or the empty text
+0x4ed410	TagIndexList	found	read:code: an entity's tag names (and values when asked), newest first
+0x4ed4e0	TagIndexHas	found	read:code: whether an entity has a tag (its own tag list, by slot number)
+0x4ed610	TagIndexRemove	found	read:code: removes a tag from an entity: unlinks the entity's node and swap-removes the entity from the slot's list; returns whether it had the tag
+0x4ed710	TagIndexSet	found	read:code: sets a tag on an entity in the tag index: a new name gets a slot, a new tag appends the entity to the slot's list and pushes a node on the entity's own tag list; returns whether anything changed
 0x4edef0	ExceptionHandleThread::vf0	changed (same place)	read:rtti: virtual slot 0 of ExceptionHandleThread
 0x4eebc0	ExceptionHandleThread::vf1	changed (same prologue)	read:rtti: virtual slot 1 of ExceptionHandleThread
 0x4f3170	TInput::vf0	same	read:rtti: virtual slot 0 of TInput
@@ -2447,6 +2485,19 @@
 0x508bb0	TdStringFromCStr	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x508d20	TdStringDtor	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x508d70	TdStringCopy	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
+0x508e10	TdStringEquals	found	read:code: byte-for-byte equality of a text and a C string
+0x509ad0	TdStringCompare	found	read:code: compares two texts, exactly or (flag clear) ignoring case; strcmp-style result
+0x509b90	TdStringCompareCStr	found	read:code: compares a text with a C string, exactly or (flag clear) ignoring case; strcmp-style result
+0x509c70	TdStringContains	found	read:code: whether TdStringFind finds the substring
+0x509d30	TdStringEndsWith	found	read:code: whether a text ends with a C string (case flag as TdStringFind)
+0x509fa0	TdStringFromFloat	found	read:code: prints a float with %.<n>f (n given, 10 for the registry), then cuts trailing zeros down to one digit after the point
+0x50a710	TdStringHash	found	read:code: h = h * 0x1003f + byte over the text, case kept
+0x50a840	TdStringFind	found	read:code: position of a substring from a start index, exactly or (flag clear) ignoring case, or -1
+0x50c6e0	TdStringStartsWith	found	read:code: whether TdStringFind gives 0
+0x50c700	TdStringSubstrFrom	found	read:code: the text from a character index to its end
+0x50ca70	TdStringToFloat	found	read:code: atof as a float, infinity and NaN read as 0
+0x50cac0	TdStringToInt	found	read:code: atoi
+0x50cad0	TdStringToLower	found	read:code: copies a text with A to Z lower-cased
 0x5126c0	MutexLock	same (re-found: references)	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x513570	TThread::vf0	same	read:rtti: virtual slot 0 of TThread
 0x513a20	TimerElapsed	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
