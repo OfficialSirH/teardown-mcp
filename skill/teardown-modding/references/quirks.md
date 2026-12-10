@@ -981,9 +981,15 @@ Probe: `playground/voxscript/probe.lua`, placed twice in the playground's `main.
   level started stay for the whole session unless deleted (old official tutorial, part 5; the
   "no guarantee" is theirs). So keep handles of what you placed, and treat debris handles as
   temporary. `IsShapeBroken(shape)` tells whether a shape lost voxels.
-- **Handle numbers are reused** after bodies are deleted: a piece broken off after many
-  deletions got a handle lower than bodies created earlier. To find "bodies created since X",
-  keep the set of handles that existed at X; "handle greater than the last one" misses some.
+- **Handle numbers are not reused within a level** (measured 2026-12-10, 2.3.0, multiplayer
+  test host, playground; this corrects a 2026-11-21 note, made on 2.2.0, that a piece broken
+  off after many deletions got a lower handle than bodies made earlier). After 20 spawned
+  bodies (handles 67 to 106) were deleted, the next spawns got 107 to 112; on the client half,
+  whose own entities count down, -534 to -573 were followed by -574 to -579. A piece broken
+  off a bar got 119 (its shape) and 120 (its body), above every earlier number. The engine's
+  code agrees: a new entity takes the length of the scene's handle table and is appended, and
+  deleting one only empties its slot. So within one level "handle greater than the last one"
+  finds everything made since. A new level starts the count again.
 - **Dynamic bodies below about y = -20 freeze.** Measured 2026-11-21 (2.2.0, multiplayer
   test, a custom level whose own geometry ends at y = -1): a body that falls or is spawned
   below about y -20.1 is put to sleep every step and hangs in mid-air. It stays
