@@ -1269,8 +1269,14 @@ for name, type_ in pairs({ Body = "body", Shape = "shape", Light = "light", Join
 	IMPL["Find" .. name] = function(half, tag) return all(half, tag)[1] or 0 end
 	IMPL["Find" .. (name == "Body" and "Bodies" or name .. "s")] = all
 end
-function IMPL.FindEntities(half, tag, _, type_)
+function IMPL.FindEntities(half, tag, global, type_)
 	local out = {}
+	-- A global search with neither tag nor type walks the per-type lists only up to the count of type 0 ("unknown"),
+	-- which no entity has, so it finds nothing (measured 2026-12-10, quirks.md section 5).
+	if global and (tag == nil or tag == "") and (type_ == nil or type_ == "" or string.lower(type_) == "unknown") then
+		return out
+	end
+	if type_ ~= nil then type_ = string.lower(type_) end
 	for h, e in pairs(half.session.entities) do
 		if not e.world and sees(half, e) and (type_ == nil or e.type == type_) and (tag == nil or tag == "" or e.tags[tag] ~= nil) then
 			out[#out + 1] = h

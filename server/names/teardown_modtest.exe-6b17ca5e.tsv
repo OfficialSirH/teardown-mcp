@@ -1101,21 +1101,24 @@
 0x473810	SnowModifier::vf0	changed (same prologue)	read:code: virtual slot 0 of SnowModifier (rtti): per shape (not tagged nosnow), 32 directions from the shape-handle seed, a neighbour per filled voxel, a 30 m raycast; keeps places for palette 254
 0x473ef0	SnowCollectJob	found	read:code: parallel worker: runs SnowModifier::vf0 per shape, then the box to grow to (capped) and the kept places shifted by its minimum
 0x474810	Screen::vf0	changed (same prologue)	read:rtti: virtual slot 0 of Screen
+0x474f20	ScreenScriptPrepare	found	read:code: readies a screen's script: +0x25d8 = this machine runs it (session role 1), then the core's half (+0x2250 +0x2f8): kept without a network session, 1 for a server-made screen on the host, else 2; from FrameUpdate and 0xe3bc0
 0x475100	Screen::vf3	changed (same prologue)	read:rtti: virtual slot 3 of Screen
 0x475250	Screen::vf2	changed (same prologue)	read:rtti: virtual slot 2 of Screen
 0x475330	ScreenSetEnabled	found	read:code: sets a screen's enabled byte (+0xb8), plays the on or off sound, clears the screen's UI state when switched off; sends nothing
 0x475440	ScreenSetMousePos	found	read:code: stores two numbers at screen +0x40 and +0x44 (the mouse position from SCREEN_STATE)
-0x476690	ScriptEntityUpdateAfterPhysics	found	read:code: calls ScriptsUpdate on an object's core (+0x2250) when +0xb8 is set and +0x25d8 is set or +0xc is negative; SceneUpdate calls it after PhysicsUpdate for entities without the tag "disabled" [which objects: not read]
+0x476690	ScriptEntityUpdateAfterPhysics	found	read:code: runs a screen's script update: ScriptsUpdate on the screen's core (+0x2250) when the screen is enabled (+0xb8) and this machine runs it (+0x25d8) or the screen is local (+0xc negative); SceneUpdate calls it after PhysicsUpdate for every screen (scene +0x270) without the tag "disabled"
 0x4768f0	Script::vf0	same	read:rtti: virtual slot 0 of Script
-0x476d60	ScriptLoadFiles	found	read:code: loads the script's file (+0xa8) into its client half (+0x48) and server half (+0x40) with ScriptHalfLoad; true when both loaded
+0x476d60	ScriptLoadFiles	found	read:code: loads the script's file (+0xa8) into its server half (+0x48, when there is one) and then its client half (+0x40) with ScriptHalfLoad; true when both loaded
 0x476db0	Script::vf3	changed (same place)	read:rtti: virtual slot 3 of Script
 0x477160	ScriptEntityPostUpdate	found	read:code: a level script entity's postUpdate: ScriptCore slot 3 on the server core (+0x48), then the client core; from ScenePostUpdateScripts once per tick
 0x477340	Script::vf2	same	read:rtti: virtual slot 2 of Script
+0x477a40	ScriptEntityCreateCores	found	read:code: frees a script entity's cores and makes new ones: +0x40 (half 2 for a version 2 script, the only core with half 0 for version 1) and, for version 2 on the host (session role 1) outside a client-half spawn and for a server-made entity, +0x48 (half 1)
 0x477b60	ScriptEntityTick	found	read:code: a level script entity's tick: the server core (+0x48), then the client core (+0x40); from SceneFrameUpdate after the DisablePlayer clear
 0x477c60	ScriptEntityUpdate	found	read:code: a level script entity's update: the server core (+0x48), then the client core (+0x40); from SceneUpdate, once per tick
 0x477f50	TLuaUserdata::vf2	same	read:rtti: virtual slot 2 of TLuaUserdata
 0x478600	TriggerEventImpl	same	guessed:lua-callee: the only engine function LuaTriggerEvent calls besides the Lua argument helpers
 0x4795d0	ScriptCallbackNamesInit	found	read:code: stores a script's callback names (init, destroy, tick, update, postUpdate, render, draw) at +0x1f8 .. +0x2d8
+0x47a030	ScriptCoreDestruct	found	read:code: the script core's destructor body: puts back the ScriptCore vtable and empties its lists (queued constraints +0x25b8, own entities +0x3c8 ...); before EngineFree
 0x47b540	LuaAbortPath	changed (same place)	read:lua-register: registered as AbortPath
 0x47b5a0	LuaAddHeat	changed (same place)	read:lua-register: registered as AddHeat
 0x47b690	LuaAddMapMarker	changed (same place)	read:lua-register: registered as AddMapMarker
@@ -1607,6 +1610,7 @@
 0x4aa760	ScriptAddOwnEntity	found	read:code: appends an entity's handle to a script's own handle list (script +0x3c8), the list the non-global Find* search walks; called by the scene loader for each entity it creates
 0x4aa7b0	ParseQueryLayers	found	read:code: turns a space-separated layer list into bits (static 1, dynamic 2, large 4, small 8, physical 0x10, visible 0x20, tool 0x40, animator 0x80, player 0x100); used by LuaQueryRequire and LuaQueryInclude
 0x4aaea0	CreateShape	changed (same place)	guessed:msg-case: the one function the case for network message CREATE_SHAPE (id 0x30) calls after reading it; also called elsewhere
+0x4abbc0	ScriptCoreDraw	found	read:code: runs a core's draw callback (name at +0x2b8): GetTime's value (+0x8) = the tick clock (+0xd0), the step (+0xc) = the frame time (game +0x208), query filter reset; from FrameUpdate
 0x4abe00	DrawShapeBox	same	guessed:msg-case: the one function the case for network message DRAW_SHAPE_BOX (id 0x36) calls after reading it; also called elsewhere
 0x4ac250	DrawShapeLine	changed (re-found: references)	guessed:msg-case: the one function the case for network message DRAW_SHAPE_LINE (id 0x37) calls after reading it; also called elsewhere
 0x4ad480	LuaexplosionDebrisCPP	changed (same prologue)	read:lua-register: registered as explosionDebrisCPP
@@ -1621,12 +1625,14 @@
 0x4b2900	ScriptCore::vf0	same	read:rtti: virtual slot 0 of ScriptCore
 0x4b2a80	ScriptHalfLoad	found	read:code: loads a script file into one half's Lua state; handles the local- mod prefix and sets up the server and client tables
 0x4b3550	ScriptLoadResource	found	read:code: finds or adds an entry in a script's resource list (+0x3d8 count, +0x3e0 entries of 0x50 bytes: kind, path, object): same kind and path give the same entry; returns index + 1 (the handle LoadSound and LoadLoop return)
+0x4b3810	ScriptCoreLoad	found	read:code: reads back what ScriptCoreSave wrote (both clocks first); from Script::vf3
 0x4b3e60	MergeShapeImpl	same	guessed:lua-callee: the only engine function LuaMergeShape calls besides the Lua argument helpers
 0x4b4120	ShapeMerge	changed (same place)	guessed:msg-case: the one function the case for network message SHAPE_MERGE (id 0x2d) calls after reading it; also called elsewhere
 0x4b4f00	ScriptCore::vf3	same	read:code: ScriptCore slot 3: runs the core's postUpdate callback
 0x4b5080	PhysicsApplyScriptRequests	found	read:code: from PhysicsUpdate before the solve: adds the scripts' queued velocity constraints (scene +0x25b8, types 1 and 2) and marks the bodies queued by WatchBodyHit (scene +0x25a8, awake ones only); empties both queues
 0x4b5820	ScriptCore::vf4	same	read:code: ScriptCore slot 4: runs the core's render callback
 0x4b5a30	ScriptQueryFilterReset	found	read:code: resets a script's query filter (+0x358): include 0xffff, require 0, exclude 0x340, mask 0xff, reject-transparent off, empty body and shape reject lists; after every Lua query and at the start of tick, update, postUpdate and render
+0x4b5e60	ScriptCoreSave	found	read:code: writes a core's state to a save stream: both clocks (+0xd0, +0xd4), the init flag (+0xa9), +0xb5, a text, the own entity list (+0x3c8); from Script::vf2
 0x4b62d0	LuaApiCall	same	read:lua-register: runs at every call of a checked API function: the "before init" rule, then the side mask (1 client half, 2 server half), then the C function (was LuaRegisterFunction: it does not register anything)
 0x4b66e0	SoundbankLoad	same	guessed:msg-case: last of the functions the case for network message SOUNDBANK_LOAD (id 0x5e) calls
 0x4b6710	SoundbankPlayResource	same	guessed:msg-case: the one function the case for network message SOUNDBANK_PLAY_RESOURCE (id 0x62) calls after reading it; also called elsewhere

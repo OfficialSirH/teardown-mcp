@@ -203,7 +203,10 @@ items are listed at the end. Re-measure after a game update: the probes are in
   of 1/60). In one frame `tick` read 2.59540, then `update` and `postUpdate` 2.60000, then
   `render` 2.59540 again; the two differ by up to about one tick. `GetTimeStep()` is the
   frame time in `tick` and `render` and 1/60 in `update` and `postUpdate`. The two halves of
-  one script, loaded together, read the same values.
+  one script, loaded together, read the same values. `client.draw` reads the frame clock and
+  the frame time, like `render` (measured the same day with `playground/script/probedraw.lua`:
+  in six frames `draw` read that frame's `tick` and `render` values). A quicksave stores both
+  clocks with the script (read in the code, not verified).
 - In `client.draw()` the non-UI API is callable as in `client.tick`.
 
 ## 2. Wrong-side calls
@@ -433,6 +436,18 @@ client = player 2.
 Set with `SetBool(key, true)` from the host's client half; "per frame" means the game resets
 the key, so a script must set it every tick (a probe did: `playground/script/probeswitches.lua`).
 
+Why (read in the code of build 0x6b17ca5e, 2.3.0, 2026-12-10): at the start of every frame,
+before any script callback of that frame (and in every game state but the two loading ones),
+the engine writes about 50 `game.*` keys on each machine, never synced. It reads
+`game.disablepause` and `game.disablemap`, applies a true one for that frame and sets the key
+back to false. It also sets `game.player.hit`, `game.inputreplay.active`, `game.poser.active`
+and `game.disablemotionblur` to false, and rewrites among others `game.version`,
+`game.paused`, `game.cursor.enabled`, `game.state`, `game.thirdperson`,
+`game.network.active`, `game.levelid`, `game.levelpath`, `game.mapId`, `game.map.enabled`,
+`game.map.fade`, `game.brokenvoxels`, `game.player.character`, `game.input.curdevice` and
+every input binding (`game.input.<action>`, `.icon`). A script's write to one of these keys
+lasts until the next frame starts.
+
 | Key | Kind | Effect measured |
 |---|---|---|
 | `game.disablepause` | per frame | `esc` opened no pause menu (`game.paused` stayed false); without it, the menu opened |
@@ -592,6 +607,13 @@ teardown.exe, next to each other): `playerhurt`, `playerhit`, `playerdied`, `exp
   a joint nested under it read `FindJoints()` 1 (level: 459), `FindBodies("")` 2 (1136),
   `FindShapes("")` 2, `FindShapes("tag")` 2 of the level's 3. A global mod's script (the
   bridge) gets 0 from the same calls. Pass `true` as the last argument to search the level.
+- **`FindEntities("", true)` finds nothing.** A global search with neither a tag nor a type
+  should walk every type's list, but the engine stops after as many types as there are
+  entities of type 0 ("unknown"), and there are none (read in the code of build 0x6b17ca5e).
+  Measured 2026-12-10 (2.3.0, multiplayer test host, playground): `FindEntities("", true)`
+  returned 0 entities and `FindEntities("", true, "unknown")` 0, against 41 for `"body"`, 56
+  for `"shape"` and 15 for `"script"`. With a tag (`FindEntities("mcpmerge", true)`, 1) or a
+  type it works. To list everything, loop over the type names.
 - `Spawn(xml, transform)` accepts an XML string as well as a prefab path and returns every
   created handle (body, shapes, scripts).
 - `MakeHole` on empty air returns 0.

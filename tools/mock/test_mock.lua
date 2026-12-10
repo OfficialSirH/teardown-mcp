@@ -173,6 +173,17 @@ local sv, cl = s.host.server.env, s.host.client.env
 check(near(sv.ts, 1 / 45) and near(sv.us, 1 / 60) and near(sv.pt, sv.ut) and near(cl.rt, cl.ct) and math.abs(sv.ut - sv.tt) > 1e-4,
 	"GetTime has a frame clock (tick, render) and a tick-step clock (update, postUpdate)")
 
+-- FindEntities without tag and type finds nothing when global (quirks.md section 5)
+s = session([[
+function server.init()
+	local b = Spawn('<body><voxbox size="2 2 2"/></body>', Transform())
+	any, typed, tagged = #FindEntities("", true), #FindEntities("", true, "Body"), #FindEntities("nosuchtag", true)
+end
+]], { joiners = 0 })
+s:run(0.1)
+local e = s.host.server.env
+check(e.any == 0 and e.typed >= 1 and e.tagged == 0, "FindEntities(\"\", true) finds nothing; with a type it does")
+
 -- shared
 s = session([[
 function server.init() shared.list = { { x = 1 }, { x = 2 }, { x = 3 } } shared.n = 0 end

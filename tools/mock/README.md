@@ -52,6 +52,7 @@ for _, l in ipairs(s:traffic_report(30)) do print(l) end   -- calls and values p
 | Sound and loop handles per script half, from 1; the same path gives the same handle | yes (sprites: one list per machine) |
 | The query filter is used by one query and reset at the start of each callback; a missed ray returns `maxDist` | yes for `QueryRequire` "dynamic" / "static" and the `QueryReject*` lists; other layers are not modelled |
 | `Delete` on a vehicle's body deletes the vehicle, with everything below it | yes (an animator above a body: not modelled) |
+| `FindEntities("", true)` without a type finds nothing (a tag or a type works) | yes |
 | `shared`: server to clients, at the end of each frame | yes; client writes are reported; changed and resent values are counted |
 | `ServerCall` / `ClientCall` by name, plain values, no caller | yes, `latency` frames later (default 1) |
 | Server entities: same handle everywhere, clients cannot change them (except to draw them elsewhere, in `client.render`) | yes; a client's own are negative |
