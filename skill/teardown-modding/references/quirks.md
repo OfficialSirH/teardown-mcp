@@ -506,9 +506,14 @@ lasts until the next frame starts.
 
 `game.player.hit` turns true only when the engine's damage function hurts the machine's own
 player by more than 0, and that function runs only on the host. So it reports hits to the host's
-own player: a joined client's key never turns true, and a server script cannot use it for other
-players. Use the `playerhurt` event or compare `GetPlayerHealth` per player instead (read in the
-code, 2026-12-10, 2.3.0; not measured). Also from that code: `game.test.enabled` is true only in
+own player, and a server script cannot use it for other players. Use the `playerhurt` event or
+compare `GetPlayerHealth` per player instead. Read in the code (2026-12-10, 2.3.0) and measured
+in the multiplayer test with `playground/script/probehit.lua`: `ApplyPlayerDamage(1, 0.1)` made
+the key true at once in the same server call and for the rest of that frame (two server updates,
+one host client tick); `ApplyPlayerDamage(2, ...)` left the host's key false, and on the joined
+client the key stayed false in 4 of 5 hits (0.05 and 0.1). In one hit, the first after a second
+copy of the probe was spawned, the client's probe saw it true for one tick: not explained (the
+client's hurt handler writes no registry key). Also from that code: `game.test.enabled` is true only in
 the multiplayer test's executable (the normal game has no such key), and `game.workshop` is the
 integer 1 in both.
 
