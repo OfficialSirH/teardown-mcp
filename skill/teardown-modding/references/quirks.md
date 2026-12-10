@@ -1211,6 +1211,14 @@ Measured 2026-12-10, 2.3.0 (teardown_modtest build 0x6b17ca5e), multiplayer test
   Spun about the axis it turned back just past 10° of twist (2.86 rad/s became -0.56).
 - `SetBodyAngularVelocity` on a jointed body sets the spin about its own centre of mass; the
   joint then takes its share in the next step (2 rad/s on the plank gave 0.51 about the joint).
+- **`DriveVehicle` only from `server.update` barely drives:** at about 150 frames a second
+  the buggy did not move for 180 steps of full throttle; the same call from `server.tick`
+  as well (every frame) drove normally (7.3 m/s after 60 steps). Call it every frame.
+- **`GetJointType` returns an empty string for a cone joint** (ball, hinge, prismatic and rope
+  give their names).
+- **The stock van with a trailer loses its load when driven by script from rest:** the four
+  ropes tying the woodchipper to the trailer broke within 2.5 s of full throttle
+  (`BUILT-IN/prefab/vehicle/land/van_gardener_red_trailer.xml`).
 
 ### The built-in tools in play (measured 2026-12-10, 2.3.0 build 0x6b17ca5e, multiplayer test host)
 
