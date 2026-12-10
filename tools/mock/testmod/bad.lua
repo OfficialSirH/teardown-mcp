@@ -30,6 +30,9 @@ function server.tick(dt)
 	if GetBool("level.bad.cmd") then Delete(GetScriptId()) end  -- want: client-key, delete-self
 	server.update = nil                                     -- want: callback-nil
 	GetUserName()                                           -- want: internal-function
+	FindEntities("", true)                                  -- want: find-all-empty
+	FindEntities("", true, "body")
+	FindEntities("loot", true)
 	SetPlayerHealth(1)                                      -- want: host-player
 	SetPlayerHealth(1) -- check: ignore host-player
 	ClientCall(0, "client.nope")                            -- want: call-missing, per-tick-effect

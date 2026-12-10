@@ -56,6 +56,8 @@ CHECKS = {
     "clientcall-in-init": ("error", "The engine refuses ClientCall in init."),
     "constrain-in-tick": ("warning", "Constrain* called from server.tick crashed the game in one project; call it from "
                                      "server.update."),
+    "find-all-empty": ("error", "FindEntities with no tag, global true and no type always returns an empty list "
+                                "(measured, 2.3.0). Pass a tag, or call it once per type name (\"body\", \"shape\", ...)."),
     "delete-self": ("error", "A script deleting its own entity inside its own callback crashes the game."),
     "callback-nil": ("warning", "A callback set to nil at run time floods the log; assign GetTime to switch it off."),
     "callback-late": ("warning", "A callback that does not exist when the script loads is never called."),
@@ -865,6 +867,8 @@ class Checker:
                         if p == "Delete" and c.args and c.args[0].kind == "Call" and c.args[0].fn.kind == "Name" \
                                 and c.args[0].fn.id == "GetScriptId":
                             R("delete-self", c.line, "Delete(GetScriptId())")
+                        if p == "FindEntities" and find_all_empty(c.args):
+                            R("find-all-empty", c.line, "FindEntities with no tag, global true and no type returns nothing")
                         if p in EFFECTS and fn.key in srv_frame_u and not c.cond and c.guard != "client":
                             R("per-tick-effect", c.line, f"{p} every frame", srv_frame_u, fn)
                     elif p and not p.startswith("@"):
@@ -1047,6 +1051,18 @@ def bare_player(args, pos):
     if a.kind == "Nil" or (a.kind == "Number" and a.value == 0):
         return "player id " + ("nil" if a.kind == "Nil" else "0")
     return None
+
+
+def find_all_empty(args):
+    """FindEntities(tag, global, type) that lists nothing: an empty or missing tag, global the
+    literal true, and no type (missing, nil, "" or "unknown"). The engine's loop over entity
+    types then stops at the count of type 0, which no entity has."""
+    def lit(i):
+        return args[i] if i < len(args) else None
+    tag, glob, typ = lit(0), lit(1), lit(2)
+    empty_tag = tag is None or tag.kind == "Nil" or (tag.kind == "String" and tag.value == "")
+    no_type = typ is None or typ.kind == "Nil" or (typ.kind == "String" and typ.value in ("", "unknown"))
+    return empty_tag and glob is not None and glob.kind == "True" and no_type
 
 
 def is_v2(path):
