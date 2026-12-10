@@ -1261,6 +1261,29 @@ The engine's rules behind these numbers are in the dedicated-server docs (`destr
   1 s from 2 m were gone within 3.45 s), and it spreads: a fire 1.5 m to the side of the aim
   went out too. Five `SpawnFire` calls 0.3 to 0.4 m apart made one fire (the engine keeps
   0.5 m between new fires).
+- **Gun:** one hole exactly the size of `MakeHole(p, m + 0.1, m)`, m = `0.35 + 0.2 ×
+  clamp((game.tool.gun.damage - 1) / 2, 0, 1)` (0.55 at the default 3: 157 voxels of a 0.2 m
+  wood wall, 109 of masonry, either way), in the frame of the click; a loose body is pushed by
+  3000 / mass (9.26 m/s for 324 kg). One shot per click and at most one per 0.2 s: a click
+  0.19 s after a shot is dropped, not delayed, and holding the button fires once.
+- **Shotgun:** 24 pellets within `game.tool.shotgun.spread` radians, each pushing 250: a 1500 kg
+  body got 4.0 m/s.
+- **Rocket:** flies from the eye at `game.tool.rocket.speed` (30), falls with 0.2 × gravity,
+  and explodes with size `1.2 + 0.6 × clamp((game.tool.rocket.damage - 3) / 2, 0, 1)` (1.8 at
+  5) **one step short** of what it hits: 0.5 m before the wall at speed 30.
+- **Blowtorch:** from cold it holed wood after 0.36 s (and set it on fire) and metal after
+  0.49 s (no fire), masonry never. A hole is small (16 voxels in a 0.2 m wall) and once the
+  flame passes through it nothing more burns there.
+- **Spray can:** paints the voxels whose centres lie within `r = clamp((d - 3) × 0.8 / 6, 0.15,
+  0.8)` of the aimed point (d its distance), each with probability `(1 - (r - 0.15) / 0.65)²`
+  per tick: 0.15 m and certain at 2 m (4 voxels), 0.4 m and 38 % a tick at 6 m (a full disc
+  after 1.5 s). Past 9 m nothing, by the engine's code (not measured).
+- **Tools on players** (the host shooting a joined client): the damage is
+  `game.tool.<id>.playerDamage`, × 0.65 on the legs: gun 0.3 (legs 0.195), shotgun 0.8 with
+  every pellet on the body, rifle 0.9, sledge 0.3, blowtorch 0.1 every 0.2 s held on them. No
+  hit moved the standing player. Health grows back 2 s after a hit (0.1 a second), so read
+  damage right after it.
+- **A joined client's gun shot** made the same hole on host and client (163 voxels on both).
 - **Choosing a tool for an input test:** the number keys (group key; pressed again it cycles
   within the group, in `game.tool.<id>.index` order) were reliable. `SetPlayerTool(t, 1)` on
   the host's own player worked in fresh scenes (both halves had the new tool in the same
