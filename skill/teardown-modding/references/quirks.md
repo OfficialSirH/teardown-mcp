@@ -789,8 +789,10 @@ metal cars spawned from XML:
 
 - **Only the first root element of a prefab or XML string spawns:** a `<prefab>` with three
   root groups spawned the first one only.
-- The top group's `pos` is ignored when spawning at a transform (a top group at y = 5 still
-  lands at the transform).
+- The top group's `pos` and `rot` are both ignored when spawning at a transform (a top group
+  at y = 5 still lands at the transform; 2026-12-10, a top group with `pos="7 2 3"
+  rot="0 90 0"` spawned at (5, 0.3, -6) put its body, own `pos` 0 0.5 0, at (5, 0.8, -6)
+  unrotated). Put an offset or a turn on an inner group, or into the transform.
 - **Joints and ropes attach only to shapes from the same `Spawn` call**, unless the fourth
   argument (`jointExisting`) is true, which lets them attach to shapes already in the scene. A
   prefab split over several `Spawn` calls loses the attachments across the split.
