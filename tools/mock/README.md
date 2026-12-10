@@ -47,6 +47,8 @@ for _, l in ipairs(s:traffic_report(30)) do print(l) end   -- calls and values p
 | Separate server and client halves; `Ui*` only in `client.draw` | yes |
 | A wrong-side call stops that half after its callback | yes, reported |
 | Registry per machine; only synced server writes reach joiners | yes; a joiner reading an unsynced key is reported |
+| Registry values are text (`GetBool` true only for "1", `SetFloat` 10 decimals); writing the same text again does nothing, sync flag included | yes |
+| Events are read in the frame after they were posted, and only then | yes |
 | `shared`: server to clients, at the end of each frame | yes; client writes are reported; changed and resent values are counted |
 | `ServerCall` / `ClientCall` by name, plain values, no caller | yes, `latency` frames later (default 1) |
 | Server entities: same handle everywhere, clients cannot change them (except to draw them elsewhere, in `client.render`) | yes; a client's own are negative |

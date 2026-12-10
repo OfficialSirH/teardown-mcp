@@ -326,7 +326,7 @@ function Mock.session(opts)
 	s.reports, s.report_order = {}, {}
 	s.entities, s.next_handle, s.next_local = {}, 2, -1
 	s.players, s.order, s.next_id = {}, {}, 1
-	s.queue, s.events, s.explosions = {}, {}, {}
+	s.queue, s.events, s.events_next, s.explosions = {}, {}, {}, {}
 	s.traffic = { server_call = {}, client_call = {}, replicated = {}, synced = {}, shared_changed = 0, shared_resent = 0,
 		shared_keys = {} }
 	s.params = opts.params or {}
@@ -741,7 +741,7 @@ function Session:run(seconds)
 			self:call(c, "render", cdt)
 			self:call(c, "draw", cdt)
 		end
-		self.events, self.explosions = {}, {}
+		self.events, self.events_next, self.explosions = self.events_next, {}, {}
 		for _, p in pairs(self.players) do
 			p.pressed, p.released = {}, {}
 			for k in pairs(p.let_go or {}) do p.down[k] = nil p.released[k] = true end
@@ -784,23 +784,56 @@ end
 
 local function rkey(k) return tostring(k):lower() end
 local TYPES = { Int = 0, Float = 0, Bool = false, String = "" }
-local function convert(t, v)
-	if t == "Int" then return math.floor(tonumber(v) or 0) end
-	if t == "Float" then return tonumber(v) or 0 end
-	if t == "Bool" then return v == true or (type(v) == "number" and v ~= 0) or v == "1" or v == "true" end
+-- The registry stores text, as the engine does (quirks.md section 4, measured 2026-12-10):
+-- SetInt prints "%d", SetFloat the 32-bit float with 10 decimals and the trailing zeros cut,
+-- SetBool "1" / "0"; GetInt and GetFloat read a leading number (0 when there is none) and
+-- GetBool is true only for the text "1".
+local function f32(x)
+	if x == 0 or x ~= x or x == math.huge or x == -math.huge then return x end
+	local m, e = math.frexp(x)
+	m = m * 16777216
+	local r = math.floor(m + 0.5)
+	if r - m == 0.5 and r % 2 == 1 then r = r - 1 end
+	return math.ldexp(r, e - 24)
+end
+local function float_text(x)
+	local t = string.format("%.10f", f32(x))
+	if t:find("%.") then t = t:gsub("0+$", "") if t:sub(-1) == "." then t = t .. "0" end end
+	return t
+end
+local function to_text(t, v)
+	if t == "Int" then
+		local x = tonumber(v) or 0
+		return string.format("%d", x >= 0 and math.floor(x) or math.ceil(x))
+	end
+	if t == "Float" then return float_text(tonumber(v) or 0) end
+	if t == "Bool" then return (v == true or (type(v) == "number" and v ~= 0) or v == "1" or v == "true") and "1" or "0" end
 	if v == true then return "1" elseif v == false then return "0" end
 	return tostring(v)
+end
+local function leading_number(text, pattern)
+	local x = tonumber(text:match(pattern) or "")
+	if not x or x ~= x or x == math.huge or x == -math.huge then return 0 end
+	return x
+end
+local function from_text(t, text)
+	if t == "Bool" then return text == "1" end
+	if t == "Int" then return leading_number(text, "^%s*([-+]?%d+)") end
+	if t == "Float" then return f32(leading_number(text, "^%s*([-+]?%d*%.?%d+[eE]?[-+]?%d*)")) end
+	return text
 end
 for t, default in pairs(TYPES) do
 	IMPL["Set" .. t] = function(half, key, value, sync)
 		local s, k = half.session, rkey(key)
-		local sync_on = sync and true or false
-		local host = half.machine.host
+		local text = to_text(t, value)
 		local old = half.machine.reg[k]
-		half.machine.reg[k] = { v = value, t = t, synced = sync_on, side = half.side, where = not sync_on and where(s) or nil }
-		if sync_on and host and (not old or old.v ~= value or not old.synced) then
+		-- A write that leaves the text unchanged does nothing, the sync flag included.
+		if old and old.v == text then return end
+		local sync_on = sync and true or false
+		half.machine.reg[k] = { v = text, t = t, synced = sync_on, side = half.side, where = not sync_on and where(s) or nil }
+		if sync_on and half.machine.host then
 			s.traffic.synced[k] = (s.traffic.synced[k] or 0) + 1
-			for _, m in ipairs(s.machines) do if not m.host then m.reg[k] = { v = value, t = t, synced = true, side = half.side } end end
+			for _, m in ipairs(s.machines) do if not m.host then m.reg[k] = { v = text, t = t, synced = true, side = half.side } end end
 		end
 	end
 	IMPL["Get" .. t] = function(half, key)
@@ -816,7 +849,7 @@ for t, default in pairs(TYPES) do
 			end
 			return default
 		end
-		return convert(t, w.v)
+		return from_text(t, w.v)
 	end
 end
 function IMPL.HasKey(half, key)
@@ -982,8 +1015,10 @@ function IMPL.GetPlayerVelocity(half, p) local x = pl(half, p) return x and M.Ve
 function IMPL.SetPlayerVelocity(half, v, p) local x = pl(half, p) if x then x.vel = M.VecCopy(v) end end
 function IMPL.GetPlayerHealth(half, p) local x = pl(half, p) return x and x.health or 0 end
 function IMPL.SetPlayerHealth(half, h, p) local x = pl(half, p) if x then x.health = math.max(0, math.min(1, n(h))) end end
+-- Events go into the next frame's list: the engine swaps two buffers once a frame, so an event
+-- can be read in the frame after it was posted and only then (quirks.md, "Engine events").
 local function post(s, name, server_only, ...)
-	s.events[#s.events + 1] = { name = name, args = { ... }, nargs = select("#", ...), server_only = server_only }
+	s.events_next[#s.events_next + 1] = { name = name, args = { ... }, nargs = select("#", ...), server_only = server_only }
 end
 function IMPL.ApplyPlayerDamage(half, p, damage, cause, by)
 	local x = half.session.players[p]

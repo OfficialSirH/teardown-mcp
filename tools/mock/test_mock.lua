@@ -88,6 +88,32 @@ check(s.joiners[1].client.env.a == 0 and s.joiners[1].client.env.b == 8, "joined
 check(s.host.server.env.mine == 0, "a joined client's writes never reach the server")
 check(has(s, "unsynced-key", "level.t.plain"), "an unsynced read is reported")
 check(table.concat(s.host.client.env.c, " ") == "plain s synced", "keys are lower case")
+s = session([[
+function server.init()
+	SetString("level.u.same", "v") SetString("level.u.same", "v", true)
+	SetString("level.u.t", "true") SetFloat("level.u.f", 0.1)
+end
+function server.tick() tb, ft = GetBool("level.u.t"), GetString("level.u.f") end
+function client.tick() same = GetString("level.u.same") end
+]], { joiners = 1 })
+s:run(0.1)
+check(s.joiners[1].client.env.same == "", "writing the same value again with sync sends nothing")
+check(s.host.server.env.tb == false, "GetBool is true only for the text 1")
+check(s.host.server.env.ft == "0.1000000015", "SetFloat stores the 32-bit float's text")
+
+-- events: read in the frame after the post, and only in that frame (quirks.md, "Engine events")
+s = session([[
+f = 0
+function server.tick()
+	f = f + 1
+	if f == 2 then PostEvent("x", 1) now = GetEventCount("x") end
+	if f == 3 then nextf = GetEventCount("x") end
+	if f == 4 then after = GetEventCount("x") end
+end
+]], { joiners = 0 })
+s:run(0.2)
+local ev = s.host.server.env
+check(ev.now == 0 and ev.nextf == 1 and ev.after == 0, "an event is read in the next frame only")
 
 -- shared
 s = session([[

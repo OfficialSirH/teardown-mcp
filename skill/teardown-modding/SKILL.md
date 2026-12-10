@@ -103,8 +103,10 @@ too: a script that checks `GetBool("level.<mod>.<flag>")` can be driven with `re
   not pause at all. `start_level` with
   a bad path drops to the main menu.
 - **Registry sync:** `SetString(key, value)` on the server is visible to the host's own client
-  half but not to joined clients. Pass `true` as the third argument to sync. A joined client's
-  writes never reach the server, synced or not. `savegame.mod.*` is per machine.
+  half but not to joined clients. Pass `true` as the third argument to sync, on the first write
+  too: writing the same value again does nothing, so a later `true` with the same value never
+  sends it. A joined client's writes never reach the server, synced or not. `savegame.mod.*` is
+  per machine.
 - **`shared`** is server-to-clients. A client can assign to it without error; the value stays
   on that client and reaches nobody.
 - **Clients cannot modify entities the server created** (`SetBodyTransform`, `SetTag`,
@@ -189,10 +191,10 @@ too: a script that checks `GetBool("level.<mod>.<flag>")` can be driven with `re
   per event and let clients make the particles, sounds and lights (authoring.md section 4).
   For a player's own action (firing a tool), play their feedback from their own client's
   input check at once, not after the server's call comes back (authoring.md section 10).
-- **Events do not all reach joined clients:** `playerhurt` and `playerdied` do; `explosion`
-  and events a server script posts with `PostEvent` reach only the host. `SetPlayerHealth(0)`
-  posts no `playerdied` (damage through `ApplyPlayerDamage` does). Arguments: quirks.md,
-  "Engine events".
+- **Events do not all reach joined clients:** `playerhurt` and `playerdied` do; `explosion` and
+  events a server script posts with `PostEvent` reach only the host. `SetPlayerHealth(0)` posts
+  no `playerdied` (damage through `ApplyPlayerDamage` does). An event can be read only in the
+  frame after it was posted, so read events every frame. Arguments: quirks.md, "Engine events".
 
 The full list, with how each was measured, is in `references/quirks.md`. Read it before
 designing anything that crosses the server/client line, and add to it when you measure

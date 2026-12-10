@@ -319,6 +319,26 @@ node names may contain only a to z, digits, `.`, `-` and `_`, and that `options`
 `savegame` are write-protected for mods except each mod's own `savegame.mod` (not measured
 here).
 
+**Writing the same value again does nothing, the sync flag included** (measured 2026-12-10,
+2.3.0, multiplayer test, playground; the engine's code, build 0x6b17ca5e, skips a write that
+leaves the stored text unchanged). On the host's server half, `SetString("level.x", "v")` and
+then `SetString("level.x", "v", true)` left the joined client without `level.x`, while a key
+written once with `true` arrived. Changing the value with `true` (to `"w"`) then reached the
+client. So the first write of a key that clients need must already pass `true`.
+
+**Values are stored as text** (measured the same day): `GetBool` is true only for the text "1",
+so `SetString("level.x", "true")` reads back as false. `SetFloat("level.x", 0.1)` stores
+"0.1000000015": the float printed with 10 decimals, with the trailing zeros cut.
+
+**`session.mod.x` is stored without the dot after the mod id** (measured the same day). The
+engine adds the mod's id to a mod's `savegame.mod.*` and `session.mod.*` keys, but for
+`session.mod` it cuts one character too many, so `session.mod.x` becomes `session.mod.<mod
+id>x`. The bridge's `SetInt("session.mod.mcpdot", 5)` read back 5 under the same name, but
+`ListKeys("session.mod.")` (the trailing dot names the mod's own `session.mod.<mod id>` node)
+listed only `mcpdot2`, which had been written as `session.mod..mcpdot2`. A mod reading its own
+keys by name notices nothing; listing them, or another mod or tool reading them, does. Two dots
+(`session.mod..x`) give the dotted name.
+
 *Observed:* a one-frame registry pulse set in one script's `update` can be missed by another
 script that reads the registry less often; such readers must latch the value.
 
@@ -412,6 +432,7 @@ the key, so a script must set it every tick (a probe did: `playground/script/pro
 | `hud.disable` | per frame | hides the same HUD parts, but the pause menu still showed |
 | `game.disableinteract` | stays set | **no effect in the multiplayer test**: with it set, `GetPlayerInteractShape` still returned an `interact`-tagged box, `game.player.caninteract` stayed 1 and the prompt showed (the game's `spawn.lua` has it commented out: "Not working in MP"). Single-player not checked |
 | `hud.aimdot` | | set to true by the game's HUD every frame |
+| `game.tool.<id>.ammo.max` | `SetInt` on the host | **sets every player's ammo of that tool to the value** (measured 2026-12-10, 2.3.0: writing 37 for `gun` set players 1 and 2 to 37). The engine's code treats `.ammo.max` like `.ammo` (`SetInt` on the host sets every player's ammo for both), so writing a maximum refills or empties everyone |
 | `level.unlimitedammo` | set by `sandbox.lua` | not what refills ammo: with it false (synced), a host's gun set to 10 rounds was back at 9999 after two shots, as with it true. While sandbox is on, `sandbox.lua`'s `server.tick` sets **every tool's ammo to 9999 for every player each tick** (and in multiplayer enables every tool); `level.unlimitedammo` only feeds `main.lua`'s "unlock all tools" |
 | `level.sandbox.disabled` | stays set | switches sandbox off **at runtime**: `sandbox.lua` checks it every server tick. Set (synced) in a running level: `level.sandbox` became false and a gun set to 10 rounds stayed at 10 |
 
@@ -503,7 +524,15 @@ teardown.exe, next to each other): `playerhurt`, `playerhit`, `playerdied`, `exp
   carried attacker 2 (measured 2026-12-03, 2.2.0: `1, 1, 0.336, 2, ...`). The `explosion`
   event itself still has only position and size, so script-health enemies that work out their
   own damage do not learn who caused it (authoring.md section 18).
-- Every event is readable in the tick it happened in, by both halves of the host.
+- **An event can be read in the frame after it was posted, and only in that frame** (measured
+  2026-12-10, 2.3.0, multiplayer test host, `playground/script/probeeventframe.lua`). The
+  engine keeps two event buffers and swaps them once per frame, before the scripts run (its
+  code, build 0x6b17ca5e). The probe posted `PostEvent("mcpself", 1)` in its tick 138:
+  `GetEventCount` gave 0 right after, 1 in tick 139 and nothing in tick 140.
+  `ApplyPlayerDamage` followed at once by `GetEventCount("playerhurt")` gave 0, and the probe
+  saw that `playerhurt` in its next tick. Both halves of the host see every event (2026-11-21).
+  This corrects the earlier note, "readable in the tick it happened in". A script that does not
+  read events every frame misses some.
 - A `Shoot` bullet hitting a player gave `playerhurt` only: no `playerhit` or `projectilehit`.
   `playerhit`, `projectilehit`, `memberadded`, `memberremoved` and the network events were not
   triggered here.
