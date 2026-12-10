@@ -165,11 +165,14 @@ items are listed at the end. Re-measure after a game update: the probes are in
     a frame has no step.
   - **It crashes.** 10 bodies per step spawned, constrained and deleted in `server.update`, with
     registry strings and small prefabs (two bodies, a hinge, a rope, a light) spawned and
-    deleted next to them: the host died (0xC0000005) within about 20 s, 2 of 2 runs. The same
-    churn without the constraint: no crash in 56 s, nor the version without hinge and rope in
-    35 s. Bodies alone (20 per step, about 86,000 stale requests in 72 s, nothing else
+    deleted next to them: the host died (0xC0000005) within about 20 s, 2 of 2 runs. Without
+    the hinge and rope it died within about 5 s, 2 of 2 (once from a fresh level, once right
+    after the control below had run in the same level). The same churn without the
+    constraint: no crash in 56 s, nor the version without hinge and rope in 90 s (5,430
+    steps). Bodies alone (20 per step, about 86,000 stale requests in 72 s, nothing else
     allocated): no crash. So a stale request does harm once the freed memory holds something
-    else by the time of the step.
+    else by the time of the step. None of these crashes wrote a crash report: `game_health`
+    shows only the exit code.
   - So: **do not `Delete` a body, or its vehicle, in the same physics step after server code
     constrained it**, whichever script deletes. Delete in `tick` (it runs before that frame's
     `update`s, whose `Constrain*` calls then name a dead handle: see the last point) or in
