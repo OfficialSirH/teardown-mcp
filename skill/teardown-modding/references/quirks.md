@@ -333,6 +333,13 @@ Notes:
   `GetLayoutActions`, `GetActionByButton`, `GetButtonsByAction`, `GetKeyByAction`,
   `GetDisplayCount`, `GetDisplayName`, `GetDisplayResolution`, `UiGetModsList`, `UiGetModById`,
   `UiIsMenuSyncEnabled`.
+- The 23 engine helpers whose names end in `CPP` (`Robot*CPP`, `TornadoBodiesSuctionCPP`,
+  `FxEmitSmokeCPP`, `explosionSparksCPP`, ...) raise the same error, but only for a workshop
+  (`steam-`) or local (`local-`) mod: the game's own level scripts and `builtin-` / `dlc-` mods may
+  call them (read in the code of build 0x6b17ca5e, 2026-12-10; not tried). They are native ports
+  of Lua functions that the game's scripts still contain, commented out, with the suffix `LUA`
+  (`data/script/robot.lua`, `tornado.lua`, `winddust.lua`, `explosion.lua`): to get the same
+  effect in a mod, write the equivalent with the `LUA` version as the model.
 - Documented but not present: `AddAnimatorAnimations`, `EnableAnimatorPosAnim`,
   `SetAnimatorTransform2`. Also nil in both halves (2026-11-21), though older community docs
   name them: `InputLastPressedGamepadButton`, `GetPlayerRigTransform`, `SetPlayerZoom`.

@@ -1601,6 +1601,7 @@
 0x4a6fc0	LuaStopMusic	changed (same prologue)	read:lua-register: registered as StopMusic
 0x4a7030	LuaStopSound	same (re-found: lua registration)	read:lua-register: registered as StopSound
 0x4a70a0	LuaTornadoBodiesSuctionCPP	changed (same prologue)	read:lua-register: registered as TornadoBodiesSuctionCPP
+0x4a7430	TornadoBodyVelocityChange	found	read:code: the per-body velocity change of TornadoBodiesSuctionCPP, the native port of tornado.lua's getVelForBody (its z swirl uses the y component)
 0x4a7760	LuaTornadoSpawnParticlesCPP	changed (same prologue)	read:lua-register: registered as TornadoSpawnParticlesCPP
 0x4a8920	LuaTriggerEvent	changed (same prologue)	read:lua-register: registered as TriggerEvent
 0x4a8b10	LuaTrimAnimationClip	changed (same prologue)	read:lua-register: registered as TrimAnimationClip
@@ -1615,6 +1616,10 @@
 0x4aa760	ScriptAddOwnEntity	found	read:code: appends an entity's handle to a script's own handle list (script +0x3c8), the list the non-global Find* search walks; called by the scene loader for each entity it creates
 0x4aa7b0	ParseQueryLayers	found	read:code: turns a space-separated layer list into bits (static 1, dynamic 2, large 4, small 8, physical 0x10, visible 0x20, tool 0x40, animator 0x80, player 0x100); used by LuaQueryRequire and LuaQueryInclude
 0x4aaea0	CreateShape	changed (same place)	guessed:msg-case: the one function the case for network message CREATE_SHAPE (id 0x30) calls after reading it; also called elsewhere
+0x4ab1c0	ConstrainAngularVelocityQueue	found	read:code: called by LuaConstrainAngularVelocity and the robot hover helpers with the two bodies, the axis, the speed and the impulse limits
+0x4ab3c0	ConstrainOrientationQueue	found	read:code: called by LuaConstrainOrientation, RobotSetFootConstraintsCPP and RobotAimUpdateCPP with the two bodies, the two rotations, speed and impulse
+0x4ab6f0	ConstrainPositionQueue	found	read:code: called by LuaConstrainPosition and RobotSetFootConstraintsCPP with the two bodies, the two points, speed and impulse
+0x4abad0	ScriptRejectOwnBodies	found	read:code: empties the script's body reject list (+0x368) and appends every body among the script's own entities (RobotRejectAllBodiesCPP)
 0x4abbc0	ScriptCoreDraw	found	read:code: runs a core's draw callback (name at +0x2b8): GetTime's value (+0x8) = the tick clock (+0xd0), the step (+0xc) = the frame time (game +0x208), query filter reset; from FrameUpdate
 0x4abe00	DrawShapeBox	same	guessed:msg-case: the one function the case for network message DRAW_SHAPE_BOX (id 0x36) calls after reading it; also called elsewhere
 0x4ac250	DrawShapeLine	changed (re-found: references)	guessed:msg-case: the one function the case for network message DRAW_SHAPE_LINE (id 0x37) calls after reading it; also called elsewhere
@@ -3050,6 +3055,7 @@
 0x625fa0	Lua51_read_string	changed (same place)	read:lua51-string: the only function using "escape sequence too large"; "unfinished string": Lua 5.1 source function read_string (others may be inlined into it)
 0x6285b0	Lua51_simpleexp	changed (same prologue)	read:lua51-string: the only function using "cannot use '...' outside a vararg function": Lua 5.1 source function simpleexp (others may be inlined into it)
 0x62a4d0	Lua51_luaL_argerror	same	read:lua51-string: the only function using "bad argument #%d (%s)"; "calling '%s' on bad self (%s)": Lua 5.1 source function luaL_argerror (others may be inlined into it)
+0x62ac70	luaL_error	found	read:code: Lua 5.1's luaL_error: the caller's place (level 1), the formatted message, concatenated, then lua_error
 0x62df30	Lua51_lua_resume	same	read:lua51-string: the only function using "cannot resume non-suspended coroutine": Lua 5.1 source function lua_resume (others may be inlined into it)
 0x62e570	LuaToInteger	found	read:code: Lua 5.1 lua_tointeger: a number or numeric string truncated toward zero (cvttsd2si), else 0
 0x6305a0	Luau::NullConfigResolver::vf2	same	read:rtti: virtual slot 2 of Luau::NullConfigResolver
@@ -3074,6 +3080,7 @@
 0x63a480	Luau::FileResolver::vf2	same	read:rtti: virtual slot 2 of Luau::FileResolver
 0x63a490	TLuauFileResolver::vf2	same	read:rtti: virtual slot 2 of TLuauFileResolver
 0x63b6d0	ScriptSharedStateUpdate	same	guessed:msg-case: last of the functions the case for network message SCRIPT_SHARED_STATE_UPDATE (id 0x72) calls
+0x63b810	ScriptRaiseError	found	read:code: leaf; raises a Lua error 'Error: %s' with the given text in the script's Lua state through luaL_error
 0x65e340	TAudio::vf1	same	read:rtti: virtual slot 1 of TAudio
 0x65e380	TAudioSource::vf1	same	read:rtti: virtual slot 1 of TAudioSource
 0x65e3b0	TAudioStreamingThread::vf0	same	read:rtti: virtual slot 0 of TAudioStreamingThread
