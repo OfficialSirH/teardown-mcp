@@ -138,6 +138,7 @@
 0x0c18c0	PlayerViewTransform	found	read:code: a player's view start and direction: the camera (+0x2cfc, rotation +0x2d08) when the view flag is set (local +0x2cb6, others +0x2cb7), else the eye (+0x640, +0x64c); direction = rotation x (0, 0, -1)
 0x0c1980	PlayerViewPose	found	read:code: pointer to the player's view position and rotation: the eye (+0x640, rotation +0x64c), or the camera (+0x2cfc) when the view flag is set (+0x2cb6 for the machine's own player, +0x2cb7 for others)
 0x0c1a00	PlayerRewindOffset	found	read:code: offset from the current position (+0x570) to where the player was t seconds ago (t capped at 0.2), interpolated in the 20-entry history at +0x430; 0 when t <= 0
+0x0c25c0	ToolAimRayFromCamera	found	read:code: an aim ray from the view position along the view direction with the tools' aim filter; the spray can's 9 m ray and the pipe bomb's and extinguisher's 100 m third-person aim
 0x0c2700	PlayerHeldToolNumber	found	read:code: the built-in number of the player's held tool (its id looked up in ToolNumberFromId; 0 for none or a custom tool)
 0x0c27c0	PlayerGrab	changed (re-found: references)	guessed:msg-case: the one function the case for network message PLAYER_GRAB (id 0x57) calls after reading it; also called elsewhere
 0x0c29f0	PlayerGrabThrow	changed (same prologue)	guessed:msg-case: the one function the case for network message PLAYER_GRAB_THROW (id 0x58) calls after reading it; also called elsewhere
@@ -200,6 +201,7 @@
 0x0da610	SceneRegisterEntity	found	read:code: from EntityCtor: handle (forced +0xa28, else next of +0xa18, or minus the local count +0x208), appended to the handle table, its kind's list (scene +0x128 + 16*kind) and, without a parent, the root list (+0x218)
 0x0da720	AddSnow	same	guessed:msg-case: last of the functions the case for network message ADD_SNOW (id 0x27) calls
 0x0dca10	QuickSaveClear	found	read:code: clears the quick save files of a base name; logs "Quick save base name is empty, cannot clear quick save files"
+0x0dcc40	SceneQueryBodiesInBox	found	read:code: the bodies (each once) of the shapes whose bounds overlap a box and pass the query filter (TreeQueryBox, then the filter); the sledge pushes these
 0x0dd7a0	SceneQueryShapes	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0de140	JobCollisionData	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0de210	JobPaintSlices	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
@@ -210,6 +212,7 @@
 0x0e0810	QueryClosestPointImpl	same	guessed:lua-callee: the only engine function LuaQueryClosestPoint calls besides the Lua argument helpers; 15 other caller(s)
 0x0e0f20	IsPointInBoundariesImpl	changed (same place)	guessed:lua-callee: the only engine function LuaIsPointInBoundaries calls besides the Lua argument helpers
 0x0e1510	MaterialFromName	found	read:code: material name -> material number by its place in the name list (an unknown name gives 0, none)
+0x0e1d50	ImpactEffect	found	read:code: a hit's effect at a point (normal, direction, material, size, hole-made flag, last flag); on the host it also sends IMPACT_EFFECT (NetSendImpactEffect); from the gun, rifle and sledge
 0x0e4670	ScenePointInWater	same	physx: Teardown-PhysX tools/gen_addresses.py name for build 0x6ae468bd, ported by tools/port_names.py; not verified here
 0x0e4750	QueryFilterAcceptsShape	found	read:code: true when a shape passes a query filter: a layer bit (+0xc8) in the include mask, every required bit, no excluded bit, its collision byte (+0xca) in the mask, shape and body not rejected
 0x0e49b0	SceneLoadLevel	found	read:code: loads a level: the XML walk, the cut, then lights, rigs, vehicles, animators, the game's own scripts, snow, collision data; logs "Loaded in %.2f seconds"
@@ -555,6 +558,7 @@
 0x192af0	NetOnRemoveAabbFires	found	read:code: reads REMOVE_AABB_FIRES' box (two float vectors) and removes the fires in it (RemoveAabbFiresImpl)
 0x192b50	NetOnShootShotgun	found	read:code: reads SHOOT_SHOTGUN (origin, direction, range, strength, spread, optional player, seed), then ShotgunShoot; the effects replicator's switch has the same reading inline (case at 0x191f30); how this copy is reached was not read
 0x193620	NetSendGravity	changed (same place)	read:code: writes and sends a GRAVITY (0x81) message (u32 from +0x94, then the gravity); the port had named it SetGravityImpl, which LuaSetGravity calls at 0x194070 in this build
+0x1936b0	NetSendImpactEffect	found	read:code: writes IMPACT_EFFECT (0x79) to all; from ImpactEffect on the host
 0x193840	NetSendKillRocket	same	guessed:msg-send: builds network message KILL_ROCKET (id 0x7c) and nothing else; may do more than send it
 0x1939b0	NetSendEventPlayerHurt	same	guessed:msg-send: builds network message EVENT_PLAYER_HURT (id 0x7d) and nothing else; may do more than send it
 0x193be0	NetSendProjectileTravel	found	guessed:msg-send: builds network message PROJECTILE_TRAVEL (id 0x80) and nothing else; called by GunShoot on the host when its caller asks for the tracer
@@ -575,6 +579,9 @@
 0x19d120	RifleShoot	found	read:code: the rifle's shot: QueryShotImpl, then MakeHole with radii 0.4, 0.3, 0
 0x19ddd0	RocketShoot	found	read:code: Lua Shoot "rocket" and RocketTool call it; normalizes the direction, adds a rocket record (velocity = direction x speed) and sends SPAWN_ROCKET (0x193ed0)
 0x19df60	ShotgunShoot	found	read:code: 24 pellets; seed byte RandomInt(0, 256) on the host, else from SHOOT_SHOTGUN; pellet i: Wang hash of seed + (i+1) x 0xdc769 gives the turn, i/24 the angle; hits push dir x 250, 10 m/s everywhere; host merges holes (0.7 x larger radius), one MakeHoleCore per 2 m cluster, then NetSendShootShotgun
+0x19f950	ToolEffectsFrameUpdate	found	read:code: per rendered frame from SceneFrameUpdate with its dt, the scene's tool effects object: ExplosiveTagUpdate, BombTagUpdate, BoosterFrameUpdate
+0x19fcb0	BombTagUpdate	found	read:code: per frame, every shape tagged bomb: the blink (+0x100), the fuse counts down by dt unless shape +0x104 is set; at 0 the host's Explosion (size bombstrength, attacker damageorigin), DELETE_ENTITY and delete; smoke-tag particles
+0x1a0270	BoosterFrameUpdate	found	read:code: per frame, every shape tagged booster: the host lights the unlit boosters within 8 m on an interact press (booster = 0.01, interact removed); the tag counts up by dt; the host removes it at game.tool.booster.time + 4
 0x1a0b20	ExplosiveTagUpdate	found	read:code: host only (role 1): shapes tagged explosive whose box centre has a fire within 0.3 + 0.015 x (voxel counts summed) m heat up; past 3 the body explodes with the tag's strength and the tag is removed
 0x1a1af0	ToolEffectsUpdate	found	read:code: per tick from SceneUpdate, the scene +0x110 object: rockets (RocketUpdate, dead ones removed), the heat pass, then the booster and turbo shapes (push, particles, light, haptics)
 0x1a2f70	HeatPassUpdate	found	read:code: host only: each heated voxel's heat -= dt; burns wood or plastic past 0.3 (hole and fire), foliage or ice past 0.1, metal past 0.7, glass past 1.5
@@ -707,6 +714,7 @@
 0x41d600	NetSendSpawnTurbo	same	guessed:msg-send: builds network message SPAWN_TURBO (id 0x49) and nothing else; may do more than send it
 0x41d680	NetSendSpawnedJointsStateSync	same	guessed:msg-send: builds network message SPAWNED_JOINTS_STATE_SYNC (id 0x24) and nothing else; may do more than send it
 0x41d7e0	NetSendTagsStateSync	same	guessed:msg-send: builds network message TAGS_STATE_SYNC (id 0x40) and nothing else; may do more than send it
+0x41d9f0	NetSendThrowPipebomb	found	read:code: writes THROW_PIPEBOMB (0x46): position, velocity, player, strength, angular velocity; from ThrowPipebomb on the host
 0x41dab0	NetSendTrimShape	same	guessed:msg-send: builds network message TRIM_SHAPE (id 0x34) and nothing else; may do more than send it
 0x41db20	NetSendAnimatorUnragdoll	same	guessed:msg-send: builds network message ANIMATOR_UNRAGDOLL (id 0x42) and nothing else; may do more than send it
 0x41dbc0	NetSendSetTag_4144c0	same	guessed:msg-send: builds network message SET_TAG (id 0x3e) and nothing else; may do more than send it
@@ -1014,6 +1022,7 @@
 0x46a790	RocketTrailEffects	found	guessed:code: particles along the rocket's step (random sizes and directions, easing names); effects only
 0x46ac20	Promo::FolderSync::vf0	same	read:rtti: virtual slot 0 of Promo::FolderSync
 0x46c670	Promo::FolderSync::vf1	same	read:rtti: virtual slot 1 of Promo::FolderSync
+0x46d600	RegistryGetFloat	found	read:code: reads a registry key as a float (the registry at game +0x100); the tools read their game.tool.* values with it
 0x46f830	TextureDecodePng	found	read:code: decoder table slot 1: PNG through TPngDecoder, then ImageToRgba8
 0x46f960	TextureDecodeJpeg	found	read:code: decoder table slot 2: JPEG through TJpegDecoder, then ImageToRgba8
 0x46fa90	TextureDecodeDds	found	read:code: decoder table slot 3: the DDS reader; logs its own error text on failure
