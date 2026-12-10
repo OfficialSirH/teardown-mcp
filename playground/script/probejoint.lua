@@ -6,6 +6,8 @@
 -- While level.mcpjoint.on is set, server.postUpdate (once per physics step, after it) appends a line
 --   level.mcpjoint.n, level.mcpjoint.l<k> = "step | x y z vx vy vz wx wy wz qx qy qz qw | ... | broken movement | ..."
 -- (one group per body, then one per joint), at most level.mcpjoint.max lines (default 600). Set n to 0 to start again.
+-- With level.mcpjoint.player set to a player id, a group "P x y z vx vy vz grounded" follows the joints.
+-- With level.mcpjoint.pull set to a body, server.update gives it the velocity level.mcpjoint.pullx/y/z and no spin before every step.
 -- Driving: with level.mcpjoint.vehicle set, server.tick and server.update call DriveVehicle for the coming step (line n + 1) from
 -- level.mcpjoint.plan = "from to drive steer handbrake;..." (line numbers, handbrake 0 or 1; no entry: no input),
 -- and each line ends with " | drive steer handbrake".
@@ -33,7 +35,14 @@ end
 
 -- Every frame and every step: an input given only in update is dropped in the frames that have no step.
 function server.tick() drive() end
-function server.update() drive() end
+function server.update()
+	drive()
+	local b = GetInt("level.mcpjoint.pull")
+	if b ~= 0 and GetBool("level.mcpjoint.on") then
+		SetBodyVelocity(b, Vec(GetFloat("level.mcpjoint.pullx"), GetFloat("level.mcpjoint.pully"), GetFloat("level.mcpjoint.pullz")))
+		SetBodyAngularVelocity(b, Vec(0, 0, 0))
+	end
+end
 function server.postUpdate()
 	step = step + 1
 	if not GetBool("level.mcpjoint.on") then return end
@@ -51,6 +60,12 @@ function server.postUpdate()
 	for i = 1, GetInt("level.mcpjoint.jn") do
 		local j = GetInt("level.mcpjoint.j" .. i)
 		out[#out + 1] = string.format("%d %.5f", IsJointBroken(j) and 1 or 0, GetJointMovement(j))
+	end
+	local pl = GetInt("level.mcpjoint.player")
+	if pl ~= 0 then
+		local t, v = GetPlayerTransform(pl), GetPlayerVelocity(pl)
+		out[#out + 1] = string.format("P %.5f %.5f %.5f %.5f %.5f %.5f %d", t.pos[1], t.pos[2], t.pos[3], v[1], v[2], v[3],
+			IsPlayerGrounded(pl) and 1 or 0)
 	end
 	if GetInt("level.mcpjoint.vehicle") ~= 0 then
 		out[#out + 1] = string.format("%g %g %d", input[1], input[2], input[3])

@@ -1211,6 +1211,15 @@ Measured 2026-12-10, 2.3.0 (teardown_modtest build 0x6b17ca5e), multiplayer test
   Spun about the axis it turned back just past 10° of twist (2.86 rad/s became -0.56).
 - `SetBodyAngularVelocity` on a jointed body sets the spin about its own centre of mass; the
   joint then takes its share in the next step (2 rad/s on the plank gave 0.51 about the joint).
+- **A plank (plank tool) is held by weak ball joints that let go 0.8 m apart:** each end's joint
+  can take away about 3,000 kg·m/s per physics step and no more (a 400 kg crate forced to 6 m/s
+  was stopped, stretched 0.2 m; forced to 10 m/s it slid on at 2.4 m/s), and it lets go in the
+  first step that starts with its two points more than 0.8 m apart. `IsJointBroken` is then
+  true and the joint keeps its handle and its `plank` tag. A stretched plank joint does not
+  spring back while friction holds the load.
+- **Walking into a body:** a player (7 m/s) steps up and over a 0.6 m cube without moving it,
+  is stopped in one step by a 1 m, 400 kg cube (which does not move), and pushes over a light
+  tall one (a 0.2 × 1 × 1 m, 80 kg plate got 0.7 m/s within two steps).
 - **Throwing a carried body sets its speed outright:** `15 × (1 - s) + 5 × s` m/s along the
   view, s = mass / 1000, with no spin and nothing kept of its old velocity: a 10.8 kg crate
   left at 14.89 m/s, a 400 kg one at 11.00. A body of 1,000 kg or more can be carried (up to
