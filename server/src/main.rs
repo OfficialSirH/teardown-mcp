@@ -215,6 +215,15 @@ fn tool_list() -> Value {
             json!({"origin": vec3("Ray start."), "dir": vec3("Ray direction."), "max_dist": {"type": "number"}, "radius": {"type": "number"}, "player": player, "side": side}), &[]),
         tool("look_at", "Teleport a player to a spot from which they see a target, facing it: use it before screenshot. target is a world position [x,y,z] or an entity handle; from is the offset of the player's feet from the target (default [-5, 2, 5]). A player in mid-air falls, so keep the offset near ground level or take the screenshot right away.",
             json!({"target": {"description": "World position [x,y,z] or entity handle."}, "from": vec3("Offset of the player from the target."), "player": player}), &["target"]),
+        tool("aim", "Turn a player's real view at a target with mouse input, as a player would (unlike look_at, which sets the view from the server), and check whether the target is within reach: for tests of grabbing, throwing and tools. Reads the view back after each move until it is within `tolerance_deg`, then reports the eye distance, whether it is within `reach` (3 m: the engine's pick reach from the eye, measured), what the player's pick and a ray from the view hit, and what a line from the eye to the target meets first (a blocker in front of it). Works on the host or single-player game (default) and on a test client (`client`), also in a dedicated-server test. Takes keyboard focus like send_input; buttons are not held across calls, so aim first, then do grab-and-throw in one send_input call.",
+            json!({"target": {"description": "Entity handle (body, shape, vehicle: its bounds' centre, or `point`; other entities: their position) or world position [x,y,z]."},
+                   "point": vec3("A point in the target body's or shape's own coordinates to aim at instead of its centre."),
+                   "approach": {"type": "string", "enum": ["none", "teleport", "walk"], "description": "When the target is out of reach: \"teleport\" moves the player along the ground to about reach - 0.8 m from it (server side: not in a dedicated-server test; resets the pitch, so the aim follows), \"walk\" turns towards it and holds the forward key until close enough. Default none."},
+                   "tolerance_deg": {"type": "number", "description": "Largest yaw and pitch error accepted (default 0.5; one mouse pixel is 0.002 rad, 0.115 degrees, at default sensitivity)."},
+                   "reach": {"type": "number", "description": "Pick reach from the eye in metres (default 3)."},
+                   "px_per_degree": {"type": "number", "description": "First guess of mouse pixels per degree (default 8.73, the game's default sensitivity); corrected from the read-back."},
+                   "window": {"type": "string", "description": "Game window, as send_input (normally set through `client`)."},
+                   "restore_focus": {"type": "boolean", "description": "Give focus back to the window that had it (default true)."}}), &["target"]),
         tool("debug_print", "Print a line in the game's on-screen debug console.", json!({"text": {"type": "string"}, "side": side}), &["text"]),
         tool("mp_test_start", "Start Teardown's local multiplayer test: two game windows on this PC (\"TD - Host\" and \"TD - Client1\") running the given mod's level, with the MCP Bridge mod loaded, then wait until the host answers and the client's player is in the level. Use this to test a mod in multiplayer; commands then go to the host window. Refuses at once, starting and closing nothing, when Steam is not running (ask the user to start it); notes it when the normal game (teardown.exe) started during the call.",
             json!({"mod": {"type": "string", "description": "Mod to start: its id (\"local-my-mod\", \"steam-<workshop id>\", \"builtin-<name>\") or its folder name under Documents/Teardown/mods (\"My Mod\")."},
@@ -257,7 +266,7 @@ fn tool_list() -> Value {
                    "input_window": {"type": "string", "description": "Window for `input` (default as send_input; \"pid:N\" for one test client)."},
                    "file": {"type": "string", "description": "Output file (default %LOCALAPPDATA%/Teardown/mcp_records/record-<time>.jsonl)."}}), &["exprs"]),
         tool("send_input", "Press keys and use the mouse in the game window, as a player would: for testing tools, vehicles driven by hand, and clickable UI. Brings the game window to the front for the duration (the user loses keyboard focus for that time) and sends nothing unless that window really has focus. Avoid esc unless you mean to open the pause menu: scripts stop while it is open.",
-            json!({"actions": {"type": "array", "description": "Run in order. Each is one of: {\"key\": \"w\", \"hold_ms\": 500} (letters, digits, space, enter, esc, tab, shift, ctrl, alt, arrows, f1-f12; combos held together with +, e.g. \"shift+alt+f3\"); {\"click\": \"left\"|\"right\"|\"middle\", \"x\": 0.5, \"y\": 0.5, \"hold_ms\": 60} (x, y are fractions of the window, as in a screenshot; omit them to click where the cursor or crosshair is); {\"drag\": [x0, y0], \"to\": [x1, y1], \"hold_ms\": 300} (press at one window fraction, move, release at the other: sliders); {\"move\": [dx, dy]} (relative mouse movement in pixels: turns the camera; about 0.115 degrees per pixel at default sensitivity); {\"scroll\": 1}; {\"wait_ms\": 200}; {\"down\": \"right\"} and later {\"up\": \"right\"} (a mouse button left / right / middle, or a key or combo as in key, held down across the actions between, e.g. hold grab while clicking usetool or scrolling; anything still down is let go at the end of the call); {\"action\": \"interact\", \"hold_ms\": 60} (a game input action: the key or mouse button the player has bound to it is read from the game's registry, game.input.<action>; e.g. up, down, left, right, jump, crouch, interact, usetool, grab, flashlight, map, handbrake, vehicle_raise, vehicle_lower, vehicle_action, camera_view, pause; add \"press\": \"down\" or \"up\" to hold it as with down / up).", "items": {"type": "object"}},
+            json!({"actions": {"type": "array", "description": "Run in order. Each is one of: {\"key\": \"w\", \"hold_ms\": 500} (letters, digits, space, enter, esc, tab, shift, ctrl, alt, arrows, f1-f12; combos held together with +, e.g. \"shift+alt+f3\"); {\"click\": \"left\"|\"right\"|\"middle\", \"x\": 0.5, \"y\": 0.5, \"hold_ms\": 60} (x, y are fractions of the window, as in a screenshot; omit them to click where the cursor or crosshair is); {\"drag\": [x0, y0], \"to\": [x1, y1], \"hold_ms\": 300} (press at one window fraction, move, release at the other: sliders); {\"move\": [dx, dy]} (relative mouse movement in pixels: turns the camera; about 0.115 degrees per pixel at default sensitivity); {\"scroll\": 1}; {\"wait_ms\": 200}; {\"down\": \"right\"} and later {\"up\": \"right\"} (a mouse button left / right / middle, or a key or combo as in key, held down across the actions between, e.g. hold grab while clicking usetool or scrolling; anything still down is let go at the end of the call, so grab, view change and throw go in one call); {\"action\": \"interact\", \"hold_ms\": 60} (a game input action: the key or mouse button the player has bound to it is read from the game's registry, game.input.<action>; e.g. up, down, left, right, jump, crouch, interact, usetool, grab, flashlight, map, handbrake, vehicle_raise, vehicle_lower, vehicle_action, camera_view, pause; add \"press\": \"down\" or \"up\" to hold it as with down / up).", "items": {"type": "object"}},
                    "window": {"type": "string", "description": "Window title (default \"TD - Host\" if present, else \"Teardown\"), or \"pid:N\" for one process's window."},
                    "restore_focus": {"type": "boolean", "description": "Give focus back to the window that had it (default true)."}}), &["actions"]),
         tool("screenshot", "Capture a Teardown window (shows the scene and red script-error text). By default the multiplayer test's host window (\"TD - Host\") if there is one, else the normal game window (\"Teardown\").",
@@ -380,6 +389,10 @@ fn text(s: String) -> Vec<Value> {
 }
 
 /// One command's `{ok, result | error}` as a Result.
+fn num(v: &Value) -> f64 {
+    v.as_f64().unwrap_or(0.0)
+}
+
 fn unwrap_result(action: &str, r: &Value) -> Result<Value, String> {
     if r["ok"] != json!(true) {
         return Err(r["error"].as_str().unwrap_or("unknown error").to_string());
@@ -858,6 +871,7 @@ impl Server {
             })),
             "game_health" | "game_audio" | "crash_report" | "dump_game" | "perf_sample" | "save_game_code" => self.diag(name, a, progress),
             "send_input" => self.send_input(a, progress),
+            "aim" => self.aim(a, progress),
             "record" => self.record(a, progress),
             "screenshot" => self.screenshot(a),
             "profiler_read" => self.profiler_read(a, progress),
@@ -1671,6 +1685,186 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
             out_actions.push(Value::Object(y));
         }
         Ok((out_actions, format!(" (bindings: {})", mapped.join(", "))))
+    }
+
+    /// The `aim` tool: read the view, move the mouse, read again, until the view points at the
+    /// target; optionally get within reach first.
+    #[cfg(windows)]
+    fn aim(&mut self, a: &Value, progress: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
+        let client = a["client"].as_i64();
+        let window_s = a["window"].as_str().map(str::to_string);
+        let window = window_s.as_deref();
+        let tol = a["tolerance_deg"].as_f64().unwrap_or(0.5).max(0.1);
+        let reach = a["reach"].as_f64().unwrap_or(3.0);
+        let approach = a["approach"].as_str().unwrap_or("none");
+        if !matches!(approach, "none" | "teleport" | "walk") {
+            return Err(format!("approach must be none, teleport or walk, not \"{approach}\""));
+        }
+        if approach == "teleport" && self.dedicated.is_some() {
+            return Err("approach teleport moves the player from the game's server half, which a dedicated-server test does not have: use \"walk\"".into());
+        }
+        let ppd = a["px_per_degree"].as_f64().unwrap_or(8.73);
+        let mut scale = (ppd, ppd);
+        let mut moves: Vec<String> = Vec::new();
+        let mut notes: Vec<String> = Vec::new();
+        let mut info = self.aim_read(client, a, progress)?;
+
+        // Get within reach: aim for `want` metres from the eye.
+        let want = (reach - 0.8).max(0.5);
+        let ground_dist = |info: &Value| -> Option<f64> {
+            let dy = num(&info["target"][1]) - num(&info["eye"][1]);
+            (dy.abs() < want).then(|| (want * want - dy * dy).sqrt())
+        };
+        if approach != "none" && num(&info["dist"]) > reach - 0.3 {
+            match ground_dist(&info) {
+                None => notes.push(format!(
+                    "the target is {:.2} m above or below eye height: moving along the ground cannot bring it within reach",
+                    num(&info["target"][1]) - num(&info["eye"][1])
+                )),
+                Some(hd) if approach == "teleport" => {
+                    let (fx, fy, fz) = (num(&info["feet"][0]), num(&info["feet"][1]), num(&info["feet"][2]));
+                    let (tx, tz) = (num(&info["target"][0]), num(&info["target"][2]));
+                    let (mut dx, mut dz) = (tx - fx, tz - fz);
+                    let l = (dx * dx + dz * dz).sqrt().max(1e-6);
+                    dx /= l;
+                    dz /= l;
+                    let (nx, nz) = (tx - dx * hd, tz - dz * hd);
+                    let yaw = (-dx).atan2(-dz).to_degrees();
+                    let pid = info["player"].as_i64().unwrap_or(0);
+                    let code = format!(
+                        "SetPlayerVelocity(Vec(0, 0, 0), {pid}); SetPlayerTransform(Transform(Vec({nx}, {fy}, {nz}), QuatEuler(0, {yaw}, 0)), {pid}); return true"
+                    );
+                    let t = Timeouts { response: self.response, scene: self.response };
+                    let out = self.bridge.send(vec![make_cmd("run_lua", &json!({"code": code}), false)], &t, progress)?;
+                    unwrap_result("run_lua", &out.results[0])?;
+                    std::thread::sleep(Duration::from_millis(300));
+                    info = self.aim_read(client, a, progress)?;
+                    notes.push(format!("teleported the player to [{nx:.2}, {fy:.2}, {nz:.2}] (the view pitch is reset by that)"));
+                }
+                Some(_) => {
+                    let (fwd, _) = self.resolve_input_actions(&[json!({"action": "up"})], window, &a["client"], progress)?;
+                    let fwd = fwd.into_iter().next().ok_or("no forward binding")?;
+                    let mut speed = 7.0;
+                    for _ in 0..8 {
+                        self.aim_turn(client, a, window, &mut info, &mut scale, tol.max(1.0), true, &mut moves, progress)?;
+                        let Some(hd) = ground_dist(&info) else { break };
+                        let need = num(&info["hdist"]) - hd;
+                        if need <= 0.15 {
+                            break;
+                        }
+                        let hold = ((need / speed) * 1000.0).clamp(80.0, 4000.0);
+                        let mut step = fwd.clone();
+                        step["hold_ms"] = json!(hold.round() as u64);
+                        let f0 = info["feet"].clone();
+                        input::send(&[step], window, false)?;
+                        moves.push(format!("forward {} ms", hold.round()));
+                        std::thread::sleep(Duration::from_millis(300));
+                        info = self.aim_read(client, a, progress)?;
+                        let moved = ((num(&info["feet"][0]) - num(&f0[0])).powi(2) + (num(&info["feet"][2]) - num(&f0[2])).powi(2)).sqrt();
+                        if moved < 0.05 {
+                            notes.push("walking forward made no progress: something is in the way".into());
+                            break;
+                        }
+                        speed = (moved / (hold / 1000.0)).max(1.0) * 1.15;
+                    }
+                }
+            }
+        }
+
+        let aimed = self.aim_turn(client, a, window, &mut info, &mut scale, tol, false, &mut moves, progress)?;
+        if a["restore_focus"].as_bool().unwrap_or(true) && !moves.is_empty() {
+            let _ = input::send(&[json!({"wait_ms": 0})], window, true);
+        }
+
+        let wrap = |d: f64| (d + 540.0).rem_euclid(360.0) - 180.0;
+        let dist = num(&info["dist"]);
+        let tb = info["target_body"].as_i64().filter(|&b| b != 0);
+        let pick_body = info["pick_body"].as_i64().filter(|&b| b != 0);
+        let line = &info["line"];
+        let blocker = if line.is_object() {
+            let hit_body = line["body"].as_i64();
+            let other = match tb {
+                Some(b) => hit_body != Some(b),
+                None => num(&line["dist"]) < dist - 0.1,
+            };
+            other.then(|| json!({"shape": line["shape"], "body": line["body"], "dist": line["dist"]}))
+        } else {
+            None
+        };
+        let report = json!({
+            "aimed": aimed,
+            "error_deg": {"yaw": wrap(num(&info["want_yaw"]) - num(&info["yaw"])), "pitch": num(&info["want_pitch"]) - num(&info["pitch"])},
+            "eye_distance": dist,
+            "within_reach": dist <= reach,
+            "reach": reach,
+            "pick": {"shape": info["pick_shape"], "body": info["pick_body"], "is_target": tb.is_some() && pick_body == tb},
+            "view_ray": info["ray"],
+            "blocked_by": blocker,
+            "target": info["target"], "target_body": info["target_body"],
+            "eye": info["eye"], "feet": info["feet"], "player": info["player"],
+            "moves": moves,
+            "px_per_degree": [scale.0, scale.1],
+            "notes": notes,
+        });
+        Ok(text(pretty(&report)))
+    }
+
+    #[cfg(windows)]
+    fn aim_read(&mut self, client: Option<i64>, a: &Value, progress: &mut dyn FnMut(&str)) -> Result<Value, String> {
+        let side = if client.is_some() { "remote" } else { "client" };
+        let args = json!({"side": side, "client": client, "target": a["target"], "point": a["point"]});
+        let t = Timeouts { response: self.response, scene: self.response };
+        let out = self.bridge.send(vec![make_cmd("aim_info", &args, false)], &t, progress)?;
+        unwrap_result("aim_info", &out.results[0])
+    }
+
+    /// Move the mouse until yaw (and pitch unless `yaw_only`) are within `tol` degrees of the
+    /// target's direction, correcting the pixels-per-degree `scale` (and its sign) from each move.
+    #[cfg(windows)]
+    #[allow(clippy::too_many_arguments)]
+    fn aim_turn(
+        &mut self,
+        client: Option<i64>,
+        a: &Value,
+        window: Option<&str>,
+        info: &mut Value,
+        scale: &mut (f64, f64),
+        tol: f64,
+        yaw_only: bool,
+        moves: &mut Vec<String>,
+        progress: &mut dyn FnMut(&str),
+    ) -> Result<bool, String> {
+        let wrap = |d: f64| (d + 540.0).rem_euclid(360.0) - 180.0;
+        for _ in 0..10 {
+            let dyaw = wrap(num(&info["want_yaw"]) - num(&info["yaw"]));
+            let dpitch = if yaw_only { 0.0 } else { num(&info["want_pitch"]) - num(&info["pitch"]) };
+            if dyaw.abs() <= tol && dpitch.abs() <= tol {
+                return Ok(true);
+            }
+            let dx = (-dyaw * scale.0).round() as i64;
+            let dy = (-dpitch * scale.1).round() as i64;
+            if dx == 0 && dy == 0 {
+                return Ok(false);
+            }
+            input::send(&[json!({"move": [dx, dy]})], window, false)?;
+            moves.push(format!("move {dx},{dy}"));
+            let (y0, p0) = (num(&info["yaw"]), num(&info["pitch"]));
+            *info = self.aim_read(client, a, progress)?;
+            let oy = wrap(num(&info["yaw"]) - y0);
+            let op = num(&info["pitch"]) - p0;
+            if dx.abs() >= 10 && oy.abs() > 0.3 {
+                scale.0 = (-(dx as f64) / oy).clamp(-50.0, 50.0);
+            }
+            if dy.abs() >= 10 && op.abs() > 0.3 && num(&info["want_pitch"]).abs() < 80.0 {
+                scale.1 = (-(dy as f64) / op).clamp(-50.0, 50.0);
+            }
+        }
+        Ok(false)
+    }
+
+    #[cfg(not(windows))]
+    fn aim(&mut self, _a: &Value, _p: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
+        Err("aim is only available on Windows".into())
     }
 
     #[cfg(not(windows))]

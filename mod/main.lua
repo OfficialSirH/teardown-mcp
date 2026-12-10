@@ -510,6 +510,63 @@ function A.look_at(a)
 	return { feet = feet, target = t }
 end
 
+-- For the server's `aim` tool: where the local player looks, where the target is from the
+-- camera, and what the pick and a ray hit. Client side (or remote: a joined client's game).
+-- yaw = atan2(-f.x, -f.z) in degrees (0 = facing -z, 90 = facing -x), pitch = asin(f.y).
+local function yawPitch(d)
+	d = VecNormalize(d)
+	return math.deg(math.atan2(-d[1], -d[3])), math.deg(math.asin(math.max(-1, math.min(1, d[2]))))
+end
+
+local function rayHit(origin, dir, dist)
+	try(QueryRejectBody, try(GetToolBody))
+	local hit, d, _, shape = QueryRaycast(origin, dir, dist)
+	if not hit then return nil end
+	return { dist = d, shape = shape, body = try(GetShapeBody, shape) }
+end
+
+function A.aim_info(a, side)
+	if side == "server" or side == "draw" then error("aim_info runs on side client (or remote)", 0) end
+	local p = try(GetLocalPlayer) or 0
+	local cam = GetPlayerCameraTransform(p)
+	local r = { player = p, eye = cam.pos, feet = GetPlayerTransform(p).pos }
+	r.yaw, r.pitch = yawPitch(TransformToParentVec(cam, Vec(0, 0, -1)))
+	local t, body = a.target, nil
+	if type(t) == "number" then
+		if not IsHandleValid(t) then error("entity " .. t .. " does not exist", 0) end
+		local ty = GetEntityType(t)
+		if ty == "vehicle" then t, ty = GetVehicleBody(t), "body" end
+		if ty == "body" or ty == "shape" then
+			local tr = ty == "body" and GetBodyTransform(t) or GetShapeWorldTransform(t)
+			if a.point then
+				r.target = TransformToParentPoint(tr, vec(a.point))
+			else
+				local lo, hi
+				if ty == "body" then lo, hi = GetBodyBounds(t) else lo, hi = GetShapeBounds(t) end
+				r.target = VecLerp(lo, hi, 0.5)
+			end
+			body = ty == "body" and t or GetShapeBody(t)
+		else
+			local tr = entityPos(t, ty)
+			if not tr then error("cannot take a position from a " .. tostring(ty) .. " (" .. t .. ")", 0) end
+			r.target = a.point and TransformToParentPoint(tr, vec(a.point)) or tr.pos
+		end
+	else
+		r.target = vec(t or {})
+	end
+	r.target_body = body
+	local d = VecSub(r.target, cam.pos)
+	r.dist = VecLength(d)
+	r.hdist = VecLength(Vec(d[1], 0, d[3]))
+	r.want_yaw, r.want_pitch = yawPitch(d)
+	r.pick_shape = try(GetPlayerPickShape, p)
+	r.pick_body = try(GetPlayerPickBody, p)
+	r.ray = rayHit(cam.pos, TransformToParentVec(cam, Vec(0, 0, -1)), 10)
+	-- What a straight line from the eye to the target meets first (a blocker, or the target).
+	r.line = rayHit(cam.pos, VecNormalize(d), r.dist + 0.5)
+	return r
+end
+
 function A.debug_print(a)
 	DebugPrint(tostring(a.text))
 end

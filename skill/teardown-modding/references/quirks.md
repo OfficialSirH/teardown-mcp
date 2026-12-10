@@ -1291,6 +1291,24 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   `SetPlayerTransformWithPitch(t)` (the second argument is now a player id);
   `Shoot(origin, dir, [type], [strength], [maxDist], [playerId])`; `QueryShot(...)` returns
   `hit, dist, shape, playerId, damageFactor, normal`.
+- **Grab and tools reach 3 m from the eye** (dedicated-server project, 2026-12-10, 2.3.0,
+  dedicated-server test client, view turned by mouse input): `GetPlayerPickShape` was the
+  target at 2.985 m from the camera and empty at 3.025 m; tools used on targets 3.15, 3.27
+  and 3.39 m away did nothing, with no message. The eye was 1.70 m above
+  `GetPlayerTransform().pos`. Anything nearer on the line of sight takes the pick instead (a
+  cabinet edge in front of the target did).
+- **`SetPlayerTransform` resets the view pitch to 0** (2026-12-10, 2.3.0, multiplayer test
+  host: a view aimed 12.5 degrees down was level after a teleport with `SetPlayerTransform`
+  from the server half; the dedicated-server project saw the same). Turn the view again after
+  moving a player, or use `SetPlayerTransformWithPitch`.
+- **One mouse pixel turns the view by 0.002 rad (0.1146 degrees)** at the default
+  sensitivity, in both yaw and pitch (2026-12-10, 2.3.0, multiplayer test host and joined
+  client: relative mouse moves from `send_input`, the camera read back with
+  `GetPlayerCameraTransform`; 8.7266 pixels a degree for moves of 56 to 1548 pixels). Moving
+  the mouse right or down turns right or down.
+- **A dynamic body spawned at floor height can stick in the floor** (dedicated-server project,
+  2026-12-10, 2.3.0): spawned about 1 m higher, it fell and lay free. Not verified in other
+  levels.
 
 ## 7. Lua sandbox and files
 

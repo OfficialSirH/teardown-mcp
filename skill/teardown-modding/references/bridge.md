@@ -36,6 +36,7 @@ Player ids map to windows only for clients this MCP server process started (`mp_
 | `registry_get` / `registry_set` / `registry_clear` | Read a key with its children (`depth`), write (`type`, `sync`), delete |
 | `player_get` / `player_set` | Transform, camera, velocity, health, vehicle, tool, and for the game's local player `local_state` (the engine's `game.player.*`: `canusetool`, `cangrab`, `caninteract`, `grabbing`, `disableinput`, `usevehicle`, ...); teleport / velocity / health |
 | `look_at` | Teleport a player next to a `target` (position or entity handle) facing it, offset `from` (default `[-5, 2, 5]`). Use before `screenshot`. Server side |
+| `aim` | Turns a player's real view at a `target` (entity handle: a body's or shape's bounds' centre, or `point` in its own coordinates; or a world position) with mouse moves, reading the view back until it is within `tolerance_deg` (default 0.5). Reports `eye_distance`, `within_reach` (3 m), `pick` (`is_target`), `view_ray` (what the centre of the view hits, 10 m), `blocked_by` (what a line from the eye to the target meets first, if not the target) and the moves sent. `approach`: `teleport` (server side, not in a dedicated-server test) or `walk` (holds the forward key) to about 2.2 m first. `client` for a test client. Takes focus like `send_input` |
 | `send_input` | Real key presses, clicks, drags and mouse movement in the game window: play as a player would. Takes window focus while it runs |
 | `record` | Samples Lua expressions over time, per side: `exprs: {"server": [...], "client": [...], "remote": [...]}`, `seconds` (default 5), `interval` (default 0: every tick). Each game evaluates them in its own tick callback, so the rate is that game's tick rate (about 41 samples a second on each side with three test windows on one laptop, 2026-12-09), not the bridge's 0.1 s polling. `remote` records every test client this server started (or `clients: [ids]`). `input` (send_input actions, `input_window`) runs once recording has started. Writes one JSON-lines file (header, then `{side, client, t, tick, v}` per sample; default `%LOCALAPPDATA%/Teardown/mcp_records/`) and returns per expression the first / last value, min / max for numbers and the errors. `t` is that game's time since its recorder started: sides start up to a few hundred ms apart |
 | `find_entities` | By `tag` and/or `type` (body, shape, vehicle, light, location, joint, trigger, screen) |
@@ -143,6 +144,22 @@ send_input { "actions": [
 
 Tested 2026-12-10 against a dedicated-server test client: the host saw the right press, the left
 press 1.1 s later and its release 0.4 s after that, and threw the plank.
+
+Since everything is let go at the end of a call, grabbing, turning the view and throwing go in
+one call. Aim first with `aim`, which also says whether the target is within reach and what
+the pick is on (grab and tools reach 3 m from the eye; something in front of the target takes
+the pick):
+
+```
+aim { "target": 67, "approach": "teleport", "restore_focus": false }
+  -> "aimed": true, "eye_distance": 2.2, "within_reach": true, "pick": {"body": 67, "is_target": true}
+send_input { "actions": [ { "down": "right" }, { "wait_ms": 800 }, { "move": [0, -200] }, ... ] }
+```
+
+`aim` tested 2026-12-10 in the multiplayer test: the host's player 6.5 m from a cube aimed in
+one move (0.09 degrees off, `within_reach` false), teleported and aimed (pick on the cube); the
+joined client's player turned, walked 0.66 s and aimed (pick on the cube), then aimed at an
+offset `point` to 0.04 degrees.
 
 - `x`, `y` are fractions of the window: take a `screenshot`, read the pixel position of the
   control, divide by the image's width and height. That was accurate enough to hit 70-pixel

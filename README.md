@@ -60,7 +60,7 @@ Environment variables: `TEARDOWN_DIR` (game folder), `TEARDOWN_MCP_MOD_DIR`, `TE
 ## Tools
 
 `ping`, `bridge_status`, `run_lua`, `call_api`, `reload_scene`, `start_level`, `game_command`,
-`batch`, `registry_get`, `registry_set`, `registry_clear`, `player_get`, `player_set`, `look_at`,
+`batch`, `registry_get`, `registry_set`, `registry_clear`, `player_get`, `player_set`, `look_at`, `aim`,
 `spawn`,
 `delete_entities`, `find_entities`, `describe_entity`, `raycast`, `debug_print`, `screenshot`,
 `read_log`, `script_errors`, `check_mod`, `send_input`, `mp_test_start`, `mp_test_stop`, `mp_test_join`, `wait_for_players`,
