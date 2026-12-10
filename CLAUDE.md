@@ -18,8 +18,8 @@ facts, `references/bridge.md` for the tools.
 | `server/src/shot.rs` | Window screenshot (raw Win32 FFI) |
 | `server/src/diag.rs` | Diagnostics from outside the game: process health, exit codes, crash reports, thread stacks and minidumps (dbghelp), GPU via nvidia-smi |
 | `server/src/errors.rs` | What the logs say went wrong since a reload (`script_errors`, and the list `reload_scene` / `mp_test_start` / `mp_test_join` add): scans the log files, finds cut script paths, gets call chains from `tools/check_mod.py`; runs that script for `check_mod` (`TEARDOWN_MCP_TOOLS`, `TEARDOWN_PYTHON`) |
-| `server/src/exe_names.rs` | Function starts from a teardown.exe's .pdata; names from the table for exactly that build |
-| `server/names/*.tsv`, `server/src/name_tables.rs` | Per-build function name tables and their generated index (`tools/port_names.py`) |
+| `server/src/exe_names.rs` | Function starts from a teardown.exe's .pdata (chunks followed to their function); names from the table for exactly that build, leaf functions included |
+| `server/names/*.tsv`, `server/src/name_tables.rs` | Per-build function name tables (rva, name, how ported, method tag: note; README "Function names") and their generated index (`tools/port_names.py`) |
 | `tools/port_names.py` | Ports name tables to a new game build (README, "After a game update") |
 | `server/src/profiler.rs`, `server/src/profiler_glyphs.txt` | `profiler_read` / `profiler_ab`: reads the engine profiler panel from window captures by exact glyph matching; the glyph table is ASCII art, add a character there when the tool reports it in `unknown_glyphs` |
 | `server/src/audio.rs` | Mutes / unmutes game windows through Windows Core Audio (raw COM): per-program session mute, matched by exe name or pid; `hold` keeps test windows at the chosen state while they start |

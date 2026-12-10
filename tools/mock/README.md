@@ -47,12 +47,18 @@ for _, l in ipairs(s:traffic_report(30)) do print(l) end   -- calls and values p
 | Separate server and client halves; `Ui*` only in `client.draw` | yes |
 | A wrong-side call stops that half after its callback | yes, reported |
 | Registry per machine; only synced server writes reach joiners | yes; a joiner reading an unsynced key is reported |
+| Registry values are text (`GetBool` true only for "1", `SetFloat` 10 decimals); writing the same text again does nothing, sync flag included | yes |
+| Events are read in the frame after they were posted, and only then | yes |
+| Sound and loop handles per script half, from 1; the same path gives the same handle | yes (sprites: one list per machine) |
+| The query filter is used by one query and reset at the start of each callback; a missed ray returns `maxDist` | yes for `QueryRequire` "dynamic" / "static" and the `QueryReject*` lists; other layers are not modelled |
+| `Delete` on a vehicle's body deletes the vehicle, with everything below it | yes (an animator above a body: not modelled) |
+| `FindEntities("", true)` without a type finds nothing (a tag or a type works) | yes |
 | `shared`: server to clients, at the end of each frame | yes; client writes are reported; changed and resent values are counted |
 | `ServerCall` / `ClientCall` by name, plain values, no caller | yes, `latency` frames later (default 1) |
 | Server entities: same handle everywhere, clients cannot change them (except to draw them elsewhere, in `client.render`) | yes; a client's own are negative |
 | Includes: search order, run first, own chunk | yes |
 | API calls refused while the file loads | yes |
-| `GetTime` differs between machines; late joiners get synced keys and `shared` | yes |
+| `GetTime` per script half: a frame clock in `tick` / `render`, a tick-step clock in `update` / `postUpdate`; differs between machines; late joiners get synced keys and `shared` | yes (a host's halves start at 120, a joiner's at 0) |
 | A player function without an id on the server is the host | works so, and is reported |
 | Physics, destruction, rendering, sound | no: bodies stay where they are put; rays hit y = 0 and unscaled shape boxes |
 

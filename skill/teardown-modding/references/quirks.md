@@ -142,7 +142,8 @@ items are listed at the end. Re-measure after a game update: the probes are in
   the engine on a worker thread within minutes (access violations in teardown.exe).
 - `GetTimeStep()` is capped at 1/30 s on both halves (it read 33 ms while the game ran at
   4 FPS); `GetFps()` follows the real frame time (0.2 to 1 during multi-second freezes). A
-  script cannot time a freeze with `GetTimeStep`.
+  script cannot time a freeze with `GetTimeStep`. The cap is the main loop's: it clamps
+  the frame time to two tick steps (read in the code, 2026-12-10).
 - **Callbacks are plain table assignments** (`function server.tick() end` assigns
   `server.tick`), so a metatable `__newindex` on `server` / `client`, installed by an include
   before the callbacks are defined, can wrap every callback of a script (per-callback timing
@@ -206,6 +207,17 @@ items are listed at the end. Re-measure after a game update: the probes are in
   90 client scripts at 0.1 to 0.3 ms each took 11 to 12 ms of a frame in the profiler.
 - *Observed:* `GetTime()` differed between scripts in the same frame (a script spawned later
   read about 30 s less than the level's scripts), as if it counted from the script's start.
+  The engine's code (build 0x6b17ca5e, read 2026-12-10) agrees: each script half keeps its
+  own clocks from its own load. **It keeps two** (measured 2026-12-10, 2.3.0, multiplayer
+  test host, `playground/script/probeapiopen.lua`): in `tick` and `render`, `GetTime()` is
+  the sum of frame times; in `update` and `postUpdate` it is the sum of tick steps (multiples
+  of 1/60). In one frame `tick` read 2.59540, then `update` and `postUpdate` 2.60000, then
+  `render` 2.59540 again; the two differ by up to about one tick. `GetTimeStep()` is the
+  frame time in `tick` and `render` and 1/60 in `update` and `postUpdate`. The two halves of
+  one script, loaded together, read the same values. `client.draw` reads the frame clock and
+  the frame time, like `render` (measured the same day with `playground/script/probedraw.lua`:
+  in six frames `draw` read that frame's `tick` and `render` values). A quicksave stores both
+  clocks with the script (read in the code, not verified).
 - In `client.draw()` the non-UI API is callable as in `client.tick`.
 
 ## 2. Wrong-side calls
@@ -330,6 +342,26 @@ node names may contain only a to z, digits, `.`, `-` and `_`, and that `options`
 `savegame` are write-protected for mods except each mod's own `savegame.mod` (not measured
 here).
 
+**Writing the same value again does nothing, the sync flag included** (measured 2026-12-10,
+2.3.0, multiplayer test, playground; the engine's code, build 0x6b17ca5e, skips a write that
+leaves the stored text unchanged). On the host's server half, `SetString("level.x", "v")` and
+then `SetString("level.x", "v", true)` left the joined client without `level.x`, while a key
+written once with `true` arrived. Changing the value with `true` (to `"w"`) then reached the
+client. So the first write of a key that clients need must already pass `true`.
+
+**Values are stored as text** (measured the same day): `GetBool` is true only for the text "1",
+so `SetString("level.x", "true")` reads back as false. `SetFloat("level.x", 0.1)` stores
+"0.1000000015": the float printed with 10 decimals, with the trailing zeros cut.
+
+**`session.mod.x` is stored without the dot after the mod id** (measured the same day). The
+engine adds the mod's id to a mod's `savegame.mod.*` and `session.mod.*` keys, but for
+`session.mod` it cuts one character too many, so `session.mod.x` becomes `session.mod.<mod
+id>x`. The bridge's `SetInt("session.mod.mcpdot", 5)` read back 5 under the same name, but
+`ListKeys("session.mod.")` (the trailing dot names the mod's own `session.mod.<mod id>` node)
+listed only `mcpdot2`, which had been written as `session.mod..mcpdot2`. A mod reading its own
+keys by name notices nothing; listing them, or another mod or tool reading them, does. Two dots
+(`session.mod..x`) give the dotted name.
+
 *Observed:* a one-frame registry pulse set in one script's `update` can be missed by another
 script that reads the registry less often; such readers must latch the value.
 
@@ -415,6 +447,18 @@ client = player 2.
 Set with `SetBool(key, true)` from the host's client half; "per frame" means the game resets
 the key, so a script must set it every tick (a probe did: `playground/script/probeswitches.lua`).
 
+Why (read in the code of build 0x6b17ca5e, 2.3.0, 2026-12-10): at the start of every frame,
+before any script callback of that frame (and in every game state but the two loading ones),
+the engine writes about 50 `game.*` keys on each machine, never synced. It reads
+`game.disablepause` and `game.disablemap`, applies a true one for that frame and sets the key
+back to false. It also sets `game.player.hit`, `game.inputreplay.active`, `game.poser.active`
+and `game.disablemotionblur` to false, and rewrites among others `game.version`,
+`game.paused`, `game.cursor.enabled`, `game.state`, `game.thirdperson`,
+`game.network.active`, `game.levelid`, `game.levelpath`, `game.mapId`, `game.map.enabled`,
+`game.map.fade`, `game.brokenvoxels`, `game.player.character`, `game.input.curdevice` and
+every input binding (`game.input.<action>`, `.icon`). A script's write to one of these keys
+lasts until the next frame starts.
+
 | Key | Kind | Effect measured |
 |---|---|---|
 | `game.disablepause` | per frame | `esc` opened no pause menu (`game.paused` stayed false); without it, the menu opened |
@@ -423,6 +467,7 @@ the key, so a script must set it every tick (a probe did: `playground/script/pro
 | `hud.disable` | per frame | hides the same HUD parts, but the pause menu still showed |
 | `game.disableinteract` | stays set | **no effect in the multiplayer test**: with it set, `GetPlayerInteractShape` still returned an `interact`-tagged box, `game.player.caninteract` stayed 1 and the prompt showed (the game's `spawn.lua` has it commented out: "Not working in MP"). Single-player not checked |
 | `hud.aimdot` | | set to true by the game's HUD every frame |
+| `game.tool.<id>.ammo.max` | `SetInt` on the host | **sets every player's ammo of that tool to the value** (measured 2026-12-10, 2.3.0: writing 37 for `gun` set players 1 and 2 to 37). The engine's code treats `.ammo.max` like `.ammo` (`SetInt` on the host sets every player's ammo for both), so writing a maximum refills or empties everyone |
 | `level.unlimitedammo` | set by `sandbox.lua` | not what refills ammo: with it false (synced), a host's gun set to 10 rounds was back at 9999 after two shots, as with it true. While sandbox is on, `sandbox.lua`'s `server.tick` sets **every tool's ammo to 9999 for every player each tick** (and in multiplayer enables every tool); `level.unlimitedammo` only feeds `main.lua`'s "unlock all tools" |
 | `level.sandbox.disabled` | stays set | switches sandbox off **at runtime**: `sandbox.lua` checks it every server tick. Set (synced) in a running level: `level.sandbox` became false and a gun set to 10 rounds stayed at 10 |
 
@@ -460,6 +505,35 @@ Read by the dedicated-server project from `teardown_modtest.exe` (build 0x6afda6
 - The engine's own world sounds always register their volume (what `PlaySound`'s
   `registerVolume` does for a script's sound).
 
+### Fire (measured 2026-12-09, 2.3.0, multiplayer test host and joined client)
+
+Measured with read-only memory reads of both windows (the fire list, the particles), and read
+from the code of build 0x6b17ca5e.
+
+- Defaults: `game.fire.maxcount` 200, `game.fire.spread` 1. A fire lives 10 s (its age grows
+  1/60 a tick): a scorch mark at 3 s, a hole at 6 s (host only), new fires nearby from 5 to 7 s,
+  at most 2 per fire, on wood or plastic.
+- **`ParticleFlags(256)` puts fires out only for smoke particles:** call `ParticleType("smoke")`
+  first. Particles of the default type go to a particle system the fire code never reads, so
+  they do nothing (checked: 90 of them on a fire, no effect). With the smoke type, each tick a
+  particle lies within 0.4 m plus its radius of a fire, the fire ages 0.1 s more and stops
+  spreading; 20 particles of radius 0.3 put out a small cube's fires in about 0.6 s.
+- **Putting a fire out is per machine and nothing is sent:** particles from a server script
+  reach every client, so they act everywhere; particles from a client script act only on that
+  machine; the extinguisher tool sprays on every machine for the player using it (the host runs
+  a client player's tool too: same particle count, other places, up to 1.1 m apart on average),
+  so copies go out at different times (up to 3.5 s apart measured). A fire the host's own checks
+  remove early can keep burning on clients for its full life. New fires and holes do reach
+  clients.
+- **A fire goes out when its shape has no voxel within 0.5 m of it**, checked on each machine
+  for its own copy. A hole that leaves the nearest voxel at about 0.5 m can put out the host's
+  copy and not the client's (measured: 0.5000004 m did; the client's copy of the fire's point
+  is a few 1e-5 m off). A gameplay rule that depends on a fire being gone should ask the host.
+- **Fire damage is computed by the host only**, from the host's own fires, for every player:
+  `min(2 - d, 1) × 0.2` health a second, d the distance from the player's position + 0.8 m up
+  to the closest fire (0.2 a second within 1 m, nothing beyond 2 m; read, and 0.19 to 0.2
+  measured). A fire that only a client still has never hurts anyone.
+
 ### Engine events (`GetEventCount` / `GetEvent`)
 
 Measured 2026-11-21 (2.2.0, multiplayer test, MCP Playground) with a script that reads every
@@ -485,7 +559,15 @@ teardown.exe, next to each other): `playerhurt`, `playerhit`, `playerdied`, `exp
   carried attacker 2 (measured 2026-12-03, 2.2.0: `1, 1, 0.336, 2, ...`). The `explosion`
   event itself still has only position and size, so script-health enemies that work out their
   own damage do not learn who caused it (authoring.md section 18).
-- Every event is readable in the tick it happened in, by both halves of the host.
+- **An event can be read in the frame after it was posted, and only in that frame** (measured
+  2026-12-10, 2.3.0, multiplayer test host, `playground/script/probeeventframe.lua`). The
+  engine keeps two event buffers and swaps them once per frame, before the scripts run (its
+  code, build 0x6b17ca5e). The probe posted `PostEvent("mcpself", 1)` in its tick 138:
+  `GetEventCount` gave 0 right after, 1 in tick 139 and nothing in tick 140.
+  `ApplyPlayerDamage` followed at once by `GetEventCount("playerhurt")` gave 0, and the probe
+  saw that `playerhurt` in its next tick. Both halves of the host see every event (2026-11-21).
+  This corrects the earlier note, "readable in the tick it happened in". A script that does not
+  read events every frame misses some.
 - A `Shoot` bullet hitting a player gave `playerhurt` only: no `playerhit` or `projectilehit`.
   `playerhit`, `projectilehit`, `memberadded`, `memberremoved` and the network events were not
   triggered here.
@@ -536,6 +618,13 @@ teardown.exe, next to each other): `playerhurt`, `playerhit`, `playerdied`, `exp
   a joint nested under it read `FindJoints()` 1 (level: 459), `FindBodies("")` 2 (1136),
   `FindShapes("")` 2, `FindShapes("tag")` 2 of the level's 3. A global mod's script (the
   bridge) gets 0 from the same calls. Pass `true` as the last argument to search the level.
+- **`FindEntities("", true)` finds nothing.** A global search with neither a tag nor a type
+  should walk every type's list, but the engine stops after as many types as there are
+  entities of type 0 ("unknown"), and there are none (read in the code of build 0x6b17ca5e).
+  Measured 2026-12-10 (2.3.0, multiplayer test host, playground): `FindEntities("", true)`
+  returned 0 entities and `FindEntities("", true, "unknown")` 0, against 41 for `"body"`, 56
+  for `"shape"` and 15 for `"script"`. With a tag (`FindEntities("mcpmerge", true)`, 1) or a
+  type it works. To list everything, loop over the type names.
 - `Spawn(xml, transform)` accepts an XML string as well as a prefab path and returns every
   created handle (body, shapes, scripts).
 - `MakeHole` on empty air returns 0.
@@ -548,8 +637,46 @@ teardown.exe, next to each other): `playerhurt`, `playerhit`, `playerdied`, `exp
   shape; with `QueryCollisionMask(255 - 4)` before it, it did not (also together with
   `QueryRequire("physical")`). One call instead of a `QueryRejectBody` per corpse or prop
   before every ray. (`QueryRejectBodies(list)` takes a list, too.)
+- **A query filter lasts for one query, inside one callback** (measured 2026-12-10, 2.3.0,
+  multiplayer test host, `playground/script/probeapiopen.lua`): a ray down onto static
+  ground missed after `QueryRequire("dynamic")`, and the next ray, with no new call, hit. A
+  `QueryRequire("dynamic")` made at the end of `server.tick` did not apply to a ray in the
+  following `server.update`, nor one made in `update` to a ray in `postUpdate`. The engine
+  resets the filter after every query function and at the start of every callback (its code,
+  build 0x6b17ca5e). So call `QueryRequire` / `QueryReject*` right before each query. A
+  missed `QueryRaycast` returns `maxDist` as its distance.
 - `GetVehicleParams(v)` returned exactly `acceleration`, `antiroll`, `antispin`, `damping`,
   `difflock`, `friction`, `spring`, `steerassist`, `strength`, `topspeed` (2026-11-21).
+- **`GetVehicleDriverPos(v)` returns two vectors**, both in the vehicle's frame (the official
+  entry shows one): first the `player` location as placed, then the seat point the engine
+  finds below it when the vehicle is created (short rays down onto the vehicle's own shapes,
+  0.015 m or more towards the vehicle's +z). Measured 2026-12-09 (2.3.0, build 0x6b17ca5e,
+  multiplayer test on villagordon): on all 24 vehicles the first value equals the `player`
+  location and the second lies 0.3 to 0.9 m lower, on the seat. Use the second to put
+  something where the driver sits.
+- **`GetLocationTransform` does not follow the location's body** (measured 2026-12-10, 2.3.0,
+  build 0x6b17ca5e, multiplayer test host, the playground buggy spawned at y 0.5): the
+  `player` and `exit` locations in the buggy's body, and the `seat` location of its rig, kept
+  the world positions they had at the spawn after the buggy settled 0.43 m lower and after
+  `SetBodyTransform` moved it 3 m. `GetRigLocationWorldTransform(rig, "seat")` did follow
+  (the seated player sat on it to 0.1 mm). For a point on a moving body, convert the location
+  into the body's frame while the body is still where it was spawned or loaded, or use
+  `GetVehicleDriverPos` with `GetVehicleTransform` for the player point.
+- **Leaving a vehicle** (`SetPlayerVehicle(0, p)` or the interact key; measured 2026-12-10,
+  same test): the player goes to the vehicle's `exit` location when no shape lies within
+  0.3 m of it, else to the first free spot found beside the vehicle (its -x side first, then
+  +x, -z, +z, then above), then drops onto the ground below; its velocity becomes the
+  vehicle's with y = 0. Both cases matched the engine's rule (read from its code) to 1.5 mm.
+  Seated, the player stands exactly on the seat rig's `seat` location, the eye 1.7 m above
+  it. A driver's left key (A) makes `GetVehicleSteering` positive.
+- **`DriveVehicle` has to be called in every frame, from `server.tick`, not from
+  `server.update`** (measured 2026-12-10, 2.3.0, build 0x6b17ca5e, multiplayer test, a spawned
+  vehicle with a light: the engine start switches a vehicle's lights on and its stop off, and
+  `IsLightActive` reads that state). The engine of a vehicle without a driver runs only while a
+  frame has a `DriveVehicle` call; a frame without one stops it. Called only from a spawned
+  script's `server.update`, the engine was on in exactly the frames that had a physics step and
+  off in all the others (about half at that frame rate); each restart begins the 0.2 s start
+  hold again, so the vehicle hardly moves. Also called from `server.tick`, it stayed on.
 
 ### Tags the engine reads (measured 2026-11-21, 2.2.0, multiplayer test, MCP Playground)
 
@@ -694,7 +821,16 @@ Tested on host and joined client in the multiplayer test; none of these crashed:
 - deleting script entities spawned with a prefab (6 and 4 at once);
 - `Delete` on an invalid or already deleted handle.
 
-The one deletion that crashes is a script deleting its own entity (section 1).
+The one deletion that crashes is a script deleting its own entity (section 1). The engine
+frees the entity during the `Delete` call (its code, build 0x6b17ca5e), so a script that
+deletes its own entity is freed while it runs.
+
+Measured 2026-12-10 (2.3.0, multiplayer test host, `playground/script/probeapiopen.lua`):
+- **`Delete` on a vehicle's body deletes the whole vehicle**: after `Delete(GetVehicleBody(v))`
+  the vehicle handle was invalid in the same tick. The engine's code goes from a body up to
+  the vehicle it belongs to, or else to an animator above it, and deletes that.
+- After deleting one of two bodies a script had spawned, its own `FindBodies(tag)` returned 1
+  at once and in the next tick, and the deleted handle was invalid at once.
 
 ### Shape editing (measured 2026-11-20, 2.2.0, local multiplayer test, host and joined client)
 
@@ -1089,6 +1225,13 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   `LoadLoop` (seen by the skill-test session), with `data/snd/<name>` for bare names: check
   `read_log` with `contains: "Couldn't find sound"` or your mod's folder name
   after adding sounds.
+- **Sound and loop handles are numbered per script half, from 1** (measured 2026-12-10,
+  2.3.0, multiplayer test host, `playground/script/probeapiopen.lua`): in each half's `init`,
+  `LoadSound(a)`, `LoadSound(a)`, `LoadSound(b)`, `LoadLoop(c)`, `LoadSound(b)`, `LoadLoop(c)`
+  returned 1 1 2 3 2 3, the same in both halves. Loading a path again gives its old handle,
+  and sounds and loops share one numbering (the engine keeps one resource list per half). A
+  handle means nothing in another script or the other half. `PlaySound` returned 1 for a
+  loaded sound and 0 for the handle 999.
 - **Where asset functions look for a bare file name** (measured 2026-11-29, 2.2.0,
   multiplayer test host; a script in `<mod>/tmp_assets/` with `near.ogg` / `near.png` beside
   it, `rootonly.ogg` at the mod root):
@@ -1269,6 +1412,16 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   effect. At health 0 the player stays down until a script respawns them (no automatic
   respawn in a level without `sandbox.lua`). `RespawnPlayerAtTransform(t, p)` brought a downed
   player back there with full health and their tools; their flashlight was off again.
+- **The tool a respawn gives** (measured 2026-12-10, 2.3.0, multiplayer test host, with
+  `level.sandbox.disabled` set, since `sandbox.lua` enables every tool each tick in
+  multiplayer): with no spawn tool (`SetPlayerSpawnTool("", p)`), `RespawnPlayer(p)` gives
+  the first enabled **built-in** tool in the engine's own order: sledge, spraycan,
+  extinguisher, leafblower, blowtorch, plank, wire, shotgun, gun, rifle, pipebomb, bomb,
+  rocket, explosive, booster, turbo, steroid (read from the game's memory; not the
+  `ListKeys("game.tool")` order). With `gun` and `spraycan` enabled it gave `spraycan`, with
+  `gun` alone `gun`, already within the same call. A tool registered by a mod is never chosen:
+  with only mod tools enabled the player kept the tool they had. Mod tools sit in a list of
+  their own, in registration order; registering an id again moves it to the end.
 - **A custom tool whose engine ammo is 0 gets no `usetool` input.** Holding the mouse button
   with a `RegisterTool` gun in group 2 never made `InputDown("usetool", p)` true on the server;
   after `SetToolAmmo(id, 100, p)` it did. A tool in group 1 worked at ammo 0. Without
@@ -1280,6 +1433,13 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   in every `server.tick`.
 - `DisablePlayerInput(p)` plus `SetPlayerHidden(p)` in every `server.tick` freeze and hide a
   player; that player's own client can still read `InputDown` / `InputPressed`.
+- **`DisablePlayer(p)` lasts until the next rendered frame:** the engine clears it once per
+  frame (with two neighbouring player flags), after every player's frame update (where held
+  tools fire) and before the level scripts' `tick`. A disabled player is never hit by shots.
+  Call it in every `server.tick`. A call made only in `server.update` is lost in frames with no
+  physics step (above 60 frames a second), and the tools then fire at a player who is not
+  disabled. (Read in teardown_modtest.exe 0x6b17ca5e, 2026-12-09: the order of the calls in the
+  frame update. Not verified in a running game.)
 - Players in version 2 have a visible body, also in vehicle seats: version 1 tricks that faked
   a player model now show doubles.
 - `PauseMenuButton(title, true)` is the single primary mod button below "Main menu", shared by
@@ -1410,11 +1570,16 @@ compared with Lua versions over 200 to 1500 random cases):
 - `VecNormalize` of a zero vector, or of `nil`, returns (0, 0, 1), not (0, 0, 0).
 - A `nil` quaternion counts as all zeros: `QuatRotateVec(nil, Vec(0, 0, -50))` gave
   (0, 0, 50); `Transform(pos, nil)` rotates like the identity.
-- **Transform functions normalize the quaternion; `QuatRotateVec` does not.**
+- **`Transform()` normalizes the quaternion; `QuatRotateVec` does not.**
   `TransformToParentPoint(Transform(Vec(), q), v)` with a non-unit `q` matched "normalize, then
   rotate" to 3e-7. `QuatRotateVec({0.2, 0.4, 0.1, 2}, Vec(0, 0, -50))` returned (-82, 36, -351),
-  the unnormalized rotation-matrix form. Normalize hand-made quaternions (`QuatSlerp`, sums)
-  before `QuatRotateVec`.
+  the unnormalized rotation-matrix form. Read from the code (2026-12-10, `teardown_modtest.exe`
+  build 0x6b17ca5e; not measured): the normalizing in that measurement is `Transform()`'s own.
+  `TransformToParent*`, `TransformToLocal*` and `TransformCopy` use a hand-made
+  `{pos = ..., rot = q}` as it is, and a missing `rot` there counts as (0, 0, 0, 0), which turns
+  every vector into its negative, not the identity. `QuatSlerp`, `QuatRotateQuat` and the
+  `QuatDelta*` functions return normalized quaternions; sums and hand-made ones are not: normalize
+  them before rotating with them.
 - The engine computes in 32-bit floats. Lua (double) versions of `VecDist`, `DirLookAt`,
   `TransformToParentPoint` / `TransformToParentVec` with unit quaternions matched within float
   precision (axes 6e-7, points 6e-5 m at 200 m, angles 0.00025°). The axes of a unit
@@ -1854,6 +2019,13 @@ Longa level with gore NPCs; `profiler_read` / `profiler_ab`):
   builds with `tools/port_names.py`. Ported to 0x6afda5ed, the Nov 19 crash has the same chain
   as the Nov 17 ones (GameTick > SceneUpdate > PhysicsUpdate > ... > ShapeInterpTransform): the
   same crash, still there after the update.
+- With the larger tables of 2026-12-05 (README "Function names"; found by reading the saved
+  code, not at run time) the Nov 19 and Nov 20 stacks (0x6afda5ed) read: PhysicsUpdate >
+  VehiclesPhysicsUpdate > VehiclePhysicsUpdate > ShapeInterpTransform > TransformMul > QuatMul,
+  which faults reading the first quaternion. TransformMul and QuatMul are read from their code;
+  the two vehicle names are *guessed* (they sit among the Vehicle and Wheel methods, read the
+  vehicle properties `passive` and `customhealth`, and are called once per physics update). So
+  the shape whose transform was freed was being moved by a vehicle's update.
 - `teardown_modtest.exe` (the multiplayer test) is a separate build of its own (0x6afda615 next
   to teardown.exe's 0x6afda5ed) and has its own table.
 - *Observed* in a large mod port, single-player and multiplayer: the same class of crash,
@@ -1951,6 +2123,17 @@ its own account. Facts it relies on that matter for mod work:
   `data/level/data/level/hub.xml`: the file name alone is probably the right form.
 - teardown.exe's code is encrypted on disk (SteamStub) and decrypted at start.
 - A normal exit saves mod lists and options; killing the process does not.
+
+- **A debugger cannot be attached to the multiplayer test exe; reading its memory from outside works**
+  (measured 2026-12-08, 2.2.0, `teardown_modtest.exe` build 6afda615, host window, twice). After
+  `DebugActiveProcess` and one hardware execution breakpoint set in every thread's debug registers
+  (nothing written into the process), the game was gone 0.2 s later with exit code `0x80000004`
+  (single step); no exception event reached the debugger. That fits threads hidden from debuggers,
+  not verified which mechanism. Not worked around. `OpenProcess` with read access and
+  `ReadProcessMemory` are not blocked: polling a vehicle's objects 25,000 times a second for 10 s
+  left the game running, and a state that stays unchanged for 2 ms or more is a state between two
+  physics steps (a step's intermediate states last under 1 ms), which gives one consistent sample
+  per step without stopping the game.
 
 ## 12. Not verified
 

@@ -326,7 +326,7 @@ function Mock.session(opts)
 	s.reports, s.report_order = {}, {}
 	s.entities, s.next_handle, s.next_local = {}, 2, -1
 	s.players, s.order, s.next_id = {}, {}, 1
-	s.queue, s.events, s.explosions = {}, {}, {}
+	s.queue, s.events, s.events_next, s.explosions = {}, {}, {}, {}
 	s.traffic = { server_call = {}, client_call = {}, replicated = {}, synced = {}, shared_changed = 0, shared_resent = 0,
 		shared_keys = {} }
 	s.params = opts.params or {}
@@ -582,8 +582,27 @@ function Session:protected(half, what, fn, ...)
 	return ok
 end
 
+-- Each script half keeps two clocks (measured 2026-12-10, quirks.md section 1): tick adds the frame time to one and
+-- update the tick step to the other, also when the callback is missing; GetTime() in tick and render reads the first,
+-- in update and postUpdate the second. A host's halves start at 120 here, a joiner's at 0, as if the host had loaded
+-- first; in the game every half starts at 0 at its own load.
+local CLOCKED = { tick = true, update = true, postUpdate = true, render = true, draw = true }
+local function advance_clocks(half, name, step)
+	if not CLOCKED[name] then return end
+	step = type(step) == "number" and step or 0
+	if not half.tclock then
+		local base = half.machine and half.machine.host and 120 or 0
+		half.tclock, half.uclock = base, base
+	end
+	if name == "tick" then half.tclock = half.tclock + step half.time = half.tclock
+	elseif name == "update" then half.uclock = half.uclock + step half.time = half.uclock
+	elseif name == "postUpdate" then half.time = half.uclock
+	else half.time = half.tclock end
+	half.step = step
+end
 function Session:call(half, name, ...)
 	if half.dead or type(half.table) ~= "table" then return end
+	advance_clocks(half, name, (...))
 	if not half.cb[name] then
 		if half.table[name] ~= nil and not half.late then
 			half.late = true
@@ -598,6 +617,7 @@ function Session:call(half, name, ...)
 	end
 	self.now = { half = half, name = name }
 	half.callback = name
+	half.qfilter = nil
 	if name == "draw" then for k, f in pairs(half.ui) do half.env[k] = f end end
 	self:protected(half, half.side .. "." .. name, fn, ...)
 	if name == "draw" then for k in pairs(half.ui) do half.env[k] = nil end end
@@ -741,7 +761,7 @@ function Session:run(seconds)
 			self:call(c, "render", cdt)
 			self:call(c, "draw", cdt)
 		end
-		self.events, self.explosions = {}, {}
+		self.events, self.events_next, self.explosions = self.events_next, {}, {}
 		for _, p in pairs(self.players) do
 			p.pressed, p.released = {}, {}
 			for k in pairs(p.let_go or {}) do p.down[k] = nil p.released[k] = true end
@@ -784,23 +804,56 @@ end
 
 local function rkey(k) return tostring(k):lower() end
 local TYPES = { Int = 0, Float = 0, Bool = false, String = "" }
-local function convert(t, v)
-	if t == "Int" then return math.floor(tonumber(v) or 0) end
-	if t == "Float" then return tonumber(v) or 0 end
-	if t == "Bool" then return v == true or (type(v) == "number" and v ~= 0) or v == "1" or v == "true" end
+-- The registry stores text, as the engine does (quirks.md section 4, measured 2026-12-10):
+-- SetInt prints "%d", SetFloat the 32-bit float with 10 decimals and the trailing zeros cut,
+-- SetBool "1" / "0"; GetInt and GetFloat read a leading number (0 when there is none) and
+-- GetBool is true only for the text "1".
+local function f32(x)
+	if x == 0 or x ~= x or x == math.huge or x == -math.huge then return x end
+	local m, e = math.frexp(x)
+	m = m * 16777216
+	local r = math.floor(m + 0.5)
+	if r - m == 0.5 and r % 2 == 1 then r = r - 1 end
+	return math.ldexp(r, e - 24)
+end
+local function float_text(x)
+	local t = string.format("%.10f", f32(x))
+	if t:find("%.") then t = t:gsub("0+$", "") if t:sub(-1) == "." then t = t .. "0" end end
+	return t
+end
+local function to_text(t, v)
+	if t == "Int" then
+		local x = tonumber(v) or 0
+		return string.format("%d", x >= 0 and math.floor(x) or math.ceil(x))
+	end
+	if t == "Float" then return float_text(tonumber(v) or 0) end
+	if t == "Bool" then return (v == true or (type(v) == "number" and v ~= 0) or v == "1" or v == "true") and "1" or "0" end
 	if v == true then return "1" elseif v == false then return "0" end
 	return tostring(v)
+end
+local function leading_number(text, pattern)
+	local x = tonumber(text:match(pattern) or "")
+	if not x or x ~= x or x == math.huge or x == -math.huge then return 0 end
+	return x
+end
+local function from_text(t, text)
+	if t == "Bool" then return text == "1" end
+	if t == "Int" then return leading_number(text, "^%s*([-+]?%d+)") end
+	if t == "Float" then return f32(leading_number(text, "^%s*([-+]?%d*%.?%d+[eE]?[-+]?%d*)")) end
+	return text
 end
 for t, default in pairs(TYPES) do
 	IMPL["Set" .. t] = function(half, key, value, sync)
 		local s, k = half.session, rkey(key)
-		local sync_on = sync and true or false
-		local host = half.machine.host
+		local text = to_text(t, value)
 		local old = half.machine.reg[k]
-		half.machine.reg[k] = { v = value, t = t, synced = sync_on, side = half.side, where = not sync_on and where(s) or nil }
-		if sync_on and host and (not old or old.v ~= value or not old.synced) then
+		-- A write that leaves the text unchanged does nothing, the sync flag included.
+		if old and old.v == text then return end
+		local sync_on = sync and true or false
+		half.machine.reg[k] = { v = text, t = t, synced = sync_on, side = half.side, where = not sync_on and where(s) or nil }
+		if sync_on and half.machine.host then
 			s.traffic.synced[k] = (s.traffic.synced[k] or 0) + 1
-			for _, m in ipairs(s.machines) do if not m.host then m.reg[k] = { v = value, t = t, synced = true, side = half.side } end end
+			for _, m in ipairs(s.machines) do if not m.host then m.reg[k] = { v = text, t = t, synced = true, side = half.side } end end
 		end
 	end
 	IMPL["Get" .. t] = function(half, key)
@@ -816,7 +869,7 @@ for t, default in pairs(TYPES) do
 			end
 			return default
 		end
-		return convert(t, w.v)
+		return from_text(t, w.v)
 	end
 end
 function IMPL.HasKey(half, key)
@@ -884,8 +937,8 @@ end
 
 -- ---------------------------------------------------------------- API: time, random, files
 
-function IMPL.GetTime(half) return half.machine.clock end
-function IMPL.GetTimeStep(half) return math.min(1 / half.session.fps, 1 / 30) end
+function IMPL.GetTime(half) return half.time or (half.machine.host and 120 or 0) end
+function IMPL.GetTimeStep(half) return half.step or math.min(1 / half.session.fps, 1 / 30) end
 function IMPL.GetFps(half) return half.session.fps end
 function IMPL.GetVersion() return "2.2.0" end
 function IMPL.HasVersion() return true end
@@ -922,7 +975,17 @@ local function loader(half, path)
 	if not s.assets[path or ""] then s.assets_n = s.assets_n + 1 s.assets[path or ""] = s.assets_n end
 	return s.assets[path or ""]
 end
-IMPL.LoadSound, IMPL.LoadLoop, IMPL.LoadSprite = loader, loader, loader
+-- Sounds and loops: one list per script half, numbered from 1 in loading order; the same kind and path give the
+-- same handle, and sounds and loops share the numbering (measured 2026-12-10, quirks.md "Sounds").
+local function sound_loader(kind)
+	return function(half, path)
+		half.sounds = half.sounds or { n = 0 }
+		local key = kind .. "|" .. tostring(path or "")
+		if not half.sounds[key] then half.sounds.n = half.sounds.n + 1 half.sounds[key] = half.sounds.n end
+		return half.sounds[key]
+	end
+end
+IMPL.LoadSound, IMPL.LoadLoop, IMPL.LoadSprite = sound_loader("sound"), sound_loader("loop"), loader
 function IMPL.GetScriptId(half) return half.session.script_handle or 999999 end
 function IMPL.IsMultiplayer() return true end
 
@@ -982,8 +1045,10 @@ function IMPL.GetPlayerVelocity(half, p) local x = pl(half, p) return x and M.Ve
 function IMPL.SetPlayerVelocity(half, v, p) local x = pl(half, p) if x then x.vel = M.VecCopy(v) end end
 function IMPL.GetPlayerHealth(half, p) local x = pl(half, p) return x and x.health or 0 end
 function IMPL.SetPlayerHealth(half, h, p) local x = pl(half, p) if x then x.health = math.max(0, math.min(1, n(h))) end end
+-- Events go into the next frame's list: the engine swaps two buffers once a frame, so an event
+-- can be read in the frame after it was posted and only then (quirks.md, "Engine events").
 local function post(s, name, server_only, ...)
-	s.events[#s.events + 1] = { name = name, args = { ... }, nargs = select("#", ...), server_only = server_only }
+	s.events_next[#s.events_next + 1] = { name = name, args = { ... }, nargs = select("#", ...), server_only = server_only }
 end
 function IMPL.ApplyPlayerDamage(half, p, damage, cause, by)
 	local x = half.session.players[p]
@@ -1204,8 +1269,14 @@ for name, type_ in pairs({ Body = "body", Shape = "shape", Light = "light", Join
 	IMPL["Find" .. name] = function(half, tag) return all(half, tag)[1] or 0 end
 	IMPL["Find" .. (name == "Body" and "Bodies" or name .. "s")] = all
 end
-function IMPL.FindEntities(half, tag, _, type_)
+function IMPL.FindEntities(half, tag, global, type_)
 	local out = {}
+	-- A global search with neither tag nor type walks the per-type lists only up to the count of type 0 ("unknown"),
+	-- which no entity has, so it finds nothing (measured 2026-12-10, quirks.md section 5).
+	if global and (tag == nil or tag == "") and (type_ == nil or type_ == "" or string.lower(type_) == "unknown") then
+		return out
+	end
+	if type_ ~= nil then type_ = string.lower(type_) end
 	for h, e in pairs(half.session.entities) do
 		if not e.world and sees(half, e) and (type_ == nil or e.type == type_) and (tag == nil or tag == "" or e.tags[tag] ~= nil) then
 			out[#out + 1] = h
@@ -1228,9 +1299,27 @@ function IMPL.Delete(half, h)
 		s:report("delete-self", where(s), "a script deleting its own entity crashes the game", half)
 	end
 	if not e then return end
-	s.entities[h] = nil
-	for _, x in ipairs(e.shapes) do s.entities[x] = nil end
-	if e.body and e.body.shapes then
+	-- A body inside a vehicle deletes the vehicle (measured 2026-12-10; the engine climbs to an animator the same way,
+	-- not modelled here). The entity goes with everything below it, at once.
+	if e.type == "body" then
+		for vh, v in pairs(s.entities) do
+			if v.type == "vehicle" and v.body == e and sees(half, v) then e, h = v, vh break end
+		end
+	end
+	local gone = { [e] = true }
+	if e.type == "vehicle" and e.body then gone[e.body] = true end
+	local more = true
+	while more do
+		more = false
+		for _, x in pairs(s.entities) do
+			if not gone[x] and x.parent and gone[x.parent] then gone[x] = true more = true end
+		end
+	end
+	for x in pairs(gone) do
+		s.entities[x.handle] = nil
+		for _, sh in ipairs(x.shapes or {}) do s.entities[sh] = nil end
+	end
+	if e.type == "shape" and e.body and e.body.shapes then
 		for i, x in ipairs(e.body.shapes) do if x == h then table.remove(e.body.shapes, i) break end end
 	end
 end
@@ -1305,15 +1394,44 @@ function IMPL.IsPlayerDisabled() return false end
 function IMPL.GetPlayerOrientation() return M.Quat() end
 function IMPL.MakeHole(half, pos, r) return math.floor(n(r) * 100) end
 
+-- The query filter: one per script half, used by the next query and then reset; also reset at the start of every
+-- callback (measured 2026-12-10, quirks.md section 5). Modelled: QueryRequire "dynamic" / "static" and the reject lists.
+local function qfilter(half)
+	half.qfilter = half.qfilter or { require = {}, bodies = {}, shapes = {} }
+	return half.qfilter
+end
+function IMPL.QueryRequire(half, layers)
+	local f = qfilter(half)
+	for w in tostring(layers or ""):gmatch("%S+") do f.require[w] = true end
+end
+function IMPL.QueryRejectBody(half, h) qfilter(half).bodies[h] = true end
+function IMPL.QueryRejectShape(half, h) qfilter(half).shapes[h] = true end
+function IMPL.QueryRejectBodies(half, list)
+	for _, h in ipairs(type(list) == "table" and list or {}) do qfilter(half).bodies[h] = true end
+end
+function IMPL.QueryRejectShapes(half, list)
+	for _, h in ipairs(type(list) == "table" and list or {}) do qfilter(half).shapes[h] = true end
+end
+local function query_takes(half, shape, body, dynamic)
+	local f = half.qfilter
+	if not f then return true end
+	if f.shapes[shape] or f.bodies[body] then return false end
+	if f.require.dynamic and not dynamic then return false end
+	if f.require.static and dynamic then return false end
+	return true
+end
 -- a ray against the ground plane y = 0 and the boxes of shapes
 function IMPL.QueryRaycast(half, o, d, max)
 	local ox, oy, oz = v3(o)
 	local dx, dy, dz = v3(d)
 	max = type(max) == "number" and max or 100
 	local best, shape, normal = max, 0, { 0, 1, 0 }
-	if dy < -1e-9 and oy >= 0 and oy / -dy < best then best, shape = oy / -dy, half.session.ground or 0 end
+	if dy < -1e-9 and oy >= 0 and oy / -dy < best and query_takes(half, half.session.ground or 0, 1, false) then
+		best, shape = oy / -dy, half.session.ground or 0
+	end
 	for h, e in pairs(half.session.entities) do
-		if e.type == "shape" and sees(half, e) and e.scale == 1 then
+		if e.type == "shape" and sees(half, e) and e.scale == 1
+			and query_takes(half, h, e.body and e.body.handle or 0, e.body ~= nil and e.body.dynamic == true) then
 			local lo, hi = bounds(e)
 			local t0, t1, axis = 0, best, nil
 			local O, D = { ox, oy, oz }, { dx, dy, dz }
@@ -1335,11 +1453,13 @@ function IMPL.QueryRaycast(half, o, d, max)
 			end
 		end
 	end
-	if best >= max then return false, 0, M.Vec(), 0 end
+	half.qfilter = nil
+	if best >= max then return false, max, M.Vec(), 0 end
 	return true, best, normal, shape
 end
 local function in_box(type_)
 	return function(half, lo, hi)
+		half.qfilter = nil
 		local out = {}
 		for h, e in pairs(half.session.entities) do
 			if e.type == type_ and not e.world and sees(half, e) then
