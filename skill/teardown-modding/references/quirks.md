@@ -562,6 +562,13 @@ Read by the dedicated-server project from `teardown_modtest.exe` (build 0x6afda6
   "rocket")` fly at 20 m/s.
 - The engine's own world sounds always register their volume (what `PlaySound`'s
   `registerVolume` does for a script's sound).
+- **`GetLastSound()` shows which engine sounds reach a joined client** (measured 2026-12-10,
+  2.3.0, multiplayer test, `playground/script/probesound.lua` logging it every tick on each
+  machine): the flashlight click of either player and the break sound of a hole made by a server
+  script showed on both machines with the same volume (0.101 and 0.244), as the host sends them;
+  a metal box landing showed on both with different volumes (0.105 and 0.116), because each
+  machine makes its own impact sound from its own contact. The values are per machine and per
+  frame: a client script reacting to a loud noise near it sees the sounds its own machine played.
 
 ### Fire (measured 2026-12-09, 2.3.0, multiplayer test host and joined client)
 
