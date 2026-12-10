@@ -15,6 +15,8 @@
 --   plankn, plank<k>: "time shape angle" of each shape tagged plank in the frame it is first seen (angle of its z axis
 --     in the xz plane, degrees from +x toward +z)
 --   bombn, bomb<k>: "time first seen, time gone, speed when first seen, vx vy vz" of shapes tagged bomb
+--   with level.mcptool.ptrace set (set it synced to reach joined clients): pvn, pv<k> = "time vx vy vz x y z health"
+--     of this machine's own player each frame, at most 900 (on a joined client read them with side remote)
 -- Both halves: tooln, tool<k> = "time half tool" when player 1's tool changes (each half's own clock).
 -- Server half: expln, expl<k> = "time x y z size" of explosion events (its own clock); with level.mcptool.trace set,
 --   psn, ps<k> = "time walkingSpeed jumpSpeed" of player 1 each tick, at most 900.
@@ -49,6 +51,11 @@ function client.tick(dt)
 		local bs = FindShapes("booster", true)
 		local tv = #bs > 0 and GetTagValue(bs[1], "booster") or "-"
 		add("tr", string.format("%.3f %.4f %.4f %.4f %s", t, v[1], v[2], v[3], tv))
+	end
+	if GetBool("level.mcptool.ptrace") and GetInt("level.mcptool.pvn") < 900 then
+		local v, p = GetPlayerVelocity(), GetPlayerTransform().pos
+		add("pv", string.format("%.3f %.3f %.3f %.3f %.3f %.3f %.3f %.4f", t, v[1], v[2], v[3], p[1], p[2], p[3],
+			GetPlayerHealth()))
 	end
 	for i = 1, GetInt("level.mcptool.n") do
 		local s = GetInt("level.mcptool.shape" .. i)
