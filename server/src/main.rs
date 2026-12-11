@@ -267,6 +267,7 @@ fn tool_list() -> Value {
                    "clients": {"type": "array", "items": {"type": "integer"}, "description": "For remote expressions: the clients (player ids) to record (default every test client this server started)."},
                    "input": {"type": "array", "items": {"type": "object"}, "description": "send_input actions to run once the recording started (takes keyboard focus while they run)."},
                    "input_window": {"type": "string", "description": "Window for `input` (default as send_input; \"pid:N\" for one test client)."},
+                   "input_client": {"type": "integer", "description": "Player id of the test client whose window gets `input` (with several clients of a dedicated-server test: default the first)."},
                    "file": {"type": "string", "description": "Output file (default %LOCALAPPDATA%/Teardown/mcp_records/record-<time>.jsonl)."}}), &["exprs"]),
         tool("send_input", "Press keys and use the mouse in the game window, as a player would: for testing tools, vehicles driven by hand, and clickable UI. Brings the game window to the front for the duration (the user loses keyboard focus for that time) and sends nothing unless that window really has focus. Avoid esc unless you mean to open the pause menu: scripts stop while it is open.",
             json!({"actions": {"type": "array", "description": "Run in order. Each is one of: {\"key\": \"w\", \"hold_ms\": 500} (letters, digits, space, enter, esc, tab, shift, ctrl, alt, arrows, f1-f12; combos held together with +, e.g. \"shift+alt+f3\"); {\"click\": \"left\"|\"right\"|\"middle\", \"x\": 0.5, \"y\": 0.5, \"hold_ms\": 60} (x, y are fractions of the window, as in a screenshot; omit them to click where the cursor or crosshair is); {\"drag\": [x0, y0], \"to\": [x1, y1], \"hold_ms\": 300} (press at one window fraction, move, release at the other: sliders); {\"move\": [dx, dy]} (relative mouse movement in pixels: turns the camera; about 0.115 degrees per pixel at default sensitivity); {\"scroll\": 1}; {\"wait_ms\": 200}; {\"down\": \"right\"} and later {\"up\": \"right\"} (a mouse button left / right / middle, or a key or combo as in key, held down across the actions between, e.g. hold grab while clicking usetool or scrolling; anything still down is let go at the end of the call, so grab, view change and throw go in one call); {\"action\": \"interact\", \"hold_ms\": 60} (a game input action: the key or mouse button the player has bound to it is read from the game's registry, game.input.<action>; e.g. up, down, left, right, jump, crouch, interact, usetool, grab, flashlight, map, handbrake, vehicle_raise, vehicle_lower, vehicle_action, camera_view, pause; add \"press\": \"down\" or \"up\" to hold it as with down / up).", "items": {"type": "object"}},
@@ -595,8 +596,9 @@ impl Server {
                 None => format!("client:{id}"),
             };
             obj.entry("window").or_insert_with(|| json!(w));
-        } else if self.dedicated.is_some() && !obj.contains_key("window") && live.len() == 1 {
-            // A dedicated test has no "TD - Host": with one client, window tools mean its window.
+        } else if self.dedicated.is_some() && !obj.contains_key("window") && !live.is_empty() {
+            // A dedicated test has no "TD - Host": window tools mean a client's window, the first
+            // client's when there are several and none was named.
             obj.insert("window".into(), json!(format!("pid:{}", live[0].pid)));
             if let Some(p) = live[0].player {
                 obj.insert("client".into(), json!(p));
@@ -1239,6 +1241,9 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
                 let mut ia = json!({"actions": actions});
                 if let Some(w) = a["input_window"].as_str() {
                     ia["window"] = json!(w);
+                }
+                if let Some(c) = a["input_client"].as_i64() {
+                    ia["client"] = json!(c);
                 }
                 let ia = self.with_client(&ia);
                 input_note = match self.send_input(&ia, progress) {
