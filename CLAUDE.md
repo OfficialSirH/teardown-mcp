@@ -21,6 +21,7 @@ facts, `references/bridge.md` for the tools.
 | `server/src/exe_names.rs` | Function starts from a teardown.exe's .pdata (chunks followed to their function); names from the table for exactly that build, leaf functions included |
 | `server/names/*.tsv`, `server/src/name_tables.rs` | Per-build function name tables (rva, name, how ported, method tag: note; README "Function names") and their generated index (`tools/port_names.py`) |
 | `tools/port_names.py` | Ports name tables to a new game build (README, "After a game update") |
+| `tools/code_map.py` | Maps documents that cite the game's code ("mt2 0x…", table names) to functions and back (`code-map.md`); with `--new`, lists the sections a game update touched (README, "Documents written from the game's code") |
 | `server/src/profiler.rs`, `server/src/profiler_glyphs.txt` | `profiler_read` / `profiler_ab`: reads the engine profiler panel from window captures by exact glyph matching; the glyph table is ASCII art, add a character there when the tool reports it in `unknown_glyphs` |
 | `server/src/audio.rs` | Mutes / unmutes game windows through Windows Core Audio (raw COM): per-program session mute, matched by exe name or pid; `hold` keeps test windows at the chosen state while they start |
 | `server/src/input.rs` | Key presses, clicks, drags and mouse movement in the game window (`SendInput`) |

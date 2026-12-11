@@ -148,6 +148,18 @@ changed between the two exes, which the table comparison had counted as identica
 `client.tick` dt values) and process counters from outside; GPU figures come from `nvidia-smi`
 when it is installed.
 
+### Documents written from the game's code
+
+`tools/code_map.py --docs <folder> --write` reads a folder of Markdown documents that cite the game's code
+("mt2 0x194540", or a function name of the current table), resolves every citation to its function, and writes
+`code-map.md` there: per document section the functions it was read from, and per function the sections that
+cite it. After a game update, `--new <the new build's save_game_code copy>` carries those functions to the new
+build and writes `code-map-update-<stamp>.md`: the sections whose functions changed or were not found (read
+them again) and the new address of every unchanged one. Tried on the 0x6afda615 to 0x6b17ca5e update: of 604
+cited functions 311 were unchanged. The dedicated server's documents (`docs/code-map.md` in that project) are
+kept this way. It needs the builds' `save_game_code` copies and writes only addresses, table names and the
+documents' own headings.
+
 ### Function names
 
 Each table line is: RVA, name, how the name got to this build (`found`: named in this build;
