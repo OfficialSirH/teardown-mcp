@@ -2318,6 +2318,18 @@ Longa level with gore NPCs; `profiler_read` / `profiler_ab`):
 
 ## 11b. Crashes, hangs, performance (measured 2026-11-20, 2.2.0)
 
+- **A multiplayer test window that dies with 0xC0000005 leaves no address anywhere, and a debugger
+  attached to it does not see the fault** (measured 2026-12-12, 2.3.0 build 0x6b17ca5e, test client
+  under a dedicated host, 4 runs of which 2 died). Windows logs no Application Error or WER event for
+  it, writes nothing to `%LOCALAPPDATA%\CrashDumps`, and the game writes no crash report. A debugger
+  attached to the running window (attach only, listening) works, the window runs on as before, but
+  in a dying run it gets no exception event: every thread simply exits with the code. The window's
+  first thread, the one that becomes the game's main thread, has Windows' hide-from-debugger flag
+  set (read with `NtQueryInformationThread`, class 0x11; one thread of about 73), and exceptions on
+  such a thread are not reported to a debugger. So "the debugger saw nothing" points at the main
+  thread; the other threads (jobs, network) would have been reported. Clearing that flag is working
+  around the game's protection: do not. What is left is reading state from outside before the exit
+  (`dump_game`, memory reads) and reasoning from the code.
 - **The game writes its own crash report** to `%LOCALAPPDATA%\Teardown\crash\<date-time>_Steam_LOCAL-BUILD\`:
   `error.yaml` (JSON despite the name: `message`, `callstack_lua`, `version`, `memory` with
   registry size and entry count, video memory, audio, shadow volume and voxel memory by source
