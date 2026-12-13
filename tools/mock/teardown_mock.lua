@@ -1034,7 +1034,10 @@ function IMPL.GetPlayerPos(half, p) local x = pl(half, p) return x and M.VecCopy
 function IMPL.GetPlayerEyeTransform(half, p)
 	local x = pl(half, p)
 	if not x then return M.Transform() end
-	return M.Transform(M.VecAdd(x.pos, { 0, 1.7, 0 }), M.QuatRotateQuat(x.rot, M.QuatEuler(x.pitch, 0, 0)))
+	-- Standing eye 1.7 m over the feet; health exactly 0 halves it (PlayerPostStepUpdate, read 2026-12-13).
+	-- Not modelled: crouch blend (0.85 m crouched), ceiling cast, the y smoothing.
+	local h = (x.health == 0) and 0.85 or 1.7
+	return M.Transform(M.VecAdd(x.pos, { 0, h, 0 }), M.QuatRotateQuat(x.rot, M.QuatEuler(x.pitch, 0, 0)))
 end
 IMPL.GetPlayerCameraTransform = IMPL.GetPlayerEyeTransform
 IMPL.GetPlayerTransformWithPitch = IMPL.GetPlayerEyeTransform
