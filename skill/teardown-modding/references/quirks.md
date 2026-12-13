@@ -1526,6 +1526,16 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
 - A bone body's transform is the bone's (`GetBodyTransform` equals `GetBoneWorldTransform`
   pos); the `<vox>` inside is placed relative to it as for any body (section 5, "Materials and
   .vox files").
+- **Bodies below an animator are static until `MakeRagdoll`, `dynamic="true"` or not**
+  (measured 2026-12-13, 2.3.0 build 0x6b17ca5e, multiplayer test host, by the dedicated-server
+  session: two `<body dynamic="true">` boxes below an animator had `IsBodyDynamic` false right
+  after the `Spawn` and never fell; the same pair without the animator fell). Why, read in the
+  game's code and not measured further: every `<vox>` below an animator becomes an animator part
+  (unless tagged `noproxyshape` and not `bone`), the animator's setup takes away a part's
+  collision, and a body whose shapes have no collision has no mass, which makes it static. So a
+  loose object meant to fall inside a character's prefab needs a shape that keeps its collision
+  (a `<vox tags="noproxyshape">` or a `<voxbox>` [not measured]), or to be spawned outside the
+  animator. Bodies tagged `bone` are static in any case. The mock models this.
 
 ### Sounds (measured 2026-11-28, 2.2.0, multiplayer test host)
 
