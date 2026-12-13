@@ -955,6 +955,13 @@ Measured 2026-12-10 (2.3.0, multiplayer test host, `playground/script/probeapiop
   `"material"` on a plain wood voxbox worked. Such voxels read material `none`, colour 0 and
   their index from `GetShapeMaterialAtIndex`. Draw with indices the shape's palette holds, or
   leave the mode out. `"geometry"` on them was not tried.
+  Why (read in the game's code 2026-12-13, test exe build 0x6b17ca5e; not measured): the
+  `"material"` selection compares only the material of each candidate cell's palette entry
+  with the start voxel's. It never checks that the cell is filled or inside the shape, and a
+  cell outside reads as index 0, the empty one. When the start voxel's material is `none`,
+  like index 0's, every empty cell and every cell outside the shape is selected, so the fill
+  spreads outward without end (and each new cell is checked against all taken ones).
+  `"geometry"` and no mode both need a filled cell, so they stop at the shape.
 - `MergeShape` on one of two touching boxes of a body returned the other shape's handle, as the
   official text says; without a neighbour, its own (same source). Go on with the returned handle.
 - `AddSnow` (undocumented) returned false in every try (same source: rain 0, box top, ground, local,
