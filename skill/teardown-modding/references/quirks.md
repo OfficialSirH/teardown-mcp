@@ -963,6 +963,18 @@ Measured 2026-12-10 (2.3.0, multiplayer test host, `playground/script/probeapiop
   `_flux=1` glowed in the dark (it lit nothing around it, as the official guide says). A glass
   entry (index 1-8) was see-through only with MATL `_type=_glass` (`_trans` 0.5 and 1.0 both
   clear); the same colour with palette alpha 128 and no MATL was opaque.
+- **`GetShapeMaterialAtIndex` / `GetShapeMaterialAtPosition` return the voxel's palette
+  entry: material, r, g, b, a, and the palette index** (measured 2026-12-13, 2.3.0,
+  multiplayer test host on Villa Gordon, a probe by the voxel-colours session; tdserver
+  18b544d answers the same). A `<voxbox material="wood" color="0.5 0.25 0.75">` reads
+  `wood, 0.5, 0.25, 0.75, 1, 1` for every voxel (its single entry is index 1); a voxbox with
+  no material reads `none, 1, 1, 1, 1, 1`; an empty voxel reads `"", 0, 0, 0, 0, 0`. A
+  `.vox` file's palette **alpha is ignored** (an entry with alpha 128 read a = 1.0); a MATL
+  glass entry reads a = 0.5. `color` on a `<vox>` **multiplies** the file's colours
+  (`color="0.5 1 1"` halved r: 0.471 read 0.235, g and b unchanged), the material and index
+  stay. `CopyShapePalette(from, to)` keeps `to`'s indices and gives them `from`'s entries (a
+  plain voxbox, index 1, then read as `from`'s index-1 glass entry). Moving a shape with
+  `SetShapeBody` and cutting it with `MakeHole` keep the colours of what is left.
 - "unphysical" voxels (225-240) render normally and `GetShapeMaterial` reports them as
   `unphysical`. Whether a player can walk through them was not tested.
 - `MakeHole(pos, r0, r1, r2)`: r1 ≤ r0 and r2 ≤ r1, as documented; a soft radius of 0 with a
@@ -1057,6 +1069,13 @@ Probe: `playground/voxscript/probe.lua`, placed twice in the playground's `main.
   reads"); both report `IsBodyBroken` true. It appears on the next physics
   step, not within the call that cut it. Same handle on joined clients, and a server `Delete`
   removes it there too.
+- **A static shape cut in two keeps its older part; the other part leaves as a new dynamic
+  body** (measured 2026-12-13, 2.3.0, multiplayer test host, Villa Gordon): a 20 × 1 × 1 wood
+  `<voxbox>` spawned with `allowStatic` (onto the world body, or in a static `<body>` of its
+  own) and cut at voxel 10 by `MakeHole(pos, 0.15, 0.15, 0.15)` kept 9 voxels on its static
+  body; the other 8 became a new shape (the next handle) on a new dynamic body (the handle
+  after it), valid for `IsHandleValid` / `GetEntityType` the next frame. Shapes spawned onto
+  the world body nearby (2 m away, not touching) kept all their voxels and stayed static.
 - Shapes split when they break. The engine tries to keep the largest piece as the original
   shape (same handle) and makes the smaller pieces new shapes, with no guarantee; it removes
   small shapes and bodies by itself to save resources. Shapes and bodies that existed when the
