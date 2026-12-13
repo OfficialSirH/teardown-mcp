@@ -414,6 +414,10 @@ listed only `mcpdot2`, which had been written as `session.mod..mcpdot2`. A mod r
 keys by name notices nothing; listing them, or another mod or tool reading them, does. Two dots
 (`session.mod..x`) give the dotted name.
 
+**`ListKeys("session.mod")` (no trailing dot) closes the game** (measured 2026-12-13, 2.3.0,
+multiplayer test host, twice): the host window exited with nothing in its log. Name the mod's own
+node as `session.mod.` instead.
+
 *Observed:* a one-frame registry pulse set in one script's `update` can be missed by another
 script that reads the registry less often; such readers must latch the value.
 
@@ -641,8 +645,11 @@ teardown.exe, next to each other): `playerhurt`, `playerhit`, `playerdied`, `exp
   This corrects the earlier note, "readable in the tick it happened in". A script that does not
   read events every frame misses some.
 - A `Shoot` bullet hitting a player gave `playerhurt` only: no `playerhit` or `projectilehit`.
-  `playerhit`, `projectilehit`, `memberadded`, `memberremoved` and the network events were not
-  triggered here.
+  `playerhit`, `projectilehit` and the network events were not triggered here.
+- **`memberadded` / `memberremoved`** (measured 2026-12-13, 2.3.0, multiplayer test host): a
+  join posted `memberadded` with one string, the member's name (`"Client1"`), before that member
+  was in `GetAllPlayers`; closing the client's window posted `memberremoved` with
+  `"Client1", 2, ""` (name, an integer, an empty string). Seen on the host's server half.
 - The game's own scripts post more events of their own with `PostEvent` (`matchended`,
   `roundactive`, `teamsupdated`, `cashupdated`, `mapmarker_selected`): those are script
   conventions, not engine events.
@@ -1732,6 +1739,19 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   effect. At health 0 the player stays down until a script respawns them (no automatic
   respawn in a level without `sandbox.lua`). `RespawnPlayerAtTransform(t, p)` brought a downed
   player back there with full health and their tools; their flashlight was off again.
+- **A respawn turns the player to the transform's heading** (measured 2026-12-13, 2.3.0,
+  multiplayer test, joined player, Villa Gordon): `RespawnPlayerAtTransform` with
+  `QuatEuler(20, 90, 0)` gave an eye looking along that yaw and pitch in the same call, and the
+  yaw with a level view a second later. `SetPlayerSpawnTransform` with a rotation, then
+  `RespawnPlayer`, did the same with that rotation. Right after the respawn `GetPlayerPitch`
+  read 0 although the eye transform still had the pitch.
+- **A light given with `SetFlashlight(light, p)` is moved by the engine every frame** (measured
+  2026-12-13, 2.3.0, multiplayer test host, a spawned cone light, joined player): in the call
+  itself it is still where it was spawned; two updates later it sits at (-0.4, -0.4, -0.4) in the
+  player's eye frame (that player is in third person on the host), its rotation turning toward
+  the eye's; after a second its forward is the eye's +z (the light shines along its own -z, so it
+  faces where the player looks). The server sends no transform for it: every machine places the
+  light itself. Do not move it from a script; read it with `GetLightTransform`.
 - **The tool a respawn gives** (measured 2026-12-10, 2.3.0, multiplayer test host, with
   `level.sandbox.disabled` set, since `sandbox.lua` enables every tool each tick in
   multiplayer): with no spawn tool (`SetPlayerSpawnTool("", p)`), `RespawnPlayer(p)` gives
