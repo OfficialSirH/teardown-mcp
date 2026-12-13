@@ -201,7 +201,7 @@ s = session([[
 function server.init()
 	local hs = Spawn('<animator><body dynamic="true"><voxbox size="2 2 2"/></body><body dynamic="true"><vox/></body>'
 		.. '<body dynamic="true"><vox tags="noproxyshape"/></body><body dynamic="true"><vox tags="noproxyshape" collide="false"/></body>'
-		.. '<vox prop="true"/><vox prop="true" tags="noproxyshape" collide="false"/></animator>', Transform())
+		.. '<vox prop="true"/><vox prop="true" tags="attachment noproxyshape" collide="false" scale="0.5"/></animator>', Transform())
 	dyn = {}
 	for _, h in ipairs(hs) do if GetEntityType(h) == "body" then dyn[#dyn + 1] = IsBodyDynamic(h) end end
 	free = IsBodyDynamic(Spawn('<body dynamic="true"><vox/></body>', Transform())[1])

@@ -1533,11 +1533,15 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   plain `<vox>` (0.05 m voxels), with a `<vox tags="noproxyshape" collide="false">`, and a
   plain prop `<vox>`'s own body. Dynamic: a body with a `<vox tags="noproxyshape">` (collide
   on), and, in bjorn's own prefab, the hood's prop body (`<vox prop="true"
-  tags="noproxyshape" collide="false">`, 0.05 m voxels). The same `dynamic="true"` boxes
-  without the animator fell. So a loose object meant to fall inside a character's prefab needs
-  a `<vox tags="noproxyshape">`, or to be spawned outside the animator. Why the voxbox stays
-  static and the hood does not is not settled (a reading of the game's code predicted the
-  opposite for both). The mock reproduces these cases.
+  tags="attachment unbreakable nocull noproxyshape" collide="false" scale="0.5">`). The same
+  `dynamic="true"` boxes without the animator fell. Why, read in the game's code afterwards
+  (fits all six, not measured further): every shape below an animator (`<vox>`, `<voxbox>`,
+  `<voxagon>`, `<voxscript>`) becomes an animator part unless tagged `noproxyshape`, and the
+  animator takes a part's collision away; `collide="false"` and scaled voxels take it away too,
+  the `attachment` tag gives it back; a body none of whose shapes collides has no mass and is
+  static. So a loose object meant to fall inside a character's prefab needs a shape tagged
+  `noproxyshape` that collides (or is tagged `attachment`, like the hood), or to be spawned
+  outside the animator. The mock models this.
 
 ### Sounds (measured 2026-11-28, 2.2.0, multiplayer test host)
 

@@ -1198,7 +1198,7 @@ local function build(s, half, node, parent_t, body, out, dynamic_default, depth,
 			e.size, e.voxels, e.material = size, size[1] * size[2] * size[3], a.material or "wood"
 			e.scale = tonumber(a.scale) or 1
 			e.collide = a.collide ~= "false"
-			e.vox, e.prop = node.tag == "vox", a.prop == "true"
+			e.compound = node.tag == "compound"
 			body.shapes[#body.shapes + 1] = e.handle
 		else
 			e = add_entity(s, half, node.tag == "rope" and "joint" or node.tag, body, t)
@@ -1229,9 +1229,12 @@ end
 -- Bodies below an animator, as measured (2026-12-13, 2.3.0, multiplayer test host, by the dedicated-server
 -- session; IsBodyDynamic 30 updates after the Spawn, allowStatic true or false, every body dynamic="true"):
 -- static with a <voxbox>, a plain <vox>, a <vox tags="noproxyshape" collide="false">, or a plain prop <vox>;
--- dynamic with a <vox tags="noproxyshape"> (collide on), and the body of a prop <vox tags="noproxyshape"
--- collide="false"> (bjorn's hood). The rule below only reproduces those cases; the reason is not known. Bone
--- bodies are static (read in the game's code, not measured here).
+-- dynamic with a <vox tags="noproxyshape"> (collide on), and bjorn's hood (a prop <vox> tagged attachment and
+-- noproxyshape, collide="false", scale 0.5). The rule below is the one read in the game's code that fits all six:
+-- every shape below an animator but a <compound> is an animator part unless tagged noproxyshape (and not bone),
+-- and the animator's setup takes a part's collision away; collide="false" or a scale other than 1 takes it away
+-- at load, the attachment tag gives it back; a body whose shapes have no collision has no mass and is static.
+-- Bone bodies are static (read, not measured here).
 local function animator_settle(s, out)
 	for _, h in ipairs(out) do
 		local e = s.entities[h]
@@ -1240,7 +1243,8 @@ local function animator_settle(s, out)
 			if not e.tags.bone then
 				for _, sh in ipairs(e.shapes) do
 					local x = s.entities[sh]
-					if x and x.vox and x.tags.noproxyshape and not x.tags.bone and (x.collide or x.prop) then keep = true end
+					local kept = x and (x.compound or (x.tags.noproxyshape and not x.tags.bone))
+					if kept and (x.tags.attachment or (x.collide and x.scale == 1)) then keep = true end
 				end
 			end
 			e.dynamic = keep
