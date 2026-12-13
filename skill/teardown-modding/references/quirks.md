@@ -1526,16 +1526,18 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
 - A bone body's transform is the bone's (`GetBodyTransform` equals `GetBoneWorldTransform`
   pos); the `<vox>` inside is placed relative to it as for any body (section 5, "Materials and
   .vox files").
-- **Bodies below an animator are static until `MakeRagdoll`, `dynamic="true"` or not**
-  (measured 2026-12-13, 2.3.0 build 0x6b17ca5e, multiplayer test host, by the dedicated-server
-  session: two `<body dynamic="true">` boxes below an animator had `IsBodyDynamic` false right
-  after the `Spawn` and never fell; the same pair without the animator fell). Why, read in the
-  game's code and not measured further: every `<vox>` below an animator becomes an animator part
-  (unless tagged `noproxyshape` and not `bone`), the animator's setup takes away a part's
-  collision, and a body whose shapes have no collision has no mass, which makes it static. So a
-  loose object meant to fall inside a character's prefab needs a shape that keeps its collision
-  (a `<vox tags="noproxyshape">` or a `<voxbox>` [not measured]), or to be spawned outside the
-  animator. Bodies tagged `bone` are static in any case. The mock models this.
+- **Bodies below an animator are mostly static, `dynamic="true"` or not** (measured
+  2026-12-13, 2.3.0 build 0x6b17ca5e, multiplayer test host, by the dedicated-server session:
+  `IsBodyDynamic` 30 updates after the `Spawn`, the same with `allowStatic` true and false,
+  every body `dynamic="true"` below one animator). Static: a body with a `<voxbox>`, with a
+  plain `<vox>` (0.05 m voxels), with a `<vox tags="noproxyshape" collide="false">`, and a
+  plain prop `<vox>`'s own body. Dynamic: a body with a `<vox tags="noproxyshape">` (collide
+  on), and, in bjorn's own prefab, the hood's prop body (`<vox prop="true"
+  tags="noproxyshape" collide="false">`, 0.05 m voxels). The same `dynamic="true"` boxes
+  without the animator fell. So a loose object meant to fall inside a character's prefab needs
+  a `<vox tags="noproxyshape">`, or to be spawned outside the animator. Why the voxbox stays
+  static and the hood does not is not settled (a reading of the game's code predicted the
+  opposite for both). The mock reproduces these cases.
 
 ### Sounds (measured 2026-11-28, 2.2.0, multiplayer test host)
 

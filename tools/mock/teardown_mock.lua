@@ -1198,6 +1198,7 @@ local function build(s, half, node, parent_t, body, out, dynamic_default, depth,
 			e.size, e.voxels, e.material = size, size[1] * size[2] * size[3], a.material or "wood"
 			e.scale = tonumber(a.scale) or 1
 			e.collide = a.collide ~= "false"
+			e.vox, e.prop = node.tag == "vox", a.prop == "true"
 			body.shapes[#body.shapes + 1] = e.handle
 		else
 			e = add_entity(s, half, node.tag == "rope" and "joint" or node.tag, body, t)
@@ -1215,9 +1216,6 @@ local function build(s, half, node, parent_t, body, out, dynamic_default, depth,
 			local k, v = tag:match("^([^=]+)=(.*)$")
 			e.tags[k or tag] = v or ""
 		end
-		-- Every <vox> below an animator is an animator part unless tagged noproxyshape and not bone; the
-		-- animator's setup takes away a part's collision until MakeRagdoll (read 2026-12-13, build 0x6b17ca5e).
-		e.part = anim ~= nil and node.tag == "vox" and not (e.tags.noproxyshape and not e.tags.bone)
 		out[#out + 1] = e.handle
 	end
 	local below = node.tag == "animator" and e or anim
@@ -1228,10 +1226,12 @@ local function build(s, half, node, parent_t, body, out, dynamic_default, depth,
 		end
 	end
 end
--- Bodies below an animator after its setup and the mass update: a body tagged bone is static; any other is
--- dynamic only if one of its shapes still collides (not an animator part, collide on, 0.1 m voxels), whatever its
--- dynamic attribute (measured 2026-12-13 by the dedicated-server session: dynamic="true" boxes below an animator are
--- not dynamic after the Spawn; why: tdserver docs/script-api.md, "Why the boxes stay asleep").
+-- Bodies below an animator, as measured (2026-12-13, 2.3.0, multiplayer test host, by the dedicated-server
+-- session; IsBodyDynamic 30 updates after the Spawn, allowStatic true or false, every body dynamic="true"):
+-- static with a <voxbox>, a plain <vox>, a <vox tags="noproxyshape" collide="false">, or a plain prop <vox>;
+-- dynamic with a <vox tags="noproxyshape"> (collide on), and the body of a prop <vox tags="noproxyshape"
+-- collide="false"> (bjorn's hood). The rule below only reproduces those cases; the reason is not known. Bone
+-- bodies are static (read in the game's code, not measured here).
 local function animator_settle(s, out)
 	for _, h in ipairs(out) do
 		local e = s.entities[h]
@@ -1240,7 +1240,7 @@ local function animator_settle(s, out)
 			if not e.tags.bone then
 				for _, sh in ipairs(e.shapes) do
 					local x = s.entities[sh]
-					if x and not x.part and x.collide and x.scale == 1 then keep = true end
+					if x and x.vox and x.tags.noproxyshape and not x.tags.bone and (x.collide or x.prop) then keep = true end
 				end
 			end
 			e.dynamic = keep
