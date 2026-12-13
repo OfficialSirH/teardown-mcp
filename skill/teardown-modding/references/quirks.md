@@ -945,6 +945,16 @@ Measured 2026-12-10 (2.3.0, multiplayer test host, `playground/script/probeapiop
   2026-12-04, 2.2.0, test exe, server call, reported): on a full 10 x 10 x 10 box it showed no
   change; after `ResizeShape` to 10 x 16 x 10, `ExtrudeShape(shape, 5, 9, 5, 0, 1, 0, 2, "exact")`
   made voxel 5, 10, 5 wood (`"material"` did too). `"geometry"` was not settled.
+- **`ExtrudeShape(..., "material")` hangs the game on voxels whose palette index has no
+  entry** (measured 2026-12-13, 2.3.0, multiplayer test host on Villa Gordon, server
+  `update`, two runs): a `CreateShape` shape whose reference was a wood `<voxbox>` (one
+  palette entry, index 1), filled with `SetBrush("cube", 1, 200)` and `(..., 201)`, then
+  `ExtrudeShape(s, 0, 0, 0, 0, 1, 0, 1, "material")`: the host window stopped responding
+  for good and the joining client never got in. The same call with no mode worked (16 voxels
+  became 24: only index 200's columns, so no mode selects by palette index), and
+  `"material"` on a plain wood voxbox worked. Such voxels read material `none`, colour 0 and
+  their index from `GetShapeMaterialAtIndex`. Draw with indices the shape's palette holds, or
+  leave the mode out. `"geometry"` on them was not tried.
 - `MergeShape` on one of two touching boxes of a body returned the other shape's handle, as the
   official text says; without a neighbour, its own (same source). Go on with the returned handle.
 - `AddSnow` (undocumented) returned false in every try (same source: rain 0, box top, ground, local,
