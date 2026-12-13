@@ -7,6 +7,8 @@
 --   level.mcpjoint.n, level.mcpjoint.l<k> = "step | x y z vx vy vz wx wy wz qx qy qz qw | ... | broken movement | ..."
 -- (one group per body, then one per joint), at most level.mcpjoint.max lines (default 600). Set n to 0 to start again.
 -- With level.mcpjoint.player set to a player id, a group "P x y z vx vy vz grounded" follows the joints.
+-- With level.mcpjoint.full set, every number is written with 9 significant digits (%.9g), enough to give the exact
+-- float back; otherwise 5 decimals (6 for rotations).
 -- With level.mcpjoint.pull set to a body, server.update gives it the velocity level.mcpjoint.pullx/y/z and no spin before every step.
 -- Driving: with level.mcpjoint.vehicle set, server.tick and server.update call DriveVehicle for the coming step (line n + 1) from
 -- level.mcpjoint.plan = "from to drive steer handbrake;..." (line numbers, handbrake 0 or 1; no entry: no input),
@@ -54,12 +56,15 @@ function server.postUpdate()
 	for i = 1, GetInt("level.mcpjoint.bn") do
 		local b = GetInt("level.mcpjoint.b" .. i)
 		local t, v, w = GetBodyTransform(b), GetBodyVelocity(b), GetBodyAngularVelocity(b)
-		out[#out + 1] = string.format("%.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.6f %.6f %.6f %.6f", t.pos[1], t.pos[2],
-			t.pos[3], v[1], v[2], v[3], w[1], w[2], w[3], t.rot[1], t.rot[2], t.rot[3], t.rot[4])
+		local fmt = GetBool("level.mcpjoint.full") and (string.rep("%.9g ", 12) .. "%.9g")
+			or "%.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.5f %.6f %.6f %.6f %.6f"
+		out[#out + 1] = string.format(fmt, t.pos[1], t.pos[2], t.pos[3], v[1], v[2], v[3], w[1], w[2], w[3], t.rot[1],
+			t.rot[2], t.rot[3], t.rot[4])
 	end
 	for i = 1, GetInt("level.mcpjoint.jn") do
 		local j = GetInt("level.mcpjoint.j" .. i)
-		out[#out + 1] = string.format("%d %.5f", IsJointBroken(j) and 1 or 0, GetJointMovement(j))
+		out[#out + 1] = string.format(GetBool("level.mcpjoint.full") and "%d %.9g" or "%d %.5f", IsJointBroken(j) and 1 or 0,
+			GetJointMovement(j))
 	end
 	local pl = GetInt("level.mcpjoint.player")
 	if pl ~= 0 then
