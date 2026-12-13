@@ -196,6 +196,22 @@ s:run(0.1)
 local e = s.host.server.env
 check(e.any == 0 and e.typed >= 1 and e.tagged == 0, "FindEntities(\"\", true) finds nothing; with a type it does")
 
+-- Bodies below an animator are static until a ragdoll unless a shape on them still collides (measured
+-- 2026-12-13 by the dedicated-server session)
+s = session([[
+function server.init()
+	local hs = Spawn('<animator><body dynamic="true"><vox/></body><body dynamic="true" tags="bone"><voxbox size="2 2 2"/></body>'
+		.. '<body><voxbox size="2 2 2"/></body><body dynamic="true"><vox tags="noproxyshape"/></body></animator>', Transform())
+	dyn = {}
+	for _, h in ipairs(hs) do if GetEntityType(h) == "body" then dyn[#dyn + 1] = IsBodyDynamic(h) end end
+	free = IsBodyDynamic(Spawn('<body dynamic="true"><vox/></body>', Transform())[1])
+end
+]], { joiners = 0 })
+s:run(0.1)
+e = s.host.server.env
+check(e.dyn and e.dyn[1] == false and e.dyn[2] == false and e.dyn[3] == true and e.dyn[4] == true and e.free == true,
+	"below an animator: a <vox> part's body static, a bone body static, a voxbox or noproxyshape body dynamic")
+
 -- shared
 s = session([[
 function server.init() shared.list = { { x = 1 }, { x = 2 }, { x = 3 } } shared.n = 0 end

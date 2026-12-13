@@ -1166,7 +1166,8 @@ local function resolve_file(s, path)
 	end
 	return s.game .. "/data/prefab/" .. path
 end
-local function build(s, half, node, parent_t, body, out, dynamic_default, depth)
+-- anim: the nearest <animator> above the element (nil outside one).
+local function build(s, half, node, parent_t, body, out, dynamic_default, depth, anim)
 	if depth > 12 or #out > 4000 then return end
 	local a = node.attrs
 	local t = parent_t
@@ -1179,7 +1180,7 @@ local function build(s, half, node, parent_t, body, out, dynamic_default, depth)
 		local p = not a.file:find(":", 1, true) and resolve_file(s, a.file)
 		local text = p and read(p)
 		if text then
-			for _, c in ipairs(xml_parse(text).children) do build(s, half, c, t, body, out, dynamic_default, depth + 1) end
+			for _, c in ipairs(xml_parse(text).children) do build(s, half, c, t, body, out, dynamic_default, depth + 1, anim) end
 		end
 		return
 	end
@@ -1188,6 +1189,7 @@ local function build(s, half, node, parent_t, body, out, dynamic_default, depth)
 			if not body then
 				body = add_entity(s, half, "body", nil, t)
 				body.dynamic = dynamic_default or a.prop == "true"
+				body.anim = anim
 				out[#out + 1] = body.handle
 			end
 			e = add_entity(s, half, "shape", body, t)
@@ -1195,11 +1197,13 @@ local function build(s, half, node, parent_t, body, out, dynamic_default, depth)
 			local size = vec_attr(a.size, { 10, 10, 10 })
 			e.size, e.voxels, e.material = size, size[1] * size[2] * size[3], a.material or "wood"
 			e.scale = tonumber(a.scale) or 1
+			e.collide = a.collide ~= "false"
 			body.shapes[#body.shapes + 1] = e.handle
 		else
 			e = add_entity(s, half, node.tag == "rope" and "joint" or node.tag, body, t)
 			if node.tag == "body" then
 				e.dynamic = a.dynamic == "true" or dynamic_default or false
+				e.anim = anim
 				body = e
 			elseif node.tag == "light" then e.on = true
 			elseif node.tag == "joint" or node.tag == "rope" then e.joint = a.type or (node.tag == "rope" and "rope") or "ball"
@@ -1211,12 +1215,35 @@ local function build(s, half, node, parent_t, body, out, dynamic_default, depth)
 			local k, v = tag:match("^([^=]+)=(.*)$")
 			e.tags[k or tag] = v or ""
 		end
+		-- Every <vox> below an animator is an animator part unless tagged noproxyshape and not bone; the
+		-- animator's setup takes away a part's collision until MakeRagdoll (read 2026-12-13, build 0x6b17ca5e).
+		e.part = anim ~= nil and node.tag == "vox" and not (e.tags.noproxyshape and not e.tags.bone)
 		out[#out + 1] = e.handle
 	end
+	local below = node.tag == "animator" and e or anim
 	for _, c in ipairs(node.children) do
-		build(s, half, c, t, body, out, dynamic_default, depth + 1)
+		build(s, half, c, t, body, out, dynamic_default, depth + 1, below)
 		if e and e.type == "vehicle" and not e.body then
 			for _, h in ipairs(out) do if s.entities[h].type == "body" then e.body = s.entities[h] break end end
+		end
+	end
+end
+-- Bodies below an animator after its setup and the mass update: a body tagged bone is static; any other is
+-- dynamic only if one of its shapes still collides (not an animator part, collide on, 0.1 m voxels), whatever its
+-- dynamic attribute (measured 2026-12-13 by the dedicated-server session: dynamic="true" boxes below an animator are
+-- not dynamic after the Spawn; why: tdserver docs/script-api.md, "Why the boxes stay asleep").
+local function animator_settle(s, out)
+	for _, h in ipairs(out) do
+		local e = s.entities[h]
+		if e and e.type == "body" and e.anim then
+			local keep = false
+			if not e.tags.bone then
+				for _, sh in ipairs(e.shapes) do
+					local x = s.entities[sh]
+					if x and not x.part and x.collide and x.scale == 1 then keep = true end
+				end
+			end
+			e.dynamic = keep
 		end
 	end
 end
@@ -1238,6 +1265,7 @@ function IMPL.Spawn(half, what, t, allow_static)
 	if top then
 		top.attrs.pos, top.attrs.rot = not ELEMENTS[top.tag] and nil or top.attrs.pos, not ELEMENTS[top.tag] and nil or top.attrs.rot
 		build(s, half, top, M.TransformCopy(t), nil, out, not allow_static, 0)
+		animator_settle(s, out)
 	end
 	return out
 end
@@ -1270,6 +1298,7 @@ function Session:spawn_for_script(xml)
 		for _, c in ipairs(from.children) do
 			if #out < 600 then build(self, nil, c, M.Transform(M.Vec(), M.Quat()), nil, out, false, 0) end
 		end
+		animator_settle(self, out)
 	end
 end
 
