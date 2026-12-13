@@ -57,6 +57,33 @@ folder gets the client kicked for a mod mismatch.
 Environment variables: `TEARDOWN_DIR` (game folder), `TEARDOWN_MCP_MOD_DIR`, `TEARDOWN_SAVEGAME`,
 `TEARDOWN_MCP_RESPONSE_TIMEOUT` (seconds without any answer before giving up, default 20).
 
+### Input block (optional)
+
+`send_input` and `aim` keep the user's own keyboard and mouse out of the game while they send
+input (`block_user`, default true), so a stray move cannot turn the view mid-throw. Fully only
+with Windows' `BlockInput`, which needs administrator rights: the server starts a helper (this
+same exe with `--input-helper`) through a scheduled task that runs with highest privileges, and
+talks to it over a local pipe; the server itself stays unelevated. Create the task once, in an
+administrator PowerShell (use your own path to the exe):
+
+```powershell
+$exe = 'C:\path\to\teardown-mcp\server\target\release\teardown-mcp.exe'
+Register-ScheduledTask -TaskName 'Teardown MCP input' -Force `
+  -Action (New-ScheduledTaskAction -Execute $exe -Argument '--input-helper') `
+  -Principal (New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Highest) `
+  -Settings (New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0 -MultipleInstances IgnoreNew)
+```
+
+Remove it with `Unregister-ScheduledTask -TaskName 'Teardown MCP input'`.
+
+- Ctrl+Alt+Del always ends a block (Windows enforces it). A block also ends with its call, at
+  its deadline (the call's length plus 5 s; after a call with `restore_focus: false`, at the next
+  call or after 15 s), when the server's pipe closes, and with the helper process (a watchdog
+  exits it if a call outlives its deadline by 5 s).
+- The helper serves only a server run from its own folder, and sends input only to game windows.
+- Without the task the server blocks with low-level hooks instead, which let part of the user's
+  raw mouse and key input through (the game reads raw input); the result of each call says which.
+
 ## Tools
 
 `ping`, `bridge_status`, `run_lua`, `call_api`, `reload_scene`, `start_level`, `game_command`,
