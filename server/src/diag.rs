@@ -182,6 +182,18 @@ pub fn one(spec: Option<&str>, defaults: &[&str]) -> Result<Game, String> {
             ));
         }
         let mut gs = games(Some(w));
+        // "client", "TD - Client": any test client window; "client N": "TD - ClientN" (a
+        // dedicated test numbers its first client 0, the game's own test 1).
+        let lw = w.trim().to_lowercase();
+        if gs.is_empty() && (lw == "client" || lw == "td - client" || lw.starts_with("client ")) {
+            let all = clients();
+            let n = lw.strip_prefix("client ").map(|n| n.trim().to_string());
+            gs = all.into_iter().filter(|g| n.as_ref().is_none_or(|n| g.title == format!("TD - Client{n}"))).collect();
+            if gs.is_empty() {
+                let open: Vec<String> = clients().iter().map(|g| format!("{} (pid {})", g.title, g.pid)).collect();
+                return Err(format!("no test client window matches \"{w}\"; open client windows: {open:?}"));
+            }
+        }
         return match gs.len() {
             0 => Err(format!("no Teardown window \"{w}\" is open")),
             1 => Ok(gs.remove(0)),
@@ -200,7 +212,7 @@ pub fn one(spec: Option<&str>, defaults: &[&str]) -> Result<Game, String> {
     Err(format!("no window titled {defaults:?} found; is the game running?"))
 }
 
-fn exe_name(pid: u32) -> String {
+pub fn exe_name(pid: u32) -> String {
     unsafe {
         let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
         if h.is_null() {

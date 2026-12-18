@@ -896,15 +896,24 @@ impl Server {
                     "No multiplayer test was running.".into()
                 }))
             }
-            "mp_test_join" if self.dedicated.is_some() => self.dedicated_join(a, progress),
+            "mp_test_join" if self.dedicated.is_some() => {
+                let r = self.dedicated_join(a, progress);
+                #[cfg(windows)]
+                self.save_dedicated_state();
+                r
+            }
             "mp_test_join" => self.mp_client_join(a, progress),
-            "dedicated_start" => self.dedicated_start(a, progress),
-            "dedicated_join" => self.dedicated_join(a, progress),
+            "dedicated_start" | "dedicated_join" => {
+                let r = if name == "dedicated_start" { self.dedicated_start(a, progress) } else { self.dedicated_join(a, progress) };
+                #[cfg(windows)]
+                self.save_dedicated_state();
+                r
+            }
             "dedicated_stop" => Ok(text(if self.dedicated.is_some() {
                 self.stop_all();
                 "Dedicated-server host and its test clients closed.".into()
             } else {
-                "No dedicated-server test was running (mp_test_stop closes the game's own test).".into()
+                self.stop_dedicated_elsewhere()
             })),
             "game_health" | "game_audio" | "crash_report" | "dump_game" | "perf_sample" | "save_game_code" => self.diag(name, a, progress),
             "look_at" => {
@@ -1376,6 +1385,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
             let _ = d.host.kill();
             let _ = d.host.wait();
             any = true;
+            let _ = std::fs::remove_file(dedicated_state_path());
         }
         #[cfg(windows)]
         diag::set_dedicated(false);
@@ -1384,6 +1394,63 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         self.clients.clear();
         self.bridge.set_alive(false);
         any
+    }
+
+    /// Write the running dedicated test (host and client pids) to a file, so a dedicated_stop
+    /// from another MCP server process (each tools/mcp_call.py run is one) can close it.
+    #[cfg(windows)]
+    fn save_dedicated_state(&mut self) {
+        let Some(d) = self.dedicated.as_ref() else { return };
+        let host = d.host.id();
+        let state = json!({
+            "host_pid": host,
+            "host_exe": diag::exe_name(host),
+            "client_pids": self.clients.iter().map(|c| c.pid).collect::<Vec<_>>(),
+        });
+        let _ = std::fs::write(dedicated_state_path(), state.to_string());
+    }
+
+    /// dedicated_stop in a server that did not start the test: close what the state file names,
+    /// if those processes are still the same programs; say what it could not close.
+    fn stop_dedicated_elsewhere(&mut self) -> String {
+        #[cfg(windows)]
+        {
+            let path = dedicated_state_path();
+            let state: Value = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
+            let file = |p: &str| std::path::Path::new(p).file_name().map(|f| f.to_string_lossy().to_lowercase()).unwrap_or_default();
+            let mut closed = Vec::new();
+            if let Some(h) = state["host_pid"].as_u64() {
+                let h = h as u32;
+                let want = file(state["host_exe"].as_str().unwrap_or(""));
+                if !want.is_empty() && file(&diag::exe_name(h)) == want {
+                    mptest::kill_pid(h);
+                    closed.push(format!("host program (pid {h})"));
+                }
+            }
+            for c in state["client_pids"].as_array().into_iter().flatten().filter_map(Value::as_u64) {
+                let c = c as u32;
+                if file(&diag::exe_name(c)).starts_with("teardown") {
+                    mptest::kill_pid(c);
+                    closed.push(format!("test client (pid {c})"));
+                }
+            }
+            let _ = std::fs::remove_file(&path);
+            std::thread::sleep(Duration::from_millis(500));
+            let left = mptest::pids_of_tests();
+            let mut out = if closed.is_empty() {
+                "No dedicated-server test was known to be running (mp_test_stop closes the game's own test).".to_string()
+            } else {
+                format!("Closed the dedicated-server test another MCP server process started: {}.", closed.join(", "))
+            };
+            if !left.is_empty() {
+                out.push_str(&format!(
+                    " Test windows still open, not started by a dedicated test this machine knows of (teardown_modtest.exe pids {left:?}): mp_test_stop closes the game's own test."
+                ));
+            }
+            out
+        }
+        #[cfg(not(windows))]
+        "No dedicated-server test was running.".into()
     }
 
     /// dedicated_start: a dedicated-server host program, then test clients that join it.
@@ -2410,6 +2477,12 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         let note = if hidden > 0 { format!("; {hidden} bridge reply lines hidden") } else { String::new() };
         Ok(text(format!("{} ({} matching lines, showing last {}{note}):\n{}", path.display(), keep.len(), keep.len() - from, keep[from..].join("\n"))))
     }
+}
+
+/// The running dedicated test, for dedicated_stop from another server process.
+fn dedicated_state_path() -> PathBuf {
+    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default();
+    local.join("Teardown").join("mcp_dedicated.json")
 }
 
 fn main() {
