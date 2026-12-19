@@ -56,6 +56,9 @@ fn mod_folder(id: &str, game_dir: &Path, local_mods: &Path) -> Option<PathBuf> {
         find(local_mods, rest)
     } else if let Some(rest) = id.strip_prefix("builtin-") {
         find(&game_dir.join("mods"), rest)
+    } else if let Some(rest) = id.strip_prefix("dlc-") {
+        // The DLCs and expansions: `dlc-rally` is `expansions/rally`, the others `dlcs/<name>`.
+        ["dlcs", "expansions"].iter().map(|d| game_dir.join(d).join(rest)).find(|p| p.is_dir())
     } else if let Some(rest) = id.strip_prefix("steam-") {
         // <library>/steamapps/common/Teardown -> <library>/steamapps/workshop/content/<app>/<id>
         let p = game_dir.parent()?.parent()?.join("workshop").join("content").join(STEAM_APP_ID).join(rest);
@@ -152,10 +155,18 @@ pub fn resolve(
             fwd(&folder.join(other.unwrap_or("main.xml")))
         }
     };
-    if !Path::new(&level).is_file() {
+    // A DLC map ships no level XML, only the mission's scene stream `bin/<mission>.bin` next to where the XML
+    // would be; the game takes the mission id from the level file's name and loads that stream.
+    if !Path::new(&level).is_file() && !mission_bin(Path::new(&level)).is_file() {
         return Err(format!("level file not found: {level}"));
     }
     Ok((id, level))
+}
+
+/// Where a level's mission stream would be: `<folder of the level>/bin/<level file name without .xml>.bin`.
+fn mission_bin(level: &Path) -> PathBuf {
+    let stem = level.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    level.parent().unwrap_or(Path::new(".")).join("bin").join(format!("{stem}.bin"))
 }
 
 /// The folder of a mod given as `resolve` takes it (id or local folder name), level or not.
