@@ -992,6 +992,43 @@ Measured 2026-12-10 (2.3.0, multiplayer test host, `playground/script/probeapiop
   stay. `CopyShapePalette(from, to)` keeps `to`'s indices and gives them `from`'s entries (a
   plain voxbox, index 1, then read as `from`'s index-1 glass entry). Moving a shape with
   `SetShapeBody` and cutting it with `MakeHole` keep the colours of what is left.
+- **`GetShapeMaterialAtPosition` finds the nearest voxel, not the one the place is in**
+  (measured 2026-12-23, 2.3.0, multiplayer test, host and client, tdserver's
+  `tools/paint_probe.lua`): the voxel whose centre is within 0.1 m. So a ray's hit point can be
+  passed as it is, and a place up to 5 cm in front of a face still answers. Unphysical voxels
+  (snow, palette index 254) read `""` and 0 unless the third argument is true.
+- **Paint keeps the material and changes the palette index** (same source). The game adds hidden
+  entries to every palette: up to four steps of each own entry toward black (explosions, tyres),
+  toward the spray can's yellow (0.9, 0.7, 0.1) and toward the last `PaintRGBA` colour, the last
+  shared by every shape with the same palette. A painted voxel reads such an index with its
+  mixed colour, `GetShapePalette` does not list them, and drawing with one of them
+  (`SetBrush` with an index just above the shape's own ones) draws that mix. Entries that glow are
+  not painted. `Paint` with a probability of 1 gives the same voxels every time.
+- **A shape on collision layer 0 is not there for anything** (measured 2026-12-23, 2.3.0,
+  multiplayer test, host and client, tdserver's `tools/shape_facts_probe.lua`): after
+  `SetShapeCollisionFilter(shape, 0, 255)` rays, `QueryClosestPoint`, `QueryAabbShapes`,
+  `MakeHole`, `Shoot`, falling bodies, players and wheels all pass it. A mask of 0 with a layer
+  of 1 only switches contacts off; rays and shots still hit it. An argument left out counts as
+  0: `SetShapeCollisionFilter(shape, 2)` sets the mask to 0. A wheel is carried only by ground
+  whose layer the wheel shape's mask has.
+- **What the shape and body tests really test** (same source): `IsShapeTouching` is true up to
+  0.14 m between voxel centres (a gap of 4 cm between two shapes), and for a shape with itself.
+  `IsShapeVisible` and `IsBodyVisible` see 36.9 degrees to each side of the view, not the 74 of
+  the official text, need the middle or a corner of the shape's box to be free, and count
+  invisible and `noquery` shapes and the body's other shapes as walls; glass too, unless the
+  third argument is true. `GetShapeBounds` and `GetBodyBounds` are 2 cm larger than the shape on every
+  side and, while the body moves, cover the way of the last step. `IsShapeDisconnected` is true
+  of a shape that was loaded or made in loose pieces until its first break. A handle that is no
+  shape gives `GetShapeClosestPoint` no return value at all.
+- **`MergeShape` merges only shapes of the same palette** (measured 2026-12-23, tdserver's
+  `tools/shape_merge_probe.lua`): touching as above, turned the same way within 2.5 degrees. Another
+  colour or material is another palette. Shapes half a voxel off, overlapping by half voxels or
+  with smaller voxels are merged all the same.
+- `IsTriggerEmpty(trigger, true)` leaves out vehicles and moving bodies under 500 kg (same
+  source); small debris counts in neither form (read in the game's code, not measured).
+- `GetPlayerEyeTransform` on the server dips when a player lands (0.13 rad
+  after a fall of 2 m, most after 8 updates) and kicks up 0.1 rad after a rifle or shotgun
+  shot, as the view the tools aim with (measured 2026-12-23, `tools/aim_kick_probe.lua`).
 - "unphysical" voxels (225-240) render normally and `GetShapeMaterial` reports them as
   `unphysical`. Whether a player can walk through them was not tested.
 - `MakeHole(pos, r0, r1, r2)`: r1 ≤ r0 and r2 ≤ r1, as documented; a soft radius of 0 with a
