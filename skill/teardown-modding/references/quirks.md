@@ -1232,6 +1232,10 @@ Probe: `playground/voxscript/probe.lua`, placed twice in the playground's `main.
   target in 20 s with this, against 3 while they collided. Steering them apart everywhere
   (separation) brought the jam back in narrow tunnels; apply it only near the target.
 
+- **What wakes a parked vehicle** (measured 2026-12-23, 2.3.0, multiplayer test, tdserver's
+  `tools/sleeping_vehicle_probe.lua`): a hole below a wheel or the belly or half a metre beside it, and the body it
+  stands on being woken (`SetBodyActive` on a plate below it): the car is awake in the next update.
+
 ### Lifts, timed charges, explosive shapes (measured 2026-11-22, 2.2.0, multiplayer test)
 
 - **A prismatic joint lift:** a static rail body and a dynamic platform in one `Spawn` of a
@@ -1263,11 +1267,20 @@ Probe: `playground/voxscript/probe.lua`, placed twice in the playground's `main.
   `saturation` / `colorbalance` changes from client code, `SetPlayerParam("walkingSpeed")`
   set by the server for a joined client.
 
+- **A `<body>` tagged `awake` in a level is awake when the level starts, and the tag is gone** from the first script call
+  on (read in the game's code 2026-12-23; quilezsecurity's three such bodies had settled by millimetres while
+  the others stood where the level puts them). Only a level's load asks for it: a spawned body keeps the tag and sleeps.
+  On a prop (`<vox prop="true" tags="awake">`) the tag is the shape's and wakes nothing by itself: every level of the
+  game that does so also has the game's script `awake.lua`.
+
 ### Joints measured step by step
 
 Measured 2026-12-10, 2.3.0 (teardown_modtest build 0x6b17ca5e), multiplayer test host,
 `playground/script/probejoint.lua` (state after every physics step), fixtures spawned from XML.
 
+- **A joint never takes a shape with `collide="false"`**, however near it lies; it takes the next shape that collides
+  (measured 2026-12-23, 2.3.0, vehiclepack: a tank's flaps hang on the hull although its tracks are
+  nearer). A rope's end does take such a shape.
 - **A rope's `strength` is how hard it can pull per metre of stretch, and it is weak:** each
   step the rope can give at most `strength × stretch × 50` of impulse (kg·m/s), and aims at
   a speed of `6 × stretch` toward its length. A 25.6 kg crate on a `strength="1"` rope
@@ -1627,6 +1640,9 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
 
 - A dark area needs a fixed exposure: `SetEnvironmentProperty("exposure", 1, 1)`. With the
   default range, auto-exposure lifted an unlit cave (ambient 0.02, no sun) to an even grey.
+- **The flashlight key needs no tool in the hand** (measured 2026-12-23, 2.3.0, multiplayer test, tdserver's
+  `tools/flashlight_probe.lua`): it works with empty hands and with a tool, and does nothing while the player is hidden
+  (`SetPlayerHidden`) or in a vehicle; read, not measured: nor while dead or at a screen.
 - **The player's flashlight** is toggled with F (input `flashlight`;
   `SetPlayerParam("flashlightallowed", false, p)` takes it away). `GetFlashlight(p)` returns a
   client-side light (negative handle; intensity 30, colour 0.85 0.85 1). Client code can switch
@@ -1747,6 +1763,11 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
 - Mouse look: 400 pixels of relative mouse movement turned the camera 46 degrees at the
   default sensitivity. `InputPressed("m")` and other plain key names work as inputs in client
   code; `InputPressed("usetool", p)` works in server code for a real click.
+- **Text sizes** (2.3.0; measured 2026-12-24 with 72 texts on the game's host in windows of 1480 and 1600 lines, the
+  limits read in the game's code): `UiFont` takes whole sizes from 10 to 100, and a font file that is not there leaves
+  the font as it was. Letters are set in whole pixels of the window, so `UiGetTextSize` gives slightly other numbers
+  in another window: do not compare a size with a constant. It returns four values: width, height, 0, and how far the
+  text goes below its first line. `UiText` returns width, height and the place on the canvas after the last letter.
 - `UiTextInput(text, w, h, focus)` (2026-11-17, real input): a click on the field focuses it
   (second return value `active` true), typed letters, digits and Backspace edit the text,
   Enter does **not** release focus, a click elsewhere does. Keys typed into the field still
