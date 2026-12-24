@@ -715,9 +715,12 @@ impl Inner {
             return Err(format!("{} tests are running, the most at once", others.len()));
         }
         // Alone on the PC, a test may use the reserve too and count on less than its peak: the
-        // estimates are careful, and refusing the only test helps nobody.
+        // estimates are careful, and refusing the only test helps nobody. Not so an add-on's
+        // program: it was seen to take all of its estimate (7.3 GB, 0.3 GB left, 2026-12-24).
         let free = out.free.minus(self.outstanding(now));
-        let lack = if others.is_empty() {
+        let lack = if others.is_empty() && want.program {
+            need.lacks(free)
+        } else if others.is_empty() {
             Mem { ram: need.ram * 6 / 10, commit: need.commit * 7 / 10, vram: 0 }.lacks(free)
         } else {
             need.lacks(free.minus(limits.reserve))
@@ -1667,6 +1670,11 @@ mod tests {
         // Whoever listens on the game's port is no matter to it.
         let taken = Outside { port_taken: Some((1, "x.exe".into())), ..free(99_000) };
         assert!(i.admit(&me.key, &program, m, &l, &taken, now).is_ok());
+        // Alone, too, it waits until there is room for all of it.
+        let need = Mem { ram: 5000, ..m };
+        assert!(Inner::default().admit(&me.key, &program, need, &l, &free(5100), now).is_ok());
+        assert!(Inner::default().admit(&me.key, &program, need, &l, &free(4900), now).is_err());
+        assert!(Inner::default().admit("a", &want(false, 1), need, &l, &free(4900), now).is_ok());
         assert!(i.admit("b + x@1", &program, m, &l, &taken, now).unwrap_err().contains("to itself"));
         // The other way round, too; and its memory counts like any other's.
         i.leases = vec![lease(1, &me.key, program.clone())];

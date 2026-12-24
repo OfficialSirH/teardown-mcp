@@ -74,7 +74,7 @@ the same exe, started by the first server that needs it, gone after 10 minutes w
   place is kept for 2 minutes after that. `test_queue` shows all tests and who waits.
 - **Room** is free memory, commit memory and video memory, less a reserve for the user, less what
   tests that are still loading will take. What a level really took is kept in `mcp_costs.json` and
-  used the next time. A test that would run alone is let in with less.
+  used the next time. A test that would run alone is let in with less, an add-on's program is not.
 - **Its own things.** Each test has a slot: log files (`log_0.txt` ... in slot 1, `log_s2_0.txt` ...
   in slot 2; `read_log` takes the plain names in every slot), command files, screen quarters. A server sees and
   closes only its own session's windows, and the normal game.
