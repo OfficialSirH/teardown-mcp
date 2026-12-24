@@ -30,14 +30,13 @@
 //!   {"op": "send", "actions": [...], "window": ..., "restore": bool, "key"}  -> {"ok", "report"|"error"}
 //!   {"op": "hold", "ms": N, "key"}  block now, until "release" or N ms
 //!   {"op": "release", "linger_ms": N}  end the block (or keep it N ms more for a following call)
-//!   {"op": "test_start", "key", "what", "pids": [the test's, ...], "ms": N, "front": pid}  a test's block
+//!   {"op": "test_start", "key", "what", "pids": [the test's, ...], "ms": N}  a test's block
 //!   {"op": "test_state", "key"}  -> {"state": "soon" | "on" | "off", ...}
 //!   {"op": "test_done", "key"}
 
 #![allow(non_snake_case)]
 
 use crate::block::Blocks;
-use crate::input::Front;
 use crate::own_exe::build;
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -225,10 +224,6 @@ struct Blocker {
     granted: bool,
     /// The test's block has begun and its first steps are done.
     test_on: bool,
-    /// The process whose window is to come to the front once the test's block is on.
-    front: Option<u32>,
-    /// What came of that.
-    in_front: Option<Front>,
     /// Until when to lift the block again: behind another desktop the first time may do nothing.
     lift_until: u64,
 }
@@ -259,11 +254,6 @@ impl Blocker {
         }
         if test_on && !self.test_on {
             crate::input::let_go();
-        }
-        if test_on {
-            if let Some(p) = self.front.take() {
-                self.in_front = Some(crate::input::bring_to_front(p));
-            }
         }
         self.test_on = test_on;
         let notice = self.blocks.notice(now);
@@ -331,8 +321,6 @@ impl Blocker {
                 let ms = req["ms"].as_u64().unwrap_or(60_000);
                 match self.blocks.test_start(key, req["what"].as_str().unwrap_or(""), processes, ms, now) {
                     Ok(()) => {
-                        self.front = req["front"].as_u64().map(|p| p as u32);
-                        self.in_front = None;
                         self.apply();
                         json!({"ok": true})
                     }
@@ -342,11 +330,6 @@ impl Blocker {
             "test_state" => {
                 let mut v = self.blocks.test_state(key, now);
                 v["ok"] = json!(true);
-                v["in_front"] = json!(self.in_front.map(|f| match f {
-                    Front::There => "there",
-                    Front::Coming => "coming",
-                    Front::No => "no",
-                }));
                 v
             }
             "test_done" => {
