@@ -33,6 +33,7 @@
 
 #![allow(non_snake_case, clippy::upper_case_acronyms)]
 
+use crate::own_exe::build;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::ffi::c_void;
@@ -337,20 +338,6 @@ pub const GAVE_UP: &str = "the call was cancelled while it waited in line; nothi
 pub struct Client {
     write: std::fs::File,
     read: BufReader<std::fs::File>,
-}
-
-/// When this exe was built (its file time): a newer server replaces an idle older broker.
-fn build() -> u64 {
-    static B: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
-    *B.get_or_init(|| {
-        std::env::current_exe()
-            .and_then(std::fs::metadata)
-            .and_then(|m| m.modified())
-            .ok()
-            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-            .map(|d| d.as_secs())
-            .unwrap_or(0)
-    })
 }
 
 impl Client {
@@ -1538,8 +1525,9 @@ fn serve(conn: u64, pipe: std::fs::File) {
         let req: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
         if req["op"] == json!("hello") {
             let quiet = {
-                let i = b.lock();
-                i.leases.is_empty() && !i.queue.iter().any(Waiting::asking)
+                let mut i = b.lock();
+                i.end_input(Instant::now());
+                i.leases.is_empty() && !i.queue.iter().any(Waiting::asking) && i.input.is_none() && i.input_hold.is_none()
             };
             if req["build"].as_u64().unwrap_or(0) > build() && quiet {
                 let _ = write.write_all(b"{\"error\": \"replaced\"}\n");
@@ -1586,7 +1574,6 @@ pub fn left_tests() -> bool {
 /// `teardown-mcp.exe --broker`.
 pub fn run() {
     let _ = std::fs::create_dir_all(dir());
-    build();
     let name = wide(PIPE);
     // Duplex; the first instance only: a second broker ends here. Byte mode, this PC only.
     let make = |first: bool| unsafe {

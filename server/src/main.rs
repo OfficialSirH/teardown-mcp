@@ -19,6 +19,8 @@ mod block;
 #[cfg(windows)]
 mod notice;
 #[cfg(windows)]
+mod own_exe;
+#[cfg(windows)]
 mod profiler;
 #[cfg(windows)]
 mod audio;
@@ -2289,6 +2291,11 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
     /// The helper connection, made on first use; after a failure tried again a minute later.
     #[cfg(windows)]
     fn helper_conn(&mut self) -> Option<&mut helper::Helper> {
+        // It ends when a server of a newer build asks for its own: then that one is there for all.
+        if self.helper.as_mut().is_some_and(|h| h.call(&json!({"op": "there"})).is_err()) {
+            self.helper = None;
+            self.helper_tried = None;
+        }
         if self.helper.is_none() {
             if self.helper_tried.is_some_and(|t| t.elapsed() < Duration::from_secs(60)) {
                 return None;
@@ -2973,6 +2980,8 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
 }
 
 fn main() {
+    #[cfg(windows)]
+    own_exe::make_room_soon();
     #[cfg(windows)]
     if std::env::args().any(|a| a == "--input-helper") {
         helper::run_helper();

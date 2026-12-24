@@ -26,6 +26,7 @@
 //!   a virtual one too, is not a matter of `BlockInput`.
 //!
 //! Protocol: one JSON object per line each way. `key` is the session's (broker.rs, "Owner").
+//!   {"op": "ping", "build": N}    the first one; an idle helper of an older build answers "replaced" and ends
 //!   {"op": "send", "actions": [...], "window": ..., "restore": bool, "key"}  -> {"ok", "report"|"error"}
 //!   {"op": "hold", "ms": N, "key"}  block now, until "release" or N ms
 //!   {"op": "release", "linger_ms": N}  end the block (or keep it N ms more for a following call)
@@ -36,12 +37,14 @@
 #![allow(non_snake_case)]
 
 use crate::block::Blocks;
+use crate::own_exe::build;
 use serde_json::{json, Value};
+use std::collections::HashSet;
 use std::ffi::c_void;
 use std::io::{BufRead, BufReader, Write};
 use std::os::windows::io::FromRawHandle;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc;
+use std::sync::{mpsc, LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 type HANDLE = *mut c_void;
@@ -70,6 +73,8 @@ extern "system" {
 const INVALID: HANDLE = -1isize as HANDLE;
 pub const TASK: &str = "Teardown MCP input";
 const PIPE_PREFIX: &str = "teardown-mcp-input-";
+/// The answer of a helper that makes way for the server's newer build: the task starts that one.
+const REPLACED: &str = "replaced";
 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -84,8 +89,15 @@ pub struct Helper {
 }
 
 impl Helper {
-    /// Create this server's pipe, start the task, and wait up to 5 s for the helper.
     pub fn connect() -> Result<Helper, String> {
+        match Self::connect_once() {
+            Err(e) if e == REPLACED => Self::connect_once(),
+            r => r,
+        }
+    }
+
+    /// Create this server's pipe, start the task, and wait up to 5 s for the helper.
+    fn connect_once() -> Result<Helper, String> {
         let name = format!(r"\\.\pipe\{PIPE_PREFIX}{}", std::process::id());
         let wname = wide(&name);
         // Duplex, first instance only (nobody else may own this name), byte mode, one instance.
@@ -120,7 +132,12 @@ impl Helper {
         let file = unsafe { std::fs::File::from_raw_handle(pipe as _) };
         let read = BufReader::new(file.try_clone().map_err(|e| e.to_string())?);
         let mut h = Helper { write: file, read };
-        let pong = h.call(&json!({"op": "ping"}))?;
+        let pong = h.call(&json!({"op": "ping", "build": build()}))?;
+        if pong["error"] == json!(REPLACED) {
+            // The pipe closes when that helper has ended.
+            let _ = h.read.read_line(&mut String::new());
+            return Err(REPLACED.into());
+        }
         if pong["ok"] != json!(true) {
             return Err(format!("the input helper answered {pong}"));
         }
@@ -348,7 +365,14 @@ fn exe_dir_of(pid: u32) -> Option<std::path::PathBuf> {
     }
 }
 
-fn serve_pipe(id: usize, name: String, jobs: mpsc::Sender<Job>) {
+/// The pipes being served. A name comes again: a server whose helper has ended asks the next one by
+/// the same name, and its old pipe may still be there when that one starts, though nobody can open it.
+fn served() -> MutexGuard<'static, HashSet<String>> {
+    static SERVED: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Default::default);
+    SERVED.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn serve_pipe(id: usize, name: &str, jobs: mpsc::Sender<Job>) {
     let wname = wide(&format!(r"\\.\pipe\{name}"));
     let h = unsafe { CreateFileW(wname.as_ptr(), 0xC000_0000, 0, std::ptr::null_mut(), 3, 0, std::ptr::null_mut()) };
     if h == INVALID {
@@ -401,16 +425,18 @@ pub fn run_helper() {
     {
         let jobs_tx = jobs_tx.clone();
         std::thread::spawn(move || {
-            let mut seen = std::collections::HashSet::new();
             let mut next = 0usize;
             loop {
                 if let Ok(rd) = std::fs::read_dir(r"\\.\pipe\") {
                     for e in rd.flatten() {
                         let n = e.file_name().to_string_lossy().to_string();
-                        if n.starts_with(PIPE_PREFIX) && seen.insert(n.clone()) {
+                        if n.starts_with(PIPE_PREFIX) && served().insert(n.clone()) {
                             next += 1;
                             let tx = jobs_tx.clone();
-                            std::thread::spawn(move || serve_pipe(next, n, tx));
+                            std::thread::spawn(move || {
+                                serve_pipe(next, &n, tx);
+                                served().remove(&n);
+                            });
                         }
                     }
                 }
@@ -441,6 +467,11 @@ pub fn run_helper() {
             Ok(Job::Closed(id)) => {
                 open -= 1;
                 b.blocks.closed(id);
+            }
+            Ok(Job::Req(_, req, answer)) if req["op"] == json!("ping") && req["build"].as_u64() > Some(build()) && !b.blocks.busy(now_ms()) => {
+                let _ = answer.send(json!({"ok": false, "error": REPLACED}));
+                std::thread::sleep(Duration::from_millis(100)); // for the answer to go out
+                break;
             }
             Ok(Job::Req(_, req, answer)) if req["op"] == json!("ping") => {
                 open += 1;
