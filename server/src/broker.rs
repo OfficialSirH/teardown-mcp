@@ -506,7 +506,7 @@ impl Default for Limits {
             // (2026-12-03). Levels already played use what they really took.
             window: Mem { ram: 2400, commit: 5500, vram: 2900 },
             host: Mem { ram: 2000, commit: 2500, vram: 0 },
-            program: Mem { ram: 3000, commit: 3500, vram: 0 },
+            program: Mem { ram: 5000, commit: 5500, vram: 0 },
         }
     }
 }

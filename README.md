@@ -104,7 +104,7 @@ Limits: `%LOCALAPPDATA%\Teardown\mcp_limits.json`, read anew for each decision; 
   "reserve": { "ram_mb": 2500, "commit_mb": 3000, "vram_mb": 700 },
   "window":  { "ram_mb": 2400, "commit_mb": 5500, "vram_mb": 2900 },
   "host":    { "ram_mb": 2000, "commit_mb": 2500, "vram_mb": 0 },
-  "program": { "ram_mb": 3000, "commit_mb": 3500, "vram_mb": 0 } }
+  "program": { "ram_mb": 5000, "commit_mb": 5500, "vram_mb": 0 } }
 ```
 
 `window`, `host` and `program` (an add-on's, "Add-ons") count for levels that have not run yet. The broker writes what it does to `mcp_broker.log`, and
