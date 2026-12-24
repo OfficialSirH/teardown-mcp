@@ -171,8 +171,13 @@ items are listed at the end. Re-measure after a game update: the probes are in
     constraint: no crash in 56 s, nor the version without hinge and rope in 90 s (5,430
     steps). Bodies alone (20 per step, about 86,000 stale requests in 72 s, nothing else
     allocated): no crash. So a stale request does harm once the freed memory holds something
-    else by the time of the step. None of these crashes wrote a crash report: `game_health`
-    shows only the exit code.
+    else by the time of the step. No crash report exists for these (test windows never write
+    one): `game_health` shows only the exit code.
+  - **Single-player crashes the same way:** the same load as a small level script in the main
+    game died within seconds of starting, 2 of 2, once with no other mod active (2026-12-10,
+    teardown.exe build 0x6b17ca11). The stack in both crash reports is in the physics update's
+    solver. Reported to the developers as
+    [issue 931](https://github.com/Teardown-Issue-Tracker-Maintainers/Teardown-Issue-Tracker/issues/931).
   - So: **do not `Delete` a body, or its vehicle, in the same physics step after server code
     constrained it**, whichever script deletes. Delete in `tick` (it runs before that frame's
     `update`s, whose `Constrain*` calls then name a dead handle: see the last point) or in
@@ -180,7 +185,7 @@ items are listed at the end. Re-measure after a game update: the probes are in
     client has no server halves, so there only `Delete(vehicle)` after a client half's
     `Constrain*` can do it. The mock reports a script's own case (`constrain-deleted`);
     `check_mod` warns about `Constrain*` in `tick`.
-  - Not measured: single-player (it has both halves too), `Delete` of other parents (a script
+  - Not measured: `Delete` of other parents (a script
     entity with bodies under it), breakage that frees a body, other scripts' client halves.
     A `Constrain*` on an already deleted handle still gave the other body a small push (0.02 to
     0.08 rad/s, in both halves): not understood, and not checked whether it touches freed
@@ -724,6 +729,17 @@ teardown.exe, next to each other): `playerhurt`, `playerhit`, `playerdied`, `exp
   resets the filter after every query function and at the start of every callback (its code,
   build 0x6b17ca5e). So call `QueryRequire` / `QueryReject*` right before each query. A
   missed `QueryRaycast` returns `maxDist` as its distance.
+- **`QueryRaycast` does not normalize its direction** (measured 2026-12-11, 2.3.0, multiplayer
+  test host; the official entry asks for unit length): with a wall 5 m away and `maxDist` 10,
+  `Vec(1, 0, 0)` hit at 5.00 and `Vec(2, 0, 0)` missed. `VecNormalize` the direction first.
+- **`QueryPath` to a target that cannot be reached is "busy" for a long time: always pass
+  `maxDist`** (measured 2026-12-11, 2.3.0, multiplayer test host, a flat level of 200 x 200 m,
+  start 12 m from the middle of a sealed 4 m room, `targetRadius` 0.5): "fail" after 42 to 50
+  updates with `maxDist` 20, after 1,010 to 1,122 updates (17 to 19 s) with 100. Without
+  `maxDist` (default radius) one timed run took 6,649 updates (111 s). The search ends only when
+  all ground it can reach is used up (read in the engine's code), so a larger level should take
+  longer still (not measured). `GetPathLength()` read 0 after each of these fails, although the official entry
+  says the path so far can still be read.
 - `GetVehicleParams(v)` returned exactly `acceleration`, `antiroll`, `antispin`, `damping`,
   `difflock`, `friction`, `spring`, `steerassist`, `strength`, `topspeed` (2026-11-21).
 - **`GetVehicleDriverPos(v)` returns two vectors**, both in the vehicle's frame (the official
@@ -741,6 +757,19 @@ teardown.exe, next to each other): `playerhurt`, `playerhit`, `playerdied`, `exp
   (the seated player sat on it to 0.1 mm). For a point on a moving body, convert the location
   into the body's frame while the body is still where it was spawned or loaded, or use
   `GetVehicleDriverPos` with `GetVehicleTransform` for the player point.
+- **A rig's locations are found by their tag, not by their `name` attribute** (measured
+  2026-12-11, 2.3.0, multiplayer test host, spawned rigs, `GetRigLocationLocalTransform(rig,
+  "p")`): nothing for `<location name="p">`, alone or in a rig inside a body or a vehicle; the
+  transform for `<location tags="p">`, with or without the name. The game's own vehicles give
+  their rig locations both, with the same word. Do the same.
+- **The rig getters return no value, not nil, when the rig or the location is missing** (same
+  test): `GetRigWorldTransform`, `GetRigLocationWorldTransform`, `GetRigLocationLocalTransform`,
+  and `GetVehicleLocationWorldTransform` too. `local t = f()` gives nil, but `type(f())` raises
+  "bad argument #1 to 'type' (value expected)"; `tostring(f())` and `table.insert(list, f())`
+  fail as well. Store the result in a local first.
+- `SetPlayerRig(rig, p)` does not read back: `GetPlayerRig(p)` was 0 right after the call and in
+  a later call (same test). The game's own scripts call it every frame; how long one call lasts
+  was not measured.
 - **Leaving a vehicle** (`SetPlayerVehicle(0, p)` or the interact key; measured 2026-12-10,
   same test): the player goes to the vehicle's `exit` location when no shape lies within
   0.3 m of it, else to the first free spot found beside the vehicle (its -x side first, then
@@ -796,10 +825,15 @@ metal cars spawned from XML:
 
 - **Only the first root element of a prefab or XML string spawns:** a `<prefab>` with three
   root groups spawned the first one only.
-- The top group's `pos` and `rot` are both ignored when spawning at a transform (a top group
-  at y = 5 still lands at the transform; 2026-12-10, a top group with `pos="7 2 3"
+- **A `<group>` directly under a `<prefab>` root loses its `pos` and `rot`** when spawned (a
+  prefab's group at y = 5 still lands at the transform; 2026-12-10, one with `pos="7 2 3"
   rot="0 90 0"` spawned at (5, 0.3, -6) put its body, own `pos` 0 0.5 0, at (5, 0.8, -6)
-  unrotated). Put an offset or a turn on an inner group, or into the transform.
+  unrotated). Put an offset or a turn on an inner group, or into the transform. **A group that
+  is itself the root keeps both** (corrected 2026-12-11, 2.3.0, multiplayer test host): the
+  XML string `<group pos="7 2 3" rot="0 90 0"><body pos="0 0.5 0">...` put its body 7, 2.5, 3
+  from the transform, turned 90 degrees; the same group inside `<prefab>` put it at 0, 0.5, 0,
+  not turned. Kept in 7 of 7 variants without `<prefab>` (static and dynamic bodies, with and
+  without a name, one or two bodies).
 - **Joints and ropes attach only to shapes from the same `Spawn` call**, unless the fourth
   argument (`jointExisting`) is true, which lets them attach to shapes already in the scene. A
   prefab split over several `Spawn` calls loses the attachments across the split.
@@ -925,7 +959,11 @@ Measured 2026-12-10 (2.3.0, multiplayer test host, `playground/script/probeapiop
   round section about 1.6 m across at 0.1 m voxels. Wider cuts need several lines, or
   `DrawShapeBox` with `SetBrush("cube", 1, 0)`.
 - `DrawShapeLine` and `DrawShapeBox` clip to the shape: a line starting outside cut only
-  inside and did not grow the shape.
+  inside and did not grow the shape. A brush index without a palette entry draws voxels of
+  material `none` (2026-12-11, 2.3.0).
+- **`TrimShape` on a shape without voxels leaves a shape of size 0 0 0** (measured 2026-12-11,
+  2.3.0, multiplayer test host: all 27 voxels of a 3 x 3 x 3 voxbox erased, then trimmed): the
+  handle stays valid and `GetBodyShapes` still lists it. `Delete` it yourself.
 - Cost: a 256 × 128 × 256 voxel shape (8.4 M voxels) cut by 80 brush lines and 6 boxes in one
   server call gave no frame over 33 ms (but see the 33 ms dt cap in 11b), and two such shapes
   (13 M voxels) rendered at 70 FPS afterwards.
@@ -1259,7 +1297,9 @@ Probe: `playground/voxscript/probe.lua`, placed twice in the playground's `main.
 - `GetEvent("explosion", i)` on the host returns `pos, size` in the tick of the explosion:
   enough to damage script-health bodies in range.
 - Player parameters: `GetPlayerParam("walkingSpeed")` read 7 and `"jumpSpeed"` 4 by default.
-  Per `script_defs.lua` both apply for one frame only (set them every tick).
+  Per `script_defs.lua` both apply for one frame only (set them every tick). Right after
+  `SetPlayerWalkingSpeed(11)`, `GetPlayerWalkingSpeed` read 11 and
+  `GetPlayerParam("walkingSpeed")` still 7; in a later call both read 7 (2026-12-11, 2.3.0).
 - In real use (Hive Breach, 2026-11-22): a lift platform on such a joint, driven up 8 m in 4 s
   at the end of a countdown, carried the host, a joined client and a script-driven walker
   (a 600 kg body held to the ground by `ConstrainVelocity`) up a carved shaft; nobody fell off.
@@ -1672,7 +1712,9 @@ Measured 2026-11-22 (2.2.0, multiplayer test host and joined client;
   player who leaves and joins again gets a new id (3), so never assume ids are 1..n.
   `GetLocalPlayer()` is 1 on the host (both halves) and 2 on the client.
 - A player argument of 0 or nil means the host in server code and the local player in client
-  code.
+  code. **Except `IsPlayerValid`:** `IsPlayerValid(0)` and `IsPlayerValid()` are false on the
+  host's server half, where `IsPlayerHost(0)` is true and `GetPlayerName(0)` is "Host"
+  (measured 2026-12-11, 2.3.0, multiplayer test; client half not checked). Pass the real id.
 - `IsPlayerHost(id)`, `GetPlayerName(id)` work on every side for any player ("Host",
   "Client1" in the multiplayer test).
 - **A late joiner gets the world as it is** (2026-11-22, 2.2.0, `mp_test_start` with

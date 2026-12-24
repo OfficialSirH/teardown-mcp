@@ -374,7 +374,10 @@ end
   angle in degrees; the gate reached 89.9 within a second.
 - **Trigger:** `pos` is the bottom centre, `size` is in metres (`GetTriggerBounds` confirmed
   it). `IsPointInTrigger`, `IsBodyInTrigger`, `GetTriggerDistance` (negative inside) work in
-  server and client code.
+  server and client code. `IsBodyInTrigger` tests one point of the body: a dynamic body's
+  centre of mass, a static body's origin (measured 2026-12-11, 2.3.0: with the origin outside
+  and the middle inside, the static body read false and the same body dynamic true; the other
+  way round, the opposite).
 - **A standing player's position is about 1 cm below the surface they stand on** (y = -0.01 on
   a floor at y = 0). A trigger whose floor is exactly at ground level does not contain them.
   Start the trigger below the floor, or test a point above the feet.
