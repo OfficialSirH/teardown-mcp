@@ -8,6 +8,8 @@
 //! - **Owner**: a lease belongs to a session, not to a server process: the nearest `claude.exe`
 //!   above the server (so `tools/mcp_call.py` run by a session shares that session's lease), or
 //!   what TEARDOWN_MCP_SESSION names ("name" or "name@pid": the process it lives and dies with).
+//!   An add-on program (addons.rs) that holds much memory has a lease of its own next to the
+//!   session's test, which lives as long as the server that started it.
 //! - **Room**: free memory (RAM, commit charge, video memory) minus a reserve for the user, minus
 //!   what tests that are still loading will take. What a level really took is remembered
 //!   (`mcp_costs.json`) and used the next time. `mcp_limits.json` overrides the limits.
@@ -312,6 +314,22 @@ pub fn owner() -> Owner {
 
 // ---------------------------------------------------------------- the server's side
 
+impl Owner {
+    /// A second lease of the same session: for what an add-on program of this server holds.
+    pub fn program(&self, name: &str) -> Owner {
+        let pid = std::process::id();
+        Owner { key: format!("{}{PART}{name}@{pid}", self.key), pid, label: self.label.clone() }
+    }
+}
+
+/// Between a session's key and what is its own lease's.
+const PART: &str = " + ";
+
+/// The session a key belongs to.
+fn session_of(key: &str) -> &str {
+    key.split_once(PART).map_or(key, |(session, _)| session)
+}
+
 /// `Client::call`'s error when the caller did not want to wait any longer.
 pub const GAVE_UP: &str = "the call was cancelled while it waited in line; nothing was started";
 
@@ -474,6 +492,8 @@ struct Limits {
     reserve: Mem,
     window: Mem,
     host: Mem,
+    /// An add-on's program.
+    program: Mem,
 }
 
 impl Default for Limits {
@@ -488,6 +508,7 @@ impl Default for Limits {
             // (2026-12-03). Levels already played use what they really took.
             window: Mem { ram: 2400, commit: 5500, vram: 2900 },
             host: Mem { ram: 2000, commit: 2500, vram: 0 },
+            program: Mem { ram: 5000, commit: 5500, vram: 0 },
         }
     }
 }
@@ -506,6 +527,7 @@ impl Limits {
             reserve: mem("reserve", d.reserve),
             window: mem("window", d.window),
             host: mem("host", d.host),
+            program: mem("program", d.program),
         }
     }
 }
@@ -539,6 +561,8 @@ struct Want {
     /// A game host alone (one window) that other programs will join all the same.
     joinable: bool,
     exclusive: bool,
+    /// An add-on's program: no game window, no host that clients are led to.
+    program: bool,
     /// Names the level, for the remembered costs.
     level: String,
     what: String,
@@ -681,11 +705,14 @@ impl Inner {
     fn admit(&self, key: &str, want: &Want, need: Mem, limits: &Limits, out: &Outside, now: Instant) -> Result<(), String> {
         let others: Vec<&Lease> = self.leases.iter().filter(|l| l.key != key).collect();
         let who = |l: &Lease| format!("{} ({})", l.label, l.want.what);
-        if let Some(l) = others.iter().find(|l| l.want.exclusive) {
+        // A session's test and its add-on's program do not keep each other out: it would wait for
+        // itself.
+        let strangers: Vec<&&Lease> = others.iter().filter(|l| session_of(&l.key) != session_of(key)).collect();
+        if let Some(l) = strangers.iter().find(|l| l.want.exclusive) {
             return Err(format!("{} has the PC to itself (exclusive)", who(l)));
         }
-        if want.exclusive && !others.is_empty() {
-            return Err(format!("it was asked to run alone (exclusive); running: {}", others.iter().map(|l| who(l)).collect::<Vec<_>>().join(", ")));
+        if want.exclusive && !strangers.is_empty() {
+            return Err(format!("it was asked to run alone (exclusive); running: {}", strangers.iter().map(|l| who(l)).collect::<Vec<_>>().join(", ")));
         }
         if want.game_host {
             // Clients reach the host that has listened longest: this one must be that when it has
@@ -702,7 +729,7 @@ impl Inner {
                 ));
             }
         }
-        if let Some((pid, exe)) = &out.port_taken {
+        if let Some((pid, exe)) = out.port_taken.as_ref().filter(|_| !want.program) {
             return Err(format!("{exe} (pid {pid}), started outside this queue, listens on port {GAME_PORT}"));
         }
         let running = |l: &Lease| l.want.windows.max(l.clients.len());
@@ -714,9 +741,12 @@ impl Inner {
             return Err(format!("{} tests are running, the most at once", others.len()));
         }
         // Alone on the PC, a test may use the reserve too and count on less than its peak: the
-        // estimates are careful, and refusing the only test helps nobody.
+        // estimates are careful, and refusing the only test helps nobody. Not so an add-on's
+        // program: it was seen to take all of its estimate (7.3 GB, 0.3 GB left, 2026-12-24).
         let free = out.free.minus(self.outstanding(now));
-        let lack = if others.is_empty() {
+        let lack = if others.is_empty() && want.program {
+            need.lacks(free)
+        } else if others.is_empty() {
             Mem { ram: need.ram * 6 / 10, commit: need.commit * 7 / 10, vram: 0 }.lacks(free)
         } else {
             need.lacks(free.minus(limits.reserve))
@@ -784,6 +814,9 @@ fn estimate(want: &Want, limits: &Limits, costs: &Value) -> Mem {
             _ => general,
         }
     };
+    if want.program {
+        return known("program", limits.program);
+    }
     let windows = known("window", limits.window).times(want.windows as u64);
     if want.game_host {
         windows
@@ -798,7 +831,8 @@ fn remember_costs(l: &Lease) {
         return;
     }
     let mut costs = read_json("mcp_costs.json").as_object().cloned().unwrap_or_default();
-    for (kind, peak) in [("host", l.host_peak), ("window", l.window_peak)] {
+    let host = if l.want.program { "program" } else { "host" };
+    for (kind, peak) in [(host, l.host_peak), ("window", l.window_peak)] {
         if peak.ram == 0 {
             continue;
         }
@@ -835,6 +869,7 @@ fn parse_want(req: &Value) -> Want {
         windows: req["windows"].as_u64().unwrap_or(0) as usize,
         joinable: req["joinable"].as_bool().unwrap_or(false),
         exclusive: req["exclusive"].as_bool().unwrap_or(false),
+        program: req["program"].as_bool().unwrap_or(false),
         level: req["level"].as_str().unwrap_or("").to_string(),
         what: req["what"].as_str().unwrap_or("a test").to_string(),
     }
@@ -842,7 +877,7 @@ fn parse_want(req: &Value) -> Want {
 
 fn lease_json(l: &Lease) -> Value {
     json!({
-        "slot": l.slot, "session": l.label, "what": l.want.what, "game_host": l.want.game_host, "joinable": l.want.joinable, "exclusive": l.want.exclusive,
+        "slot": l.slot, "session": l.label, "what": l.want.what, "game_host": l.want.game_host, "joinable": l.want.joinable, "exclusive": l.want.exclusive, "program": l.want.program,
         "windows": l.want.windows, "host_addr": l.host_addr.to_string(), "quarters": l.quarters,
         "host_pid": l.host.as_ref().map(|p| p.pid), "client_pids": l.clients.iter().map(|p| p.pid).collect::<Vec<_>>(),
         "running_seconds": l.granted.elapsed().as_secs(), "idle_seconds": l.last_used.elapsed().as_secs(),
@@ -919,7 +954,7 @@ impl Broker {
             let limits = Limits::from_json(&read_json("mcp_limits.json"));
             let costs = read_json("mcp_costs.json");
             let mut need = estimate(&want, &limits, &costs);
-            if grow && !want.game_host {
+            if grow && !want.game_host && !want.program {
                 need = need.minus(estimate(&Want { windows: 0, ..want.clone() }, &limits, &costs));
             }
             let turn = if grow { Ok(()) } else { inner.my_turn(ticket) };
@@ -933,7 +968,7 @@ impl Broker {
                 return Err("the asking server went away".into());
             }
             // The router has to listen before a client starts.
-            let verdict = verdict.and_then(|()| if want.game_host { Ok(()) } else { self.open_router() });
+            let verdict = verdict.and_then(|()| if want.game_host || want.program { Ok(()) } else { self.open_router() });
             match verdict {
                 Ok(()) if grow => {
                     let more = inner.free_quarters(want.windows);
@@ -1095,7 +1130,7 @@ impl Broker {
             // The session's lease, if any, and every process other leases own.
             "mine" => {
                 let mut inner = self.lock();
-                let waiting = inner.queue.iter().filter(|w| w.key != who.key && w.asking()).count();
+                let waiting = inner.queue.iter().filter(|w| session_of(&w.key) != session_of(&who.key) && w.asking()).count();
                 let foreign: Vec<u32> = inner.leases.iter().filter(|l| l.key != who.key).flat_map(|l| l.host.iter().chain(&l.clients).map(|p| p.pid)).collect();
                 let slots: Vec<usize> = inner.leases.iter().filter(|l| l.key != who.key).map(|l| l.slot).collect();
                 let lease = inner.lease_of(&who.key).map(|l| {
@@ -1154,7 +1189,7 @@ impl Broker {
                 let want = parse_want(req);
                 let mut inner = self.lock();
                 let l = inner.lease_of(&who.key).ok_or("this session has no lease")?;
-                if want.game_host != l.want.game_host || want.windows > l.want.windows || want.joinable != l.want.joinable || want.exclusive != l.want.exclusive {
+                if want.game_host != l.want.game_host || want.windows > l.want.windows || want.joinable != l.want.joinable || want.exclusive != l.want.exclusive || want.program != l.want.program {
                     return Err("the new test needs another lease".into());
                 }
                 l.want.level = want.level;
@@ -1199,7 +1234,7 @@ impl Broker {
                         if let Some(o) = v.as_object_mut() {
                             o.remove("state");
                         }
-                        v["mine"] = json!(l.key == who.key);
+                        v["mine"] = json!(session_of(&l.key) == session_of(&who.key));
                         v["uses_now"] = mem(inner.usage(l));
                         v["expected"] = mem(l.need);
                         v
@@ -1211,7 +1246,7 @@ impl Broker {
                     "input_held_by": inner.input_hold.as_ref().map(|h| json!({"session": h.label, "what": h.what, "mine": h.key == who.key})),
                     "free": {"ram_mb": ram, "commit_mb": commit, "vram_mb": inner.vram.map(|v| v.0)},
                     "limits": {"max_windows": limits.max_windows, "max_tests": limits.max_tests, "reserve": mem(limits.reserve),
-                               "window": mem(limits.window), "host": mem(limits.host)},
+                               "window": mem(limits.window), "host": mem(limits.host), "program": mem(limits.program)},
                     "limits_file": dir().join("mcp_limits.json"),
                     "router": self.router.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|r| r.0.to_string()),
                 }))
@@ -1331,7 +1366,8 @@ impl Broker {
             self.save(inner);
         }
         // Only leases that have clients to route keep the address.
-        let routed = inner.leases.iter().any(|l| !l.want.game_host || l.host_addr != SocketAddr::from((Ipv4Addr::LOCALHOST, GAME_PORT)));
+        let direct = SocketAddr::from((Ipv4Addr::LOCALHOST, GAME_PORT));
+        let routed = inner.leases.iter().any(|l| !l.want.program && (!l.want.game_host || l.host_addr != direct));
         let quiet = inner.leases.is_empty() && inner.queue.is_empty() && inner.input.as_ref().is_none_or(|t| t.until < now);
         if quiet && inner.input_hold.is_none() {
             inner.idle_since.get_or_insert(now);
@@ -1411,7 +1447,7 @@ impl Broker {
                 last_used: now,
             });
         }
-        let routed = inner.leases.iter().any(|l| !l.want.game_host);
+        let routed = inner.leases.iter().any(|l| !l.want.game_host && !l.want.program);
         self.save(&inner);
         drop(inner);
         if routed {
@@ -1676,6 +1712,34 @@ mod tests {
         assert!(i.admit("b", &alone, m, &l, &free(99_000), now).unwrap_err().contains("exclusive"));
         i.leases[0].want.exclusive = true;
         assert!(i.admit("b", &want(false, 0), m, &l, &free(99_000), now).unwrap_err().contains("to itself"));
+    }
+
+    #[test]
+    fn a_sessions_own_program_is_not_in_its_way() {
+        let l = Limits::default();
+        let program = Want { program: true, ..want(false, 0) };
+        let me = Owner { key: "a".into(), pid: 1, label: "a".into() }.program("x");
+        assert_eq!((session_of(&me.key), session_of("a"), me.pid), ("a", "a", std::process::id()));
+        let (now, m) = (Instant::now(), Mem::default());
+        let mut i = Inner::default();
+        i.leases.push(lease(1, "a", Want { exclusive: true, ..want(true, 2) }));
+        // Whoever listens on the game's port is no matter to it.
+        let taken = Outside { port_taken: Some((1, "x.exe".into())), ..free(99_000) };
+        assert!(i.admit(&me.key, &program, m, &l, &taken, now).is_ok());
+        // Alone, too, it waits until there is room for all of it.
+        let need = Mem { ram: 5000, ..m };
+        assert!(Inner::default().admit(&me.key, &program, need, &l, &free(5100), now).is_ok());
+        assert!(Inner::default().admit(&me.key, &program, need, &l, &free(4900), now).is_err());
+        assert!(Inner::default().admit("a", &want(false, 1), need, &l, &free(4900), now).is_ok());
+        assert!(i.admit("b + x@1", &program, m, &l, &taken, now).unwrap_err().contains("to itself"));
+        // The other way round, too; and its memory counts like any other's.
+        i.leases = vec![lease(1, &me.key, program.clone())];
+        assert!(i.admit("a", &Want { exclusive: true, ..want(true, 2) }, m, &l, &free(99_000), now).is_ok());
+        assert!(i.admit("b", &Want { exclusive: true, ..want(true, 2) }, m, &l, &free(99_000), now).is_err());
+        assert!(i.admit("a", &want(false, 1), Mem { ram: 2000, ..m }, &l, &free(6400), now).unwrap_err().contains("not enough"));
+        assert_eq!(estimate(&program, &l, &Value::Null), l.program);
+        let known = json!({"program l": {"ram_mb": 1000, "commit_mb": 2000}, "host l": {"ram_mb": 9, "commit_mb": 9}});
+        assert_eq!(estimate(&program, &l, &known), Mem { ram: 1100, commit: 2200, vram: 0 });
     }
 
     #[test]
