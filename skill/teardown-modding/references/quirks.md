@@ -2136,6 +2136,10 @@ compared with Lua versions over 200 to 1500 random cases):
   slots are empty without a game mode; each window's log starts with an `Args:` line that
   joins the arguments with spaces, so it does not show the quoting; separate global-mod
   arguments make the host drop all but the first, authoring.md section 13) and `-half_screen 2 -mod_test_client -logfile <appdata>/log_1.txt`.
+  Several tests can run at once, but every client connects to the PC's first address at port 8000 (an address on its
+  command line is ignored) and every host listens on port 8000 of all addresses: of several hosts
+  the one that has listened longest gets all connections (seen with two listening sockets that share the port as the
+  hosts do, 2026-12-24; two hosts listening without an error: 2026-12-03). The MCP server's broker works around it.
   They start without the main game running. The MCP server sets `SteamAppId=1167630` in their
   environment; whether that is required was not checked.
 - **Test window gone about 1.4 s after the start with exit code 0x35 (53): check that Steam is

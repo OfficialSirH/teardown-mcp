@@ -47,7 +47,6 @@ struct BITMAPINFO {
 
 #[link(name = "user32")]
 extern "system" {
-    fn FindWindowW(class: *const u16, title: *const u16) -> HANDLE;
     fn GetClientRect(hwnd: HANDLE, rect: *mut RECT) -> i32;
     fn ClientToScreen(hwnd: HANDLE, pt: *mut POINT) -> i32;
     fn IsIconic(hwnd: HANDLE) -> i32;
@@ -104,12 +103,6 @@ unsafe fn grab(hwnd: HANDLE, w: i32, h: i32, from_screen: bool) -> Option<Vec<u8
 
 fn is_black(bgra: &[u8]) -> bool {
     bgra.chunks_exact(4).step_by(97).all(|p| p[0] < 8 && p[1] < 8 && p[2] < 8)
-}
-
-/// Is there a top-level window with exactly this title?
-pub fn window_exists(title: &str) -> bool {
-    let wide: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
-    unsafe { !FindWindowW(std::ptr::null(), wide.as_ptr()).is_null() }
 }
 
 pub struct Shot {

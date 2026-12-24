@@ -8,6 +8,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 const EXE: &str = "teardown_modtest.exe";
 const STEAM_APP_ID: &str = "1167630";
@@ -180,15 +181,6 @@ pub fn find_folder(mod_arg: &str, game_dir: &Path, local_mods: &Path, appdata: &
         .or_else(|| mod_folder(mod_arg, game_dir, local_mods))
 }
 
-pub fn running() -> bool {
-    !pids(EXE).is_empty()
-}
-
-/// Process ids of the open test windows (teardown_modtest.exe).
-pub fn pids_of_tests() -> Vec<u32> {
-    pids(EXE)
-}
-
 /// Process ids of every running process with this image name (`tasklist`, CSV rows
 /// `"name","pid",...`; no match prints an INFO line instead).
 fn pids(image: &str) -> Vec<u32> {
@@ -244,28 +236,8 @@ pub fn new_main_game_note(before: &[u32]) -> String {
     )
 }
 
-/// Close the test windows. They never write the savegame, so nothing is lost.
-pub fn stop() -> bool {
-    let was = running();
-    if was {
-        let _ = Command::new("taskkill")
-            .args(["/IM", EXE, "/F"])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-        for _ in 0..50 {
-            if !running() {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(100));
-        }
-    }
-    was
-}
-
 #[cfg(windows)]
-fn keep_stdio_private() {
+pub fn keep_stdio_private() {
     // A started game inherits every inheritable handle of ours, including the pipes an MCP
     // client talks to us through; the client would then wait on the game for end-of-output.
     #[link(name = "kernel32")]
@@ -284,7 +256,55 @@ fn keep_stdio_private() {
 }
 
 #[cfg(not(windows))]
-fn keep_stdio_private() {}
+pub fn keep_stdio_private() {}
+
+/// This server's lease: its slot (which log files are its own) and whether it runs alone.
+static SLOT: AtomicUsize = AtomicUsize::new(1);
+static EXCLUSIVE: AtomicBool = AtomicBool::new(false);
+
+pub fn set_slot(slot: usize, exclusive: bool) {
+    SLOT.store(slot, Ordering::SeqCst);
+    EXCLUSIVE.store(exclusive, Ordering::SeqCst);
+}
+
+/// A log file's name in slot `slot`: slot 1 has the plain names (log_0.txt, log_d1.txt,
+/// log_dedicated_host.txt), the others log_s2_0.txt, log_s2_d1.txt, ...
+fn in_slot(slot: usize, plain: &str) -> String {
+    match plain.strip_prefix("log_") {
+        Some(rest) if slot > 1 => format!("log_s{slot}_{rest}"),
+        _ => plain.to_string(),
+    }
+}
+
+/// The file of this server's own test for a plain log name (read_log's `file`); names that are
+/// not a test's stay as they are.
+pub fn own_log(name: &str) -> String {
+    let test = name.strip_prefix("log_").and_then(|r| r.strip_suffix(".txt")).is_some_and(|r| {
+        r == "dedicated_host" || (!r.is_empty() && r.strip_prefix('d').unwrap_or(r).chars().all(|c| c.is_ascii_digit()))
+    });
+    if test { in_slot(SLOT.load(Ordering::SeqCst), name) } else { name.to_string() }
+}
+
+/// Does a log file belong to the test in slot `slot`?
+pub fn log_in_slot(name: &str, slot: usize) -> bool {
+    match name.strip_prefix("log_s").and_then(|r| r.split_once('_')).and_then(|(n, _)| n.parse::<usize>().ok()) {
+        Some(n) => n == slot,
+        None => slot == 1 && name != "log.txt",
+    }
+}
+
+/// Tests give way to what the user does on the PC, unless one was asked to run alone (to be
+/// measured).
+#[cfg(windows)]
+fn priority(c: &mut Command) {
+    use std::os::windows::process::CommandExt;
+    if !EXCLUSIVE.load(Ordering::SeqCst) {
+        c.creation_flags(0x4000); // BELOW_NORMAL_PRIORITY_CLASS
+    }
+}
+
+#[cfg(not(windows))]
+fn priority(_c: &mut Command) {}
 
 /// Start the test exe; returns its process id.
 fn spawn_exe(game_dir: &Path, args: Vec<String>) -> Result<u32, String> {
@@ -294,8 +314,9 @@ fn spawn_exe(game_dir: &Path, args: Vec<String>) -> Result<u32, String> {
         return Err(format!("{} not found (set TEARDOWN_DIR to the game folder)", exe.display()));
     }
     require_steam()?;
-    Command::new(&exe)
-        .args(&args)
+    let mut c = Command::new(&exe);
+    priority(&mut c);
+    c.args(&args)
         .current_dir(game_dir)
         // Started outside Steam's own launch, the game needs to be told which app it is.
         .env("SteamAppId", STEAM_APP_ID)
@@ -311,32 +332,45 @@ fn spawn_exe(game_dir: &Path, args: Vec<String>) -> Result<u32, String> {
 
 /// The log file of the test's client number `n` (1, 2, ...): `log_<n>.txt`.
 pub fn client_log(n: usize) -> String {
-    format!("log_{n}.txt")
+    own_log(&format!("log_{n}.txt"))
+}
+
+/// The log file of the game's own test host.
+pub fn host_log() -> String {
+    own_log("log_0.txt")
+}
+
+/// Where a window goes: a quarter of the screen (1..4), or its half when the test has the
+/// screen to itself.
+fn place(quarter: Option<usize>, half: &str) -> [String; 2] {
+    match quarter {
+        Some(q) => ["-quarter_screen".into(), q.to_string()],
+        None => ["-half_screen".into(), half.into()],
+    }
 }
 
 /// One client window, to join a host that is already running (a late join). `n` numbers the
 /// client and picks its log file; every client is named "Client1" in the game and its window
 /// titled "TD - Client1" (measured 2026-12-09), so only the process id tells them apart.
 /// Returns the client's process id.
-pub fn start_client(game_dir: &Path, appdata: &Path, n: usize) -> Result<u32, String> {
-    spawn_exe(
-        game_dir,
-        ["-half_screen", "2", "-mod_test_client", "-logfile", &fwd(&appdata.join(client_log(n)))]
-            .iter()
-            .map(|s| s.to_string())
-            .collect(),
-    )
+pub fn start_client(game_dir: &Path, appdata: &Path, n: usize, quarter: Option<usize>) -> Result<u32, String> {
+    let log = appdata.join(client_log(n));
+    let _ = std::fs::remove_file(&log);
+    let mut args = place(quarter, "2").to_vec();
+    args.extend(["-mod_test_client".into(), "-logfile".into(), fwd(&log)]);
+    spawn_exe(game_dir, args)
 }
 
 /// A dedicated-server test's client number `n`: its log file.
 pub fn dedicated_client_log(n: usize) -> String {
-    format!("log_d{n}.txt")
+    own_log(&format!("log_d{n}.txt"))
 }
 
-/// A test client for a dedicated-server host: it finds that host on its own. The window is put
-/// in quarter `n` of the screen (1..4) and titled "TD - Client<member>" by the game.
-pub fn start_dedicated_client(game_dir: &Path, appdata: &Path, n: usize) -> Result<u32, String> {
-    let quarter = ((n - 1) % 4 + 1).to_string();
+/// A test client for a dedicated-server host: the broker's router takes it to its test's host.
+/// The window is put in a quarter of the screen (1..4) and titled "TD - Client<member>" by the
+/// game.
+pub fn start_dedicated_client(game_dir: &Path, appdata: &Path, n: usize, quarter: Option<usize>) -> Result<u32, String> {
+    let quarter = quarter.unwrap_or((n - 1) % 4 + 1).to_string();
     spawn_exe(
         game_dir,
         ["-quarter_screen", &quarter, "-mod_test_client", "-logfile", &fwd(&appdata.join(dedicated_client_log(n)))]
@@ -352,8 +386,9 @@ pub fn start_dedicated_host(exe: &Path, args: &[String], cwd: &Path, log: &Path)
     keep_stdio_private();
     let out = std::fs::File::create(log).map_err(|e| format!("cannot create {}: {e}", log.display()))?;
     let err = out.try_clone().map_err(|e| e.to_string())?;
-    Command::new(exe)
-        .args(args)
+    let mut c = Command::new(exe);
+    priority(&mut c);
+    c.args(args)
         .current_dir(cwd)
         .stdin(Stdio::null())
         .stdout(Stdio::from(out))
@@ -372,14 +407,16 @@ pub fn kill_pid(pid: u32) {
         .status();
 }
 
-/// Returns the client's process id when a client was started.
-pub fn start(l: &Launch, game_dir: &Path, appdata: &Path) -> Result<Option<u32>, String> {
-    let spawn = |args: Vec<String>| spawn_exe(game_dir, args);
+/// Start the host window; returns its process id. `quarter`: as `place`.
+pub fn start_host(l: &Launch, game_dir: &Path, appdata: &Path, quarter: Option<usize>) -> Result<u32, String> {
     // Alone, the host gets a normal window instead of the left half of the screen.
     let mut host: Vec<String> = Vec::new();
-    if l.client {
-        host.extend(["-half_screen".to_string(), "1".to_string()]);
+    if l.client || quarter.is_some() {
+        host.extend(place(quarter, "1"));
     }
+    // An old log would hold the last game's lines, its bridge's address among them.
+    let log = appdata.join(host_log());
+    let _ = std::fs::remove_file(&log);
     // The two slots after the level take what the mod manager's Command("mods.testplay", n,
     // mod, layers, gameModeId) passes: layers, then the game mode.
     host.extend(["-mod_test_host", &l.mod_id, &l.level, &l.layers, &l.game_mode].iter().map(|s| s.to_string()));
@@ -389,17 +426,21 @@ pub fn start(l: &Launch, game_dir: &Path, appdata: &Path) -> Result<Option<u32>,
     // host's "Args:" log line joins arguments with spaces and hides the difference.
     host.push(l.global_mods.join(" "));
     host.push("-logfile".into());
-    host.push(fwd(&appdata.join("log_0.txt")));
-    spawn(host)?;
-    if !l.client {
-        return Ok(None);
-    }
-    start_client(game_dir, appdata, 1).map(Some)
+    host.push(fwd(&log));
+    spawn_exe(game_dir, host)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::parse_tasklist;
+    use super::{in_slot, log_in_slot, parse_tasklist};
+
+    #[test]
+    fn logs_by_slot() {
+        assert_eq!(in_slot(1, "log_0.txt"), "log_0.txt");
+        assert_eq!(in_slot(3, "log_d1.txt"), "log_s3_d1.txt");
+        assert!(log_in_slot("log_s2_0.txt", 2) && !log_in_slot("log_s2_0.txt", 1) && !log_in_slot("log_0.txt", 2));
+        assert!(log_in_slot("log_0.txt", 1) && !log_in_slot("log.txt", 1));
+    }
 
     #[test]
     fn tasklist_rows() {

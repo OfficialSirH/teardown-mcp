@@ -1,6 +1,8 @@
 //! Teardown MCP server (stdio). Drives a running Teardown through the "MCP Bridge" mod.
 
 mod bridge;
+#[cfg(windows)]
+mod broker;
 mod errors;
 mod mptest;
 #[cfg(windows)]
@@ -30,6 +32,7 @@ After editing another mod's scripts, XML or assets, call reload_scene: it restar
 Scripts are #version 2: the host has a server half and a client half with separate Lua globals; pick the half with `side`. \
 World changes (spawn, delete, moving bodies, player health) belong on the server; Ui* and local-player camera/input belong on the client. \
 run_lua runs in the bridge mod's own script, so it sees the engine API and the registry but not other scripts' Lua globals. \
+Several sessions share this PC: a test start waits in line by itself when there is no room (test_queue shows who runs and waits), every tool sees only this session's test and the normal game, and a test you no longer need keeps others waiting, so stop it. \
 reload_scene, mp_test_start and mp_test_join list the script errors they caused; script_errors looks again later. \
 The message of a Lua runtime error shows only as red text on screen: use screenshot to see it.";
 
@@ -44,7 +47,7 @@ fn send(msg: &Value) {
 
 #[cfg(windows)]
 fn host_test_window() -> bool {
-    shot::window_exists("TD - Host")
+    !diag::games(Some("TD - Host")).is_empty()
 }
 
 #[cfg(not(windows))]
@@ -73,9 +76,30 @@ fn test_window() -> bool {
     host_test_window() || client_test_window()
 }
 
-/// A dedicated-server test: the host program this server started.
+/// What the broker gave this session (broker.rs): its place among the tests on this PC.
+#[derive(Clone, Default)]
+struct Lease {
+    slot: usize,
+    /// The game's own test host (else a dedicated one).
+    game_host: bool,
+    exclusive: bool,
+    /// Where a dedicated host has to listen.
+    host_addr: String,
+    /// Screen quarters for its windows; empty: the test has the screen to itself.
+    quarters: Vec<usize>,
+    host_pid: Option<u32>,
+}
+
+impl Lease {
+    fn quarter(&self, window: usize) -> Option<usize> {
+        self.quarters.get(window).copied()
+    }
+}
+
+/// A dedicated-server test: the host program this session started.
+#[derive(Clone)]
 struct Dedicated {
-    host: std::process::Child,
+    host_pid: u32,
     /// Its output, in the log folder (read_log reads it).
     log: String,
     /// A client counts as in once the output has one more line with this text (else: once its
@@ -145,6 +169,44 @@ fn describe_clients(cs: &[TestClient]) -> String {
         .join(", ")
 }
 
+/// The request being answered, and whether its client has cancelled it: a call can wait in line for
+/// long, and must not start a game nobody waits for any more.
+static CURRENT: std::sync::Mutex<Option<Value>> = std::sync::Mutex::new(None);
+static CANCELLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn cancelled() -> bool {
+    CANCELLED.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// A request starts.
+fn begin(id: &Value) {
+    let mut c = CURRENT.lock().unwrap_or_else(|e| e.into_inner());
+    *c = Some(id.clone());
+    CANCELLED.store(false, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Reads stdin on a thread of its own, so that a cancellation is seen while a call runs.
+fn requests() -> std::sync::mpsc::Receiver<String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lock().lines() {
+            let Ok(line) = line else { break };
+            if line.contains("notifications/cancelled") {
+                let msg: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
+                let c = CURRENT.lock().unwrap_or_else(|e| e.into_inner());
+                if msg["method"] == json!("notifications/cancelled") && c.as_ref() == Some(&msg["params"]["requestId"]) {
+                    CANCELLED.store(true, std::sync::atomic::Ordering::SeqCst);
+                }
+                continue;
+            }
+            if tx.send(line).is_err() {
+                break;
+            }
+        }
+    });
+    rx
+}
+
 fn env_path(name: &str) -> Option<PathBuf> {
     std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
 }
@@ -155,6 +217,17 @@ fn tool(name: &str, description: &str, props: Value, required: &[&str]) -> Value
         "description": description,
         "inputSchema": { "type": "object", "properties": props, "required": required }
     })
+}
+
+/// The level a dedicated host's arguments name, for the broker's memory estimates.
+fn level_of(args: &[String]) -> String {
+    let is_mod = |a: &String| ["builtin-", "local-", "steam-", "dlc-"].iter().any(|p| a.starts_with(p));
+    let after = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
+    let level = after("--level-mod").or_else(|| args.iter().find(|a| is_mod(a)).cloned()).unwrap_or_default();
+    match after("--level") {
+        Some(l) => format!("{level} {l}"),
+        None => level,
+    }
 }
 
 /// Every tool that works on a window or a script side also takes `client`.
@@ -175,9 +248,16 @@ fn tool_list() -> Value {
     let vec3 = |d: &str| json!({"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": d});
     let rot = json!({"type": "array", "items": {"type": "number"}, "description": "Rotation: quaternion [x,y,z,w] or Euler degrees [x,y,z]."});
     let timeout = json!({"type": "number", "description": "Seconds to wait for the new scene (default 1800; heavy mods can take minutes)."});
+    let queue_secs = json!({"type": "number", "description": "Seconds to wait in line for room on this PC when other sessions' tests are running (default 600). The place in line is kept for 2 minutes after that: call again to go on waiting."});
+    let exclusive = json!({"type": "boolean", "description": "Run alone: wait until no other session's test runs, and let none start next to it (for performance measurements; default false). Stop the test as soon as you are done."});
     let player = json!({"type": "integer", "description": "Player id (default 0: the host on the server, the local player on the client)."});
     json!([
         tool("ping", "Check that the game answers. Returns game version, level path, scene counter, the players (on the server side each with `ready`: that player's own game has loaded the level and runs its scripts), `state` (\"PLAY\" in a level), `paused` (a pause menu is open; in the multiplayer test nothing stops) and `paused_sp` (single-player pause: only side=client commands run).", json!({"side": side}), &[]),
+        tool("test_queue", "What runs on this PC for all sessions: every test with its session, windows, memory and age, who waits in line, free memory, and the limits (mcp_limits.json changes them). Starts of tests take their turn by themselves; use this to see why one waits.", json!({}), &[]),
+        tool("quiet_pc", "Have the PC to yourself for work that needs it quiet but starts no test here (a benchmark, a heavy build): waits until no session's test runs, then holds every new one back until the process `pid` ends or `quiet_pc` is called with done=true.",
+            json!({"pid": {"type": "integer", "description": "The process that does the work (a script passes its own): the hold ends with it."},
+                   "what": {"type": "string", "description": "What it is, for the others in line."},
+                   "done": {"type": "boolean", "description": "End this session's hold."}, "queue_secs": queue_secs}), &[]),
         tool("bridge_status", "Bridge state without talking to the game: file paths and the mod's saved status keys.", json!({}), &[]),
         tool("run_lua", "Run Lua code in the game and return its return values and anything it print()s. An expression works too (\"GetPlayerHealth()\"). Full Teardown API available.",
             json!({"code": {"type": "string"}, "file": {"type": "string", "description": "Absolute path of a Lua file to run instead of `code` (forward slashes). Use it for anything longer than a few lines."}, "side": side}), &[]),
@@ -231,14 +311,16 @@ fn tool_list() -> Value {
                    "window": {"type": "string", "description": "Game window, as send_input (normally set through `client`)."},
                    "restore_focus": {"type": "boolean", "description": "Give focus back to the window that had it (default true)."}}), &["target"]),
         tool("debug_print", "Print a line in the game's on-screen debug console.", json!({"text": {"type": "string"}, "side": side}), &["text"]),
-        tool("mp_test_start", "Start Teardown's local multiplayer test: two game windows on this PC (\"TD - Host\" and \"TD - Client1\") running the given mod's level, with the MCP Bridge mod loaded, then wait until the host answers and the client's player is in the level. Use this to test a mod in multiplayer; commands then go to the host window. Refuses at once, starting and closing nothing, when Steam is not running (ask the user to start it); notes it when the normal game (teardown.exe) started during the call.",
+        tool("mp_test_start", "Start Teardown's local multiplayer test: two game windows on this PC (\"TD - Host\" and \"TD - Client1\") running the given mod's level, with the MCP Bridge mod loaded, then wait until the host answers and the client's player is in the level. Use this to test a mod in multiplayer; commands then go to the host window. Several sessions can test at once: when there is no room (memory, or another session has the game's one test host), the call waits in line and starts by itself. Refuses at once, starting and closing nothing, when Steam is not running (ask the user to start it); notes it when the normal game (teardown.exe) started during the call.",
             json!({"mod": {"type": "string", "description": "Mod to start: its id (\"local-my-mod\", \"steam-<workshop id>\", \"builtin-<name>\") or its folder name under Documents/Teardown/mods (\"My Mod\")."},
                    "level": {"type": "string", "description": "Level XML, relative to the mod folder or a full path (default main.xml)."},
                    "extra_mods": {"type": "array", "items": {"type": "string"}, "description": "Ids of further global mods to load besides the bridge, e.g. [\"builtin-mpclassics\"] for its game modes."},
                    "game_mode": {"type": "string", "description": "Start with this game mode, as the mod manager's game mode choice does: \"<mod id>.<key>\", the key being the gamemodes.txt section name in lower case with spaces as '-' (\"builtin-mpclassics.deathmatch\", \"local-my-mod.my-mode\"). A content mode's `layers` are read from its mod's gamemodes.txt; a global mode needs its mod in `extra_mods` (default none)."},
                    "layers": {"type": "string", "description": "Level layers to enable. Default: the game_mode's `layers` from gamemodes.txt, else none."},
                    "players": {"type": "integer", "enum": [1, 2, 3, 4], "description": "2 (default): host and client windows. 1: the host window alone, still a multiplayer session (server and client halves, multiplayer rules), quicker to start and lighter. 3 or 4: further clients join one after another (each with its own log file, log_2.txt ...); they all have the title \"TD - Client1\", so the answer lists each one's player id and pid for `client`."},
-                   "restart": {"type": "boolean", "description": "Close a multiplayer test that is already running and start a new one (default false)."},
+                   "restart": {"type": "boolean", "description": "Close this session's running test and start a new one (default false). Other sessions' tests are never touched."},
+                   "queue_secs": queue_secs, "exclusive": exclusive,
+                   "joinable": {"type": "boolean", "description": "With players 1: other programs, or mp_test_join, will join this host at port 8000. Only one test at a time can have that; hosts that nobody joins run next to each other (default false)."},
                    "wait_for_client": {"type": "boolean", "description": "Also wait until the client window's player is in the level (default true with 2 players)."},
                    "timeout_secs": {"type": "number", "description": "Seconds to wait for the level to load (default 1800)."},
                    "mute": {"type": "boolean", "description": "Mute the test windows through Windows' per-program mute switch, so they make no sound (default true, or the last choice made with this or game_audio). Pass false when the user needs to hear the game. The game's own volume settings are not touched."}}), &["mod"]),
@@ -249,20 +331,23 @@ fn tool_list() -> Value {
                    "clients": {"type": "integer", "description": "Test clients to start, one after another (default 1, 0..4)."},
                    "ready_text": {"type": "string", "description": "Text in the host program's output that says clients can join (default \"waiting for test clients\")."},
                    "client_ready_text": {"type": "string", "description": "Text the host program prints once per client that is in (e.g. a started line). Given, a client counts as in once one more such line appears, even if its bridge does not answer; otherwise the wait is for its bridge's answer."},
-                   "restart": {"type": "boolean", "description": "Close a running test (dedicated or the game's own) first (default false)."},
+                   "restart": {"type": "boolean", "description": "Close this session's running test (dedicated or the game's own) first (default false). Other sessions' tests are never touched."},
+                   "queue_secs": queue_secs, "exclusive": exclusive,
+                   "listen_arg": {"type": "string", "description": "The host program's option for the IP address it listens on (default \"--listen\"). The server adds it with an address of this test's own (127.0.0.x, port 8000), and the test clients are routed there. If `args` has it already, clients are routed to that address."},
                    "mute": {"type": "boolean", "description": "Mute the client windows (default true, or the last choice)."},
                    "timeout_secs": {"type": "number", "description": "Seconds to wait for the host and for each client (default 300)."}}), &["args"]),
         tool("dedicated_join", "INTERNAL: needs the project owner's private dedicated-server host program, which is not published; without it this tool cannot be used (use mp_test_start). One more test client for the running dedicated-server test; waits until its bridge answers and returns its player id and pid.",
-            json!({"timeout_secs": {"type": "number", "description": "Seconds to wait (default 300)."}}), &[]),
-        tool("dedicated_stop", "INTERNAL: needs the project owner's private dedicated-server host program, which is not published; without it this tool cannot be used (use mp_test_start). Close the dedicated-server test this server started: its client windows (by process id) and the host program.", json!({}), &[]),
+            json!({"timeout_secs": {"type": "number", "description": "Seconds to wait (default 300)."}, "queue_secs": queue_secs}), &[]),
+        tool("dedicated_stop", "INTERNAL: needs the project owner's private dedicated-server host program, which is not published; without it this tool cannot be used (use mp_test_start). Close this session's dedicated-server test: its client windows and the host program (by process id).", json!({}), &[]),
         tool("wait_for_players", "Wait until at least `count` players are in the level with their game's scripts running (each client's game reports to the host once it is really in). Use this instead of guessing from logs or screenshots whether a client has finished joining. Returns the player list.",
             json!({"count": {"type": "integer", "description": "Players needed (default 2)."},
                    "timeout_secs": {"type": "number", "description": "Seconds to wait (default 300)."}}), &[]),
-        tool("mp_test_stop", "Close the local multiplayer test windows. With client_only, close only the client window: its player leaves and the host keeps running.",
+        tool("mp_test_stop", "Close this session's multiplayer test windows (never another session's), which makes room for a test that waits. Call it as soon as you are done with a test. With client_only, close only the client window: its player leaves and the host keeps running.",
             json!({"client_only": {"type": "boolean", "description": "Close only a client window (a player leaving; default false). With several clients, pick it with `client`."},
                    "client": {"type": "integer", "description": "With client_only: the player id of the client to close."}}), &[]),
         tool("mp_test_join", "A late join: start a multiplayer test client window, to join a host that is already running (e.g. one started with mp_test_start players: 1), and wait until its player is in the level. Clients already in stay: each call adds one (own log file log_<n>.txt). Returns its player id and pid, and the player list.",
-            json!({"timeout_secs": {"type": "number", "description": "Seconds to wait for the player (default 300)."}}), &[]),
+            json!({"timeout_secs": {"type": "number", "description": "Seconds to wait for the player (default 300)."}, "queue_secs": queue_secs,
+                   "via": {"type": "string", "description": "ip:port of a program in between that passes the connection on to the host (a recorder): this session's clients connect to it instead."}}), &[]),
         tool("record", "Record Lua expressions in the game over time: each side's game evaluates them every `interval` seconds (default every tick) for `seconds`, inside its own tick callback, optionally while a send_input sequence runs; then the samples are fetched, written to one JSON-lines file and summarised (per expression: samples, first / last, min / max for numbers, errors). Times are each game's own GetTime() from its recording start: the sides start up to a few hundred ms apart (they read the command file in turn), so compare shapes and events rather than exact times across sides. Interval 0 samples every tick of that game's server.tick / client.tick (about 41 a second each with host and two clients on one laptop).",
             json!({"exprs": {"type": "object", "description": "Expressions per side, e.g. {\"server\": [\"GetPlayerTransform(1).pos\"], \"client\": [\"GetPlayerCameraTransform().pos\"], \"remote\": [\"GetPlayerVelocity()\"]}. Each is a Lua expression (its first value is kept; wrap several in {}). Sides: server, client (the host's client half), remote (each joined test client)."},
                    "seconds": {"type": "number", "description": "Length of the recording (default 5, 0.5..120)."},
@@ -336,7 +421,7 @@ fn tool_list() -> Value {
                    "list": {"type": "boolean", "description": "Only explain the checks (no mod needed)."}}), &[]),
         tool("read_log", "Read the end of Teardown's log file (level loads, missing files/prefabs/sounds, disabled scripts). log.txt is written out completely only at a normal exit, so it can lag far behind the running game; log_sentry.txt is the log of the last session that crashed (written by the crash handler, with times and tags). In the multiplayer test the windows log to log_0.txt (host) and log_1.txt (client), written in 4 KB blocks. A Lua runtime error logs only a WARNING line with the script's path, every time it happens; its message and line number show only on screen: use screenshot for those. Older sessions are in log_0.txt etc.",
             json!({"lines": {"type": "integer", "description": "Lines from the end (default 80)."}, "contains": {"type": "string", "description": "Only lines containing this text (case-insensitive)."},
-                   "level": {"type": "string", "enum": ["all", "warning", "error"]}, "file": {"type": "string", "description": "Log file name (default log.txt)."},
+                   "level": {"type": "string", "enum": ["all", "warning", "error"]}, "file": {"type": "string", "description": "Log file name (default: this session's test host's log, else log.txt). log_0.txt, log_1.txt, log_d1.txt, log_dedicated_host.txt mean this session's test, whatever its files are called."},
                    "bridge_lines": {"type": "boolean", "description": "Also show the bridge's own reply lines (\"Couldn't find sound bank .../mcpr_...\", hundreds a minute in the multiplayer test; hidden by default)."}}), &[]),
     ])
 }
@@ -436,6 +521,14 @@ struct Server {
     log_dir: PathBuf,
     game_dir: PathBuf,
     response: Duration,
+    /// This session's test, as the broker has it.
+    lease: Option<Lease>,
+    /// Other sessions waiting for room, as of this call.
+    waiting: u64,
+    #[cfg(windows)]
+    owner: broker::Owner,
+    #[cfg(windows)]
+    broker: Option<broker::Client>,
     /// Process id of the multiplayer test client this server last started: a wait for it to
     /// join ends as soon as that process exits.
     client_pid: Option<u32>,
@@ -460,6 +553,231 @@ struct Server {
 }
 
 impl Server {
+    /// A request to the broker. `start`: start it when it is not running (else Err).
+    #[cfg(windows)]
+    fn ask_broker(&mut self, req: &Value, start: bool, progress: &mut dyn FnMut(&str)) -> Result<Value, String> {
+        // A connection to a broker that has ended since fails on its first use: once more.
+        for again in [true, false] {
+            if self.broker.is_none() {
+                self.broker = Some(broker::Client::connect(&self.owner, start)?);
+            }
+            let Some(b) = self.broker.as_mut() else { break };
+            let mut waiting = |w: &str| {
+                progress(w);
+                !cancelled()
+            };
+            match b.call(req, &mut waiting) {
+                Err(e) if e == broker::GAVE_UP => {
+                    self.broker = None;
+                    return Err(e);
+                }
+                Err(e) if e.starts_with("broker:") => {
+                    self.broker = None;
+                    if !again {
+                        return Err(e);
+                    }
+                }
+                r => return r,
+            }
+        }
+        Err("broker: no connection".into())
+    }
+
+    /// Before each call: which test is this session's (another server process of the session, such
+    /// as tools/mcp_call.py, may have started or closed it), and which windows are others'.
+    #[cfg(windows)]
+    fn sync(&mut self) {
+        // Without a broker nothing runs, unless it died: a new one takes over the tests it had.
+        let Ok(v) = self.ask_broker(&json!({"op": "mine"}), broker::left_tests(), &mut |_| {}) else {
+            self.apply_lease(&Value::Null, vec![], vec![]);
+            return;
+        };
+        let pids = v["foreign_pids"].as_array().into_iter().flatten().filter_map(|p| p.as_u64().map(|p| p as u32)).collect();
+        let slots = v["foreign_slots"].as_array().into_iter().flatten().filter_map(|p| p.as_u64().map(|p| p as usize)).collect();
+        self.waiting = v["waiting"].as_u64().unwrap_or(0);
+        self.apply_lease(&v["lease"], pids, slots);
+    }
+
+    #[cfg(windows)]
+    fn apply_lease(&mut self, v: &Value, foreign: Vec<u32>, foreign_slots: Vec<usize>) {
+        let before = self.lease.as_ref().map(|l| (l.slot, l.host_pid));
+        if v.is_object() {
+            let l = Lease {
+                slot: v["slot"].as_u64().unwrap_or(1) as usize,
+                game_host: v["game_host"].as_bool().unwrap_or(false),
+                exclusive: v["exclusive"].as_bool().unwrap_or(false),
+                host_addr: v["host_addr"].as_str().unwrap_or("").into(),
+                quarters: v["quarters"].as_array().into_iter().flatten().filter_map(|q| q.as_u64().map(|q| q as usize)).collect(),
+                // quiet_pc's process is the caller's own, not a test's to close.
+                host_pid: v["host_pid"].as_u64().map(|p| p as u32).filter(|_| v["state"]["quiet"] != json!(true)),
+            };
+            let st = &v["state"];
+            self.clients = st["clients"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|c| {
+                    Some(TestClient {
+                        n: c["n"].as_u64()? as usize,
+                        log: c["log"].as_str()?.into(),
+                        pid: c["pid"].as_u64()? as u32,
+                        player: c["player"].as_i64(),
+                    })
+                })
+                .collect();
+            self.dedicated = l.host_pid.filter(|_| !l.game_host).map(|host_pid| Dedicated {
+                host_pid,
+                log: st["host_log"].as_str().unwrap_or("log_dedicated_host.txt").into(),
+                client_ready_text: st["client_ready_text"].as_str().map(String::from),
+            });
+            for c in &self.clients {
+                diag::watch(c.pid, if l.game_host { "TD - Client1" } else { "TD - Client*" });
+            }
+            if let Some(p) = l.host_pid {
+                diag::watch(p, if l.game_host { "TD - Host" } else { "host program" });
+            }
+            self.lease = Some(l);
+        } else {
+            if self.lease.take().is_some() {
+                self.bridge.forget_games();
+            }
+            self.clients.clear();
+            self.dedicated = None;
+        }
+        let after = self.lease.as_ref().map(|l| (l.slot, l.host_pid));
+        if after.is_some() && after != before {
+            self.bridge.forget_games();
+            self.bridge.set_alive(true);
+        }
+        let slot = self.lease.as_ref().map(|l| l.slot);
+        mptest::set_slot(slot.unwrap_or(1), self.lease.as_ref().is_some_and(|l| l.exclusive));
+        diag::set_scope(self.lease.as_ref().map(|_| self.my_pids()), foreign);
+        diag::set_dedicated(self.dedicated.is_some());
+        self.bridge.dedicated = self.dedicated.is_some();
+        self.bridge.own_log = match slot {
+            Some(s) => Box::new(move |name| mptest::log_in_slot(name, s)),
+            // No test: the normal game's log, and a test window somebody opened by hand.
+            None => Box::new(move |name| !foreign_slots.iter().any(|s| mptest::log_in_slot(name, *s))),
+        };
+    }
+
+    #[cfg(not(windows))]
+    fn sync(&mut self) {}
+
+    /// The processes of this session's test.
+    fn my_pids(&self) -> Vec<u32> {
+        self.lease.iter().filter_map(|l| l.host_pid).chain(self.clients.iter().map(|c| c.pid)).collect()
+    }
+
+    /// Get in line for a test and wait for room. `a`: the tool's arguments.
+    #[cfg(windows)]
+    fn acquire(&mut self, want: Value, a: &Value, progress: &mut dyn FnMut(&str)) -> Result<String, String> {
+        let mut req = want;
+        req["exclusive"] = json!(a["exclusive"].as_bool().unwrap_or(false));
+        // The lease it has is kept when it is enough, so a restart does not go to the end of the
+        // line; the broker is told before the old windows close.
+        if self.lease.is_some() {
+            req["op"] = json!("renew");
+            let old = self.my_pids();
+            let kept = self.ask_broker(&req, true, progress);
+            self.close_processes(&old);
+            match kept {
+                Ok(v) => {
+                    self.apply_lease(&v, vec![], vec![]);
+                    self.sync();
+                    self.bridge.forget_games();
+                    return Ok(String::new());
+                }
+                Err(_) => {
+                    let _ = self.ask_broker(&json!({"op": "release"}), true, progress);
+                    self.sync();
+                }
+            }
+        }
+        req["op"] = json!("acquire");
+        req["wait_secs"] = json!(a["queue_secs"].as_f64().unwrap_or(600.0));
+        let v = self.ask_broker(&req, true, progress)?;
+        self.sync();
+        if cancelled() {
+            self.stop_all();
+            return Err(broker::GAVE_UP.into());
+        }
+        if self.lease.is_none() {
+            return Err("the broker gave room for the test and lost it again; try once more".into());
+        }
+        let waited = v["waited_seconds"].as_u64().unwrap_or(0);
+        Ok(if waited > 1 { format!("\n(Waited {waited} s in line for room.)") } else { String::new() })
+    }
+
+    /// More windows for the running test.
+    #[cfg(windows)]
+    fn grow(&mut self, windows: usize, a: &Value, progress: &mut dyn FnMut(&str)) -> Result<(), String> {
+        self.ask_broker(&json!({"op": "grow", "windows": windows, "wait_secs": a["queue_secs"].as_f64().unwrap_or(600.0)}), true, progress)?;
+        self.sync();
+        Ok(())
+    }
+
+    /// Tell the broker this test's processes. `ready`: everything that was to start is up (or
+    /// gave up).
+    #[cfg(windows)]
+    fn push(&mut self, ready: bool) {
+        let Some(l) = self.lease.clone() else { return };
+        let clients: Vec<Value> = self.clients.iter().map(|c| json!({"n": c.n, "log": c.log, "pid": c.pid, "player": c.player})).collect();
+        let req = json!({
+            "op": "update", "host_pid": l.host_pid, "client_pids": self.clients.iter().map(|c| c.pid).collect::<Vec<_>>(), "ready": ready,
+            "state": {"clients": clients, "host_log": self.dedicated.as_ref().map(|d| &d.log),
+                      "client_ready_text": self.dedicated.as_ref().and_then(|d| d.client_ready_text.as_ref())},
+        });
+        let _ = self.ask_broker(&req, true, &mut |_| {});
+        // New windows are this session's from now on.
+        let foreign = self.ask_broker(&json!({"op": "mine"}), true, &mut |_| {}).map(|v| v["foreign_pids"].clone()).unwrap_or(Value::Null);
+        let foreign = foreign.as_array().into_iter().flatten().filter_map(|p| p.as_u64().map(|p| p as u32)).collect();
+        diag::set_scope(Some(self.my_pids()), foreign);
+    }
+
+    /// Close these processes and wait until they are gone (their memory is then free).
+    #[cfg(windows)]
+    fn close_processes(&mut self, pids: &[u32]) {
+        for p in pids {
+            mptest::kill_pid(*p);
+        }
+        for _ in 0..50 {
+            if pids.iter().all(|p| diag::running_since(*p).is_none()) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    /// Test windows that no session's test owns (started by hand, or by an older server).
+    #[cfg(windows)]
+    fn stray_windows(&self) -> String {
+        let mine = self.my_pids();
+        let g: Vec<String> = diag::games(None)
+            .iter()
+            .filter(|g| g.exe.eq_ignore_ascii_case("teardown_modtest.exe") && !mine.contains(&g.pid))
+            .map(|g| format!("{} (pid {})", g.title, g.pid))
+            .collect();
+        if g.is_empty() { String::new() } else { format!(" Test windows that no session's test owns are open and were left alone: {}.", g.join(", ")) }
+    }
+
+    /// Wait for the turn to use keyboard, mouse and focus. Whether a turn has to be given back.
+    #[cfg(windows)]
+    fn input_turn(&mut self, progress: &mut dyn FnMut(&str)) -> Result<bool, String> {
+        match self.ask_broker(&json!({"op": "input", "hold_secs": 300}), false, progress) {
+            Ok(_) => Ok(true),
+            Err(e) if e.starts_with("no turn") => Err(e),
+            Err(_) => Ok(false), // no broker: no other session has a test
+        }
+    }
+
+    #[cfg(windows)]
+    fn input_done(&mut self, had: bool, linger: f64) {
+        if had {
+            let _ = self.ask_broker(&json!({"op": "input_done", "linger_secs": linger}), false, &mut |_| {});
+        }
+    }
+
     /// From here on is "since the last reload"; `fresh`: log files the game is about to start anew.
     fn mark_errors(&mut self, fresh: &[&str]) {
         self.reload_mark = errors::Mark::now(&self.log_dir);
@@ -479,7 +797,7 @@ impl Server {
                 // A reply pads the window's log past its 4 KB block, so what came before is on disk.
                 let t = Timeouts { response: Duration::from_secs(8), scene: Duration::from_secs(8) };
                 let _ = self.bridge.send(vec![make_cmd("ping", &json!({}), false)], &t, progress);
-                files.push(("host".to_string(), "log_0.txt".to_string()));
+                files.push(("host".to_string(), mptest::host_log()));
             }
             let clients = self.live_clients();
             let t = Timeouts { response: self.response, scene: self.response };
@@ -574,7 +892,7 @@ impl Server {
         }
         let mut v = Vec::new();
         if host_test_window() {
-            v.push(("host".to_string(), "log_0.txt".to_string()));
+            v.push(("host".to_string(), mptest::host_log()));
         }
         let clients = self.live_clients();
         if clients.is_empty() && client_test_window() {
@@ -589,7 +907,7 @@ impl Server {
     /// The test clients this server started that are still running.
     fn live_clients(&mut self) -> Vec<TestClient> {
         #[cfg(windows)]
-        self.clients.retain(|c| diag::exit_code(c.pid).is_none());
+        self.clients.retain(|c| diag::running_since(c.pid).is_some());
         self.clients.clone()
     }
 
@@ -629,7 +947,30 @@ impl Server {
     }
 
     fn call(&mut self, name: &str, a: &Value, progress: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
+        self.sync();
         let a = &self.with_client(a);
+        // Tools that press keys, move the mouse or take the focus go one session at a time.
+        #[cfg(windows)]
+        {
+            let flag = |k: &str| a[k].as_bool().unwrap_or(false);
+            let input = match name {
+                "send_input" | "aim" => true,
+                "record" => a["input"].as_array().is_some_and(|x| !x.is_empty()),
+                "profiler_read" | "profiler_ab" => flag("open") || flag("scroll"),
+                _ => false,
+            };
+            if input {
+                let had = self.input_turn(progress)?;
+                let r = self.call_tool(name, a, progress);
+                // More input follows (restore_focus false): keep the turn for it.
+                self.input_done(had, if a["restore_focus"] == json!(false) { 15.0 } else { 0.0 });
+                return r;
+            }
+        }
+        self.call_tool(name, a, progress)
+    }
+
+    fn call_tool(&mut self, name: &str, a: &Value, progress: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
         if let Some(action) = simple_action(name) {
             let t = self.timeouts(a);
             let out = self.bridge.send(vec![make_cmd(action, a, false)], &t, progress)?;
@@ -738,6 +1079,31 @@ impl Server {
                     "note": "Keys are from the last time the game saved; use ping to check the game answers now."
                 }))))
             }
+            #[cfg(not(windows))]
+            "mp_test_start" => Err("the multiplayer test is only available on Windows".into()),
+            #[cfg(windows)]
+            "test_queue" => match self.ask_broker(&json!({"op": "status"}), false, progress) {
+                Ok(v) => Ok(text(pretty(&v))),
+                Err(_) => Ok(text(format!("No session's test is running or waiting (the broker is not running).{}", self.stray_windows()))),
+            },
+            #[cfg(windows)]
+            "quiet_pc" => {
+                if a["done"].as_bool().unwrap_or(false) {
+                    self.stop_all();
+                    return Ok(text("Others may start tests again.".into()));
+                }
+                let pid = a["pid"].as_u64().ok_or("pid is required: the process whose end ends the hold")?;
+                if self.lease.is_some() {
+                    return Err("this session has a test running: stop it first".into());
+                }
+                let what = format!("quiet_pc: {}", a["what"].as_str().unwrap_or("something to be measured"));
+                let line_note = self.acquire(json!({"windows": 0, "what": what}), &json!({"exclusive": true, "queue_secs": a["queue_secs"]}), progress)?;
+                let done = self.ask_broker(&json!({"op": "update", "host_pid": pid, "ready": true, "state": {"quiet": true}}), true, progress);
+                self.sync();
+                done?;
+                Ok(text(format!("No other session's test runs, and none starts until process {pid} ends.{line_note}")))
+            }
+            #[cfg(windows)]
             "mp_test_start" => {
                 let m = a["mod"].as_str().ok_or("mod is required")?;
                 let local_mods = self.bridge.mod_dir.parent().map(PathBuf::from).unwrap_or_default();
@@ -746,12 +1112,8 @@ impl Server {
                 // Before closing running windows, so a refusal leaves everything as it was.
                 mptest::require_steam()?;
                 let main_before = mptest::main_game_pids();
-                if mptest::running() || self.dedicated.is_some() {
-                    if a["restart"].as_bool().unwrap_or(false) {
-                        self.stop_all();
-                    } else {
-                        return Err("a multiplayer test is already running; pass restart=true to close it and start a new one".into());
-                    }
+                if self.lease.is_some() && !a["restart"].as_bool().unwrap_or(false) {
+                    return Err("this session's test is already running; pass restart=true to close it and start a new one".into());
                 }
                 let bridge_folder = self.bridge.mod_dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let mut global_mods = vec![format!("local-{}", mptest::slug(&bridge_folder))];
@@ -784,20 +1146,39 @@ impl Server {
                 if let Some(m) = a["mute"].as_bool() {
                     self.mute = m;
                 }
-                self.mark_errors(&["log_0.txt", "log_1.txt"]);
+                // Named as a dedicated host's arguments name it (level_of): both learn from each other.
+                let level_name = match a["level"].as_str() {
+                    Some(l) if l != "main.xml" => format!("{} /{}", launch.mod_id, l.trim_start_matches('/')),
+                    _ => launch.mod_id.clone(),
+                };
+                let want = json!({"game_host": true, "windows": players, "level": level_name, "joinable": a["joinable"].as_bool().unwrap_or(false),
+                                  "what": format!("mp_test_start {}, {players} window(s)", launch.mod_id)});
+                let line_note = self.acquire(want, a, progress)?;
+                self.mark_errors(&[&mptest::host_log(), &mptest::client_log(1)]);
                 self.clients.clear();
-                self.client_pid = mptest::start(&launch, &self.game_dir, &self.log_dir)?;
-                if let Some(pid) = self.client_pid {
-                    self.clients.push(TestClient { n: 1, log: mptest::client_log(1), pid, player: None });
-                }
-                #[cfg(windows)]
-                {
-                    if let Some(pid) = self.client_pid {
-                        diag::watch(pid, "TD - Client1");
+                self.client_pid = None;
+                let quarter = |me: &Self, n| me.lease.as_ref().and_then(|l| l.quarter(n));
+                let host_pid = match mptest::start_host(&launch, &self.game_dir, &self.log_dir, quarter(self, 0)) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        self.stop_all();
+                        return Err(e);
                     }
-                    // Mute (or unmute) each window as soon as it opens its audio.
-                    audio::hold(self.mute, 900);
+                };
+                if let Some(l) = self.lease.as_mut() {
+                    l.host_pid = Some(host_pid);
                 }
+                diag::watch(host_pid, "TD - Host");
+                self.push(false);
+                if client {
+                    let pid = mptest::start_client(&self.game_dir, &self.log_dir, 1, quarter(self, 1))?;
+                    self.client_pid = Some(pid);
+                    self.clients.push(TestClient { n: 1, log: mptest::client_log(1), pid, player: None });
+                    diag::watch(pid, "TD - Client1");
+                    self.push(false);
+                }
+                // Mute (or unmute) each window as soon as it opens its audio.
+                audio::hold(self.mute, self.my_pids(), 900);
                 // The windows take a few seconds to get their titles; the loop below checks.
                 self.bridge.set_alive(true);
 
@@ -807,7 +1188,8 @@ impl Server {
                 let quick = Timeouts { response: Duration::from_secs(8), scene: total };
                 loop {
                     std::thread::sleep(Duration::from_secs(2));
-                    if !mptest::running() {
+                    if diag::running_since(host_pid).is_none() {
+                        self.stop_all();
                         return Err(format!(
                             "the test windows closed after {} s without the level coming up (mod {}, level {}). read_log with file=log_0.txt shows the host's log.{}",
                             started.elapsed().as_secs(), launch.mod_id, launch.level, mptest::new_main_game_note(&main_before)
@@ -833,6 +1215,7 @@ impl Server {
                                             match self.join_client(n, left, progress) {
                                                 Ok(v) => info = v,
                                                 Err(e) => {
+                                                    self.push(true);
                                                     return Err(format!(
                                                         "the host and {} client(s) are up, but client {n} did not join: {e}{}",
                                                         n - 1,
@@ -851,6 +1234,7 @@ impl Server {
                                         }
                                     }
                                     Err(e) => {
+                                        self.push(true);
                                         return Err(format!(
                                             "the host is up after {host_secs:.0} s (mod {}, level {}), but the client did not join: {e}{}",
                                             launch.mod_id, launch.level, mptest::new_main_game_note(&main_before)
@@ -863,10 +1247,11 @@ impl Server {
                             } else {
                                 format!(" Game mode {}, layers \"{}\".", launch.game_mode, launch.layers)
                             };
+                            self.push(true);
                             let tail = self.errors_after(progress);
                             let sound = if self.mute { " Sound muted (game_audio to unmute)." } else { " Sound on." };
                             return Ok(text(format!(
-                                "Multiplayer test: host running after {host_secs:.0} s.{note} Mod {}, level {}, global mods {:?}.{mode}{sound}\n{}{tail}{}",
+                                "Multiplayer test: host running after {host_secs:.0} s.{note} Mod {}, level {}, global mods {:?}.{mode}{sound}{line_note}\n{}{tail}{}",
                                 launch.mod_id, launch.level, launch.global_mods, pretty(&info), mptest::new_main_game_note(&main_before)
                             )));
                         }
@@ -888,33 +1273,22 @@ impl Server {
                 Ok(text(pretty(&info)))
             }
             "mp_test_stop" if a["client_only"].as_bool().unwrap_or(false) => self.mp_client_leave(a),
-            "mp_test_stop" => {
+            "mp_test_stop" | "dedicated_stop" => {
                 let had_dedicated = self.dedicated.is_some();
+                #[cfg(windows)]
+                let stray = self.stray_windows();
+                #[cfg(not(windows))]
+                let stray = String::new();
                 Ok(text(if self.stop_all() {
-                    if had_dedicated { "Dedicated-server test and test windows closed.".into() } else { "Multiplayer test windows closed.".into() }
+                    if had_dedicated { "Dedicated-server host and its test clients closed.".into() } else { "Multiplayer test windows closed.".into() }
                 } else {
-                    "No multiplayer test was running.".into()
+                    format!("This session has no test running (test_queue lists every session's).{stray}")
                 }))
             }
-            "mp_test_join" if self.dedicated.is_some() => {
-                let r = self.dedicated_join(a, progress);
-                #[cfg(windows)]
-                self.save_dedicated_state();
-                r
-            }
+            "dedicated_start" => self.dedicated_start(a, progress),
+            "dedicated_join" => self.dedicated_join(a, progress),
+            "mp_test_join" if self.dedicated.is_some() => self.dedicated_join(a, progress),
             "mp_test_join" => self.mp_client_join(a, progress),
-            "dedicated_start" | "dedicated_join" => {
-                let r = if name == "dedicated_start" { self.dedicated_start(a, progress) } else { self.dedicated_join(a, progress) };
-                #[cfg(windows)]
-                self.save_dedicated_state();
-                r
-            }
-            "dedicated_stop" => Ok(text(if self.dedicated.is_some() {
-                self.stop_all();
-                "Dedicated-server host and its test clients closed.".into()
-            } else {
-                self.stop_dedicated_elsewhere()
-            })),
             "game_health" | "game_audio" | "crash_report" | "dump_game" | "perf_sample" | "save_game_code" => self.diag(name, a, progress),
             "look_at" => {
                 // A test client (`client`) or a dedicated test: hold that game's camera; else teleport.
@@ -1053,18 +1427,22 @@ Default for test windows started by this server: {}.",
                         if pids.is_empty() {
                             return Err(format!("no window titled \"{title}\" is open"));
                         }
-                        let n = audio::set_mute(&audio::Target::Pids(&pids), mute)?;
+                        let n = audio::set_mute(&pids, mute)?;
                         Ok(text(if n > 0 {
                             format!("\"{title}\" {state} ({n} audio session(s)). Test windows started later follow the default ({}).", if self.mute { "muted" } else { "sound on" })
                         } else {
                             format!("\"{title}\" has no audio session yet (it opens one a few seconds after it starts); try again shortly.")
                         }))
                     }
-                    // Every multiplayer test window, now and the ones started later.
+                    // Every window of this session's test, now and the ones started later.
                     None => {
                         self.mute = mute;
-                        let n = audio::set_mute(&audio::Target::Exe(audio::TEST_EXE), mute)?;
-                        audio::hold(mute, 60);
+                        let pids = match self.my_pids() {
+                            p if p.is_empty() => diag::games(None).iter().filter(|g| g.exe.eq_ignore_ascii_case("teardown_modtest.exe")).map(|g| g.pid).collect(),
+                            p => p,
+                        };
+                        let n = audio::set_mute(&pids, mute)?;
+                        audio::hold(mute, pids, 60);
                         let mut msg = format!(
                             "Multiplayer test windows {state} ({n} audio session(s) now); test windows started from now on start {state}."
                         );
@@ -1175,26 +1553,29 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
     /// A late join: start the client window alone and wait until its player is in the level.
     #[cfg(windows)]
     fn mp_client_join(&mut self, a: &Value, progress: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
-        if diag::games(Some("TD - Host")).is_empty() {
-            return Err("no multiplayer test host window (\"TD - Host\") is open: start one with mp_test_start (players: 1 for the host alone)".into());
+        if self.lease.is_none() {
+            return Err(format!("this session has no multiplayer test running: start one with mp_test_start (players: 1 for the host alone).{}", self.stray_windows()));
         }
         mptest::require_steam()?;
+        self.live_clients();
+        self.push(true); // windows that closed make room for this one
+        self.grow(1, a, progress)?;
+        if let Some(via) = a["via"].as_str() {
+            self.ask_broker(&json!({"op": "update", "route": via}), true, progress)?;
+        }
         let main_before = mptest::main_game_pids();
-        // The next free log file. Clients this server did not start (an earlier server process)
-        // are counted by their windows, so their log files are not taken over.
-        let live = self.live_clients();
-        let windows = diag::clients().len();
-        let n = live.iter().map(|c| c.n).max().unwrap_or(0).max(windows.saturating_sub(live.len())) + 1;
+        let n = self.live_clients().iter().map(|c| c.n).max().unwrap_or(0) + 1;
         self.mark_errors(&[]);
         let started = std::time::Instant::now();
         let secs = a["timeout_secs"].as_f64().unwrap_or(300.0).clamp(10.0, 7200.0);
-        let info = self
-            .join_client(n, Duration::from_secs_f64(secs), progress)
-            .map_err(|e| format!("{e}{}", mptest::new_main_game_note(&main_before)))?;
+        let info = self.join_client(n, Duration::from_secs_f64(secs), progress);
+        self.live_clients();
+        self.push(true);
+        let info = info.map_err(|e| format!("{e}{}", mptest::new_main_game_note(&main_before)))?;
         let secs = started.elapsed().as_secs_f64();
         let me = self.clients.last().map(|c| describe_clients(std::slice::from_ref(c))).unwrap_or_default();
         let all = self.live_clients();
-        let several = if all.len() + windows.saturating_sub(live.len()) > 1 {
+        let several = if all.len() > 1 {
             format!(" Clients now: {}. They share the title \"TD - Client1\": pass client: <player id> to side=remote commands and window tools.", describe_clients(&all))
         } else {
             String::new()
@@ -1374,83 +1755,19 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         Ok(text(format!("Recorded {secs} s to {}\n{}{input_note}", path.display(), pretty(&Value::Array(summary)))))
     }
 
-    /// Close everything this server's tests started: the game's own test windows, a dedicated
-    /// host and its clients. Whether anything was running.
+    /// Close this session's test: its windows, a dedicated host, and give its room back. Whether
+    /// anything was running.
     fn stop_all(&mut self) -> bool {
-        let mut any = false;
-        if let Some(mut d) = self.dedicated.take() {
-            for c in &self.clients {
-                mptest::kill_pid(c.pid);
-            }
-            let _ = d.host.kill();
-            let _ = d.host.wait();
-            any = true;
-            let _ = std::fs::remove_file(dedicated_state_path());
-        }
+        let any = self.lease.is_some();
         #[cfg(windows)]
-        diag::set_dedicated(false);
-        self.bridge.dedicated = false;
-        any |= mptest::stop();
-        self.clients.clear();
+        if any {
+            let pids = self.my_pids();
+            self.close_processes(&pids);
+            let _ = self.ask_broker(&json!({"op": "release"}), false, &mut |_| {});
+            self.sync();
+        }
         self.bridge.set_alive(false);
         any
-    }
-
-    /// Write the running dedicated test (host and client pids) to a file, so a dedicated_stop
-    /// from another MCP server process (each tools/mcp_call.py run is one) can close it.
-    #[cfg(windows)]
-    fn save_dedicated_state(&mut self) {
-        let Some(d) = self.dedicated.as_ref() else { return };
-        let host = d.host.id();
-        let state = json!({
-            "host_pid": host,
-            "host_exe": diag::exe_name(host),
-            "client_pids": self.clients.iter().map(|c| c.pid).collect::<Vec<_>>(),
-        });
-        let _ = std::fs::write(dedicated_state_path(), state.to_string());
-    }
-
-    /// dedicated_stop in a server that did not start the test: close what the state file names,
-    /// if those processes are still the same programs; say what it could not close.
-    fn stop_dedicated_elsewhere(&mut self) -> String {
-        #[cfg(windows)]
-        {
-            let path = dedicated_state_path();
-            let state: Value = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
-            let file = |p: &str| std::path::Path::new(p).file_name().map(|f| f.to_string_lossy().to_lowercase()).unwrap_or_default();
-            let mut closed = Vec::new();
-            if let Some(h) = state["host_pid"].as_u64() {
-                let h = h as u32;
-                let want = file(state["host_exe"].as_str().unwrap_or(""));
-                if !want.is_empty() && file(&diag::exe_name(h)) == want {
-                    mptest::kill_pid(h);
-                    closed.push(format!("host program (pid {h})"));
-                }
-            }
-            for c in state["client_pids"].as_array().into_iter().flatten().filter_map(Value::as_u64) {
-                let c = c as u32;
-                if file(&diag::exe_name(c)).starts_with("teardown") {
-                    mptest::kill_pid(c);
-                    closed.push(format!("test client (pid {c})"));
-                }
-            }
-            let _ = std::fs::remove_file(&path);
-            std::thread::sleep(Duration::from_millis(500));
-            let left = mptest::pids_of_tests();
-            let mut out = if closed.is_empty() {
-                "No dedicated-server test was known to be running (mp_test_stop closes the game's own test).".to_string()
-            } else {
-                format!("Closed the dedicated-server test another MCP server process started: {}.", closed.join(", "))
-            };
-            if !left.is_empty() {
-                out.push_str(&format!(
-                    " Test windows still open, not started by a dedicated test this machine knows of (teardown_modtest.exe pids {left:?}): mp_test_stop closes the game's own test."
-                ));
-            }
-            out
-        }
-        #[cfg(not(windows))]
-        "No dedicated-server test was running.".into()
     }
 
     /// dedicated_start: a dedicated-server host program, then test clients that join it.
@@ -1464,7 +1781,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         if !exe.is_file() {
             return Err(format!("{} not found", exe.display()));
         }
-        let args: Vec<String> = a["args"]
+        let mut args: Vec<String> = a["args"]
             .as_array()
             .ok_or("args must be an array of strings: the host program's arguments")?
             .iter()
@@ -1476,40 +1793,52 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         let limit = Duration::from_secs_f64(a["timeout_secs"].as_f64().unwrap_or(300.0).clamp(10.0, 7200.0));
         mptest::require_steam()?;
         self.bridge.install()?;
-        // State left from an earlier dedicated test whose host and clients are all gone is
-        // dropped instead of refusing.
-        if let Some(d) = self.dedicated.as_mut() {
-            let host_gone = d.host.try_wait().ok().flatten().is_some();
-            if host_gone && self.live_clients().is_empty() && !mptest::running() {
-                self.stop_all();
-            }
+        if let Some(l) = self.lease.as_ref().filter(|_| !a["restart"].as_bool().unwrap_or(false)) {
+            let host = l.host_pid.map(|p| format!("host pid {p}, ")).unwrap_or_default();
+            return Err(format!(
+                "this session's test is running ({host}clients: {}); dedicated_join adds a client, restart=true closes it first",
+                describe_clients(&self.clients)
+            ));
         }
-        if self.dedicated.is_some() || mptest::running() {
-            if a["restart"].as_bool().unwrap_or(false) {
-                self.stop_all();
-            } else {
-                let host_pid = self.dedicated.as_ref().map(|d| d.host.id());
-                let what = match (host_pid, mptest::pids_of_tests()) {
-                    (Some(h), c) if c.is_empty() => format!("the host program from the last dedicated_start (pid {h}) is still running, with no test client (dedicated_join adds one)"),
-                    (Some(h), c) => format!("a dedicated-server test is running: host pid {h}, test windows {c:?}"),
-                    (None, c) => format!("test windows are open (teardown_modtest.exe pids {c:?}: the game's own multiplayer test, or a test another MCP server started)"),
-                };
-                return Err(format!("{what}; pass restart=true to close it first"));
+        let listen_arg = a["listen_arg"].as_str().unwrap_or("--listen").to_string();
+        let what = format!("dedicated_start {}, {count} client(s)", level_of(&args));
+        let line_note = self.acquire(json!({"game_host": false, "windows": count, "level": level_of(&args), "what": what}), a, progress)?;
+        let port = broker::GAME_PORT;
+        match args.iter().position(|x| *x == listen_arg).and_then(|i| args.get(i + 1)).cloned() {
+            // The caller chose the address: the clients go there.
+            Some(ip) => {
+                let route = if ip.contains(':') { ip } else { format!("{ip}:{port}") };
+                self.ask_broker(&json!({"op": "update", "route": route}), true, progress)?;
+            }
+            None => {
+                let addr = self.lease.as_ref().map(|l| l.host_addr.clone()).unwrap_or_default();
+                let ip = addr.rsplit_once(':').map(|x| x.0.to_string()).unwrap_or(addr);
+                args.extend([listen_arg, ip]);
             }
         }
         if let Some(m) = a["mute"].as_bool() {
             self.mute = m;
         }
         let main_before = mptest::main_game_pids();
-        let log = "log_dedicated_host.txt".to_string();
+        let log = mptest::own_log("log_dedicated_host.txt");
         let log_path = self.log_dir.join(&log);
-        let host = mptest::start_dedicated_host(&exe, &args, &cwd, &log_path)?;
-        let host_pid = host.id();
+        let host_pid = match mptest::start_dedicated_host(&exe, &args, &cwd, &log_path) {
+            Ok(h) => h.id(),
+            Err(e) => {
+                self.stop_all();
+                return Err(e);
+            }
+        };
+        diag::watch(host_pid, "host program");
         let client_ready_text = a["client_ready_text"].as_str().filter(|t| !t.is_empty()).map(String::from);
-        self.dedicated = Some(Dedicated { host, log: log.clone(), client_ready_text });
+        self.dedicated = Some(Dedicated { host_pid, log: log.clone(), client_ready_text });
+        if let Some(l) = self.lease.as_mut() {
+            l.host_pid = Some(host_pid);
+        }
         diag::set_dedicated(true);
         self.bridge.dedicated = true;
         self.clients.clear();
+        self.push(false);
         self.mark_errors(&[]);
         let started = std::time::Instant::now();
         let mut last_note = started;
@@ -1518,8 +1847,8 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
             if out.contains(&ready_text) {
                 break;
             }
-            let gone = self.dedicated.as_mut().and_then(|d| d.host.try_wait().ok().flatten());
-            if let Some(st) = gone {
+            if diag::running_since(host_pid).is_none() {
+                let st = diag::exit_code(host_pid).map(diag::exit_text).unwrap_or_else(|| "exit code unknown".into());
                 self.stop_all();
                 return Err(format!("the host program exited ({st}) before printing \"{ready_text}\". Its output:\n{}", tail_lines(&out, 30)));
             }
@@ -1540,6 +1869,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         for n in 1..=count {
             let left = limit.saturating_sub(started.elapsed()).max(Duration::from_secs(60));
             if let Err(e) = self.dedicated_join_one(n, left, progress) {
+                self.push(true);
                 return Err(format!(
                     "the host is up (pid {host_pid}), {} of {count} client(s) joined; client {n}: {e}{}",
                     n - 1,
@@ -1547,11 +1877,12 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
                 ));
             }
         }
+        self.push(true);
         let out = std::fs::read_to_string(&log_path).unwrap_or_default();
         let tail = self.errors_after(progress);
         let sound = if self.mute { " Sound muted (game_audio to unmute)." } else { " Sound on." };
         Ok(text(format!(
-            "Dedicated-server test: host program (pid {host_pid}) ready after {host_secs:.0} s; clients in after {:.0} s: {}. Only side=remote commands run (client: <player id> with several clients); window tools take client too. read_log with file {log} shows the host's output; dedicated_stop closes everything.{sound}\nHost output so far:\n{}{tail}{}",
+            "Dedicated-server test: host program (pid {host_pid}) ready after {host_secs:.0} s; clients in after {:.0} s: {}. Only side=remote commands run (client: <player id> with several clients); window tools take client too. read_log with file {log} shows the host's output; dedicated_stop closes everything.{sound}{line_note}\nHost output so far:\n{}{tail}{}",
             started.elapsed().as_secs_f64(),
             describe_clients(&self.clients),
             tail_lines(&out, 20),
@@ -1563,15 +1894,21 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
     #[cfg(windows)]
     fn dedicated_join(&mut self, a: &Value, progress: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
         if self.dedicated.is_none() {
-            return Err("no dedicated-server test is running: start one with dedicated_start".into());
+            return Err("this session has no dedicated-server test running: start one with dedicated_start".into());
         }
         mptest::require_steam()?;
+        self.live_clients();
+        self.push(true); // windows that closed make room for this one
+        self.grow(1, a, progress)?;
         let main_before = mptest::main_game_pids();
         let n = self.live_clients().iter().map(|c| c.n).max().unwrap_or(0) + 1;
         let limit = Duration::from_secs_f64(a["timeout_secs"].as_f64().unwrap_or(300.0).clamp(10.0, 7200.0));
         let started = std::time::Instant::now();
         self.mark_errors(&[]);
-        let info = self.dedicated_join_one(n, limit, progress).map_err(|e| format!("{e}{}", mptest::new_main_game_note(&main_before)))?;
+        let info = self.dedicated_join_one(n, limit, progress);
+        self.live_clients();
+        self.push(true);
+        let info = info.map_err(|e| format!("{e}{}", mptest::new_main_game_note(&main_before)))?;
         let me = self.clients.last().map(|c| describe_clients(std::slice::from_ref(c))).unwrap_or_default();
         let all = describe_clients(&self.live_clients());
         let tail = self.errors_after(progress);
@@ -1602,11 +1939,14 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         let log_path = self.log_dir.join(&log);
         let _ = std::fs::remove_file(&log_path);
         let spawned = std::time::SystemTime::now();
-        let pid = mptest::start_dedicated_client(&self.game_dir, &self.log_dir, n)?;
+        let quarter = self.lease.as_ref().and_then(|l| l.quarter(n - 1));
+        let pid = mptest::start_dedicated_client(&self.game_dir, &self.log_dir, n, quarter)?;
         diag::watch(pid, "TD - Client*");
-        audio::hold(self.mute, 900);
         self.client_pid = Some(pid);
         self.clients.push(TestClient { n, log: log.clone(), pid, player: None });
+        // The broker has to know the process before it connects.
+        self.push(false);
+        audio::hold(self.mute, self.my_pids(), 900);
         self.bridge.set_alive(true);
         let started = std::time::Instant::now();
         let t = Timeouts { response: Duration::from_secs(8), scene: Duration::from_secs(8) };
@@ -1619,8 +1959,9 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
                     started.elapsed().as_secs()
                 ));
             }
-            let gone = self.dedicated.as_mut().and_then(|d| d.host.try_wait().ok().flatten());
-            if let Some(st) = gone {
+            let host = self.dedicated.as_ref().map(|d| d.host_pid).unwrap_or(0);
+            if diag::running_since(host).is_none() {
+                let st = diag::exit_code(host).map(diag::exit_text).unwrap_or_else(|| "exit code unknown".into());
                 let file = self.dedicated.as_ref().map(|d| d.log.clone()).unwrap_or_default();
                 return Err(format!("the host program exited ({st}); read_log with file {file} shows its output"));
             }
@@ -1639,8 +1980,9 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
                 self.clients.retain(|c| c.pid != pid);
                 mptest::kill_pid(pid);
                 return Err(format!(
-                    "the test client (pid {pid}, closed) cannot reach the host: its log shows \"{tried}\" followed by OFFLINE, again and again, and never ONLINE. The client connects to this PC's network address, not 127.0.0.1: check which address and port the host listens on. Host output:
+                    "the test client (pid {pid}, closed) cannot reach the host: its log shows \"{tried}\" followed by OFFLINE, again and again, and never ONLINE. The client connects to this PC's network address, port 8000, where the broker takes it on to this test's host ({}; mcp_broker.log has the router's lines): check which address and port the host listens on. Host output:
 {}",
+                    self.lease.as_ref().map(|l| l.host_addr.clone()).unwrap_or_default(),
                     tail_lines(&host_out, 15)
                 ));
             }
@@ -1683,11 +2025,13 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         let log = mptest::client_log(n);
         self.reload_mark.restart(&log);
         self.check_mark.restart(&log);
-        let pid = mptest::start_client(&self.game_dir, &self.log_dir, n)?;
+        let quarter = self.lease.as_ref().and_then(|l| l.quarter(n));
+        let pid = mptest::start_client(&self.game_dir, &self.log_dir, n, quarter)?;
         diag::watch(pid, "TD - Client1");
-        audio::hold(self.mute, 900);
         self.client_pid = Some(pid);
         self.clients.push(TestClient { n, log: log.clone(), pid, player: None });
+        self.push(false);
+        audio::hold(self.mute, self.my_pids(), 900);
         let info = self.wait_players_except(1, &known, limit, progress)?;
         let p = new_player(&info, &known);
         if let Some(c) = self.clients.iter_mut().find(|c| c.pid == pid) {
@@ -1727,6 +2071,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
             std::thread::sleep(Duration::from_millis(100));
         }
         self.clients.retain(|c| c.pid != pid);
+        self.push(true);
         Ok(text(format!("Client window (pid {pid}) closed; the host keeps running.")))
     }
 
@@ -1779,6 +2124,9 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
     /// low-level hooks, which let part of the user's raw input through.
     #[cfg(windows)]
     fn input_send(&mut self, actions: &[Value], window: Option<&str>, restore: bool) -> Result<String, String> {
+        // By process: the helper does not know which windows are this session's.
+        let window = format!("pid:{}", diag::one(window, &["TD - Host", "Teardown"])?.pid);
+        let window = Some(window.as_str());
         if input::BLOCK_USER.load(std::sync::atomic::Ordering::SeqCst) {
             if let Some(h) = self.helper_conn() {
                 match h.call(&json!({"op": "send", "actions": actions, "window": window, "restore": restore})) {
@@ -2441,7 +2789,13 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
     }
 
     fn read_log(&self, a: &Value) -> Result<Vec<Value>, String> {
-        let file = a["file"].as_str().unwrap_or("log.txt");
+        let file = match (a["file"].as_str(), &self.lease) {
+            (Some(f), _) => mptest::own_log(f),
+            (None, Some(l)) if l.game_host => mptest::host_log(),
+            (None, Some(_)) => mptest::own_log("log_dedicated_host.txt"),
+            (None, None) => "log.txt".into(),
+        };
+        let file = file.as_str();
         if !file.starts_with("log") || !file.ends_with(".txt") || file.contains(['/', '\\']) {
             return Err("file must be a log*.txt name".into());
         }
@@ -2479,16 +2833,15 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
     }
 }
 
-/// The running dedicated test, for dedicated_stop from another server process.
-fn dedicated_state_path() -> PathBuf {
-    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_default();
-    local.join("Teardown").join("mcp_dedicated.json")
-}
-
 fn main() {
     #[cfg(windows)]
     if std::env::args().any(|a| a == "--input-helper") {
         helper::run_helper();
+        return;
+    }
+    #[cfg(windows)]
+    if std::env::args().any(|a| a == "--broker") {
+        broker::run();
         return;
     }
     let home = std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default();
@@ -2509,6 +2862,12 @@ fn main() {
         log_dir,
         game_dir,
         response: Duration::from_secs_f64(response),
+        lease: None,
+        waiting: 0,
+        #[cfg(windows)]
+        owner: broker::owner(),
+        #[cfg(windows)]
+        broker: None,
         client_pid: None,
         clients: Vec::new(),
         dedicated: None,
@@ -2540,8 +2899,9 @@ fn main() {
         eprintln!("teardown-mcp: {e}");
     }
 
-    for line in std::io::stdin().lock().lines() {
-        let Ok(line) = line else { break };
+    // tools/mcp_call.py parses answers: notes meant for a reader stay out.
+    let mut script = false;
+    for line in requests() {
         if line.trim().is_empty() {
             continue;
         }
@@ -2553,16 +2913,20 @@ fn main() {
             }
         };
         let Some(id) = msg.get("id").cloned() else { continue }; // notification
+        begin(&id);
         let method = msg["method"].as_str().unwrap_or("");
         let params = &msg["params"];
         let reply = |result: Value| send(&json!({"jsonrpc": "2.0", "id": id, "result": result}));
         match method {
-            "initialize" => reply(json!({
+            "initialize" => {
+                script = params["clientInfo"]["name"] == json!("mcp_call");
+                reply(json!({
                 "protocolVersion": params["protocolVersion"].as_str().unwrap_or("2025-06-18"),
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": "teardown-mcp", "version": env!("CARGO_PKG_VERSION")},
                 "instructions": INSTRUCTIONS
-            })),
+            }))
+            }
             "ping" => reply(json!({})),
             "tools/list" => reply(json!({"tools": tools()})),
             "tools/call" => {
@@ -2579,7 +2943,12 @@ fn main() {
                     }
                 };
                 match server.call(name, args, &mut progress) {
-                    Ok(content) => reply(json!({"content": content, "isError": false})),
+                    Ok(mut content) => {
+                        if server.waiting > 0 && server.lease.is_some() && !script {
+                            content.extend(text(format!("({} other session(s) wait for room on this PC: stop this test as soon as you are done with it.)", server.waiting)));
+                        }
+                        reply(json!({"content": content, "isError": false}))
+                    }
                     Err(e) => reply(json!({"content": [{"type": "text", "text": e}], "isError": true})),
                 }
             }
@@ -2590,7 +2959,15 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::unreachable_host;
+    use super::{level_of, unreachable_host};
+
+    #[test]
+    fn level_from_arguments() {
+        let v = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        assert_eq!(level_of(&v("host --level-mod builtin-a --mods local-b --level /x.xml")), "builtin-a /x.xml");
+        assert_eq!(level_of(&v("host --mods local-b")), "local-b");
+        assert_eq!(level_of(&v("host")), "");
+    }
 
     #[test]
     fn unreachable_host_rounds() {

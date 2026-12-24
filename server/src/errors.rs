@@ -47,9 +47,9 @@ impl Mark {
 }
 
 /// The bridge's replies in the multiplayer test: failed LoadSound calls on <bridge
-/// folder>/mcps_..., mcpr_..., mcpp_... (mod/main.lua), hundreds a minute.
+/// folder>/mcps_..., mcpr_..., mcpp_..., mcpi_... (mod/main.lua), hundreds a minute.
 pub fn is_bridge_line(l: &str) -> bool {
-    l.contains("Couldn't find sound") && ["/mcps_", "/mcpr_", "/mcpp_"].iter().any(|p| l.contains(p))
+    l.contains("Couldn't find sound") && ["/mcps_", "/mcpr_", "/mcpp_", "/mcpi_"].iter().any(|p| l.contains(p))
 }
 
 /// A call the engine refused: it stopped that half of the script.

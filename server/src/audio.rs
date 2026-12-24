@@ -2,7 +2,7 @@
 //! mute switch (the one in the Volume Mixer). The game's own volume settings are not touched.
 //!
 //! Core Audio through raw COM calls (no extra crates): every audio output device, every session
-//! on it, matched by the session's process (its identifier string ends in the exe's path).
+//! on it, matched by the session's process id.
 
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -55,17 +55,9 @@ unsafe fn query(obj: Obj, iid: &GUID) -> Option<Obj> {
     (f(obj, iid, &mut out) >= 0 && !out.is_null()).then_some(out)
 }
 
-/// Which sessions to change.
-pub enum Target<'a> {
-    /// Sessions of every process with this exe file name (case-insensitive), e.g. all test windows.
-    Exe(&'a str),
-    /// Sessions of these process ids.
-    Pids(&'a [u32]),
-}
-
-/// Set the mute switch of every matching audio session. Returns how many sessions matched
+/// Set the mute switch of every audio session of these processes. Returns how many sessions matched
 /// (0: the process has not opened its audio yet, or is not running).
-pub fn set_mute(target: &Target, mute: bool) -> Result<usize, String> {
+pub fn set_mute(pids: &[u32], mute: bool) -> Result<usize, String> {
     unsafe {
         // Any apartment works for these objects; a thread already initialised differently is fine.
         CoInitializeEx(std::ptr::null_mut(), 0);
@@ -86,7 +78,7 @@ pub fn set_mute(target: &Target, mute: bool) -> Result<usize, String> {
             for d in 0..n {
                 let mut device: Obj = std::ptr::null_mut();
                 if item(devices, d, &mut device) >= 0 && !device.is_null() {
-                    matched += mute_on_device(device, target, mute);
+                    matched += mute_on_device(device, pids, mute);
                     release(device);
                 }
             }
@@ -97,7 +89,7 @@ pub fn set_mute(target: &Target, mute: bool) -> Result<usize, String> {
     }
 }
 
-unsafe fn mute_on_device(device: Obj, target: &Target, mute: bool) -> usize {
+unsafe fn mute_on_device(device: Obj, pids: &[u32], mute: bool) -> usize {
     // IMMDevice::Activate(IID_IAudioSessionManager2)
     let activate: extern "system" fn(Obj, *const GUID, u32, *mut c_void, *mut Obj) -> HRESULT = std::mem::transmute(method(device, 3));
     let mut manager: Obj = std::ptr::null_mut();
@@ -119,7 +111,7 @@ unsafe fn mute_on_device(device: Obj, target: &Target, mute: bool) -> usize {
                 continue;
             }
             if let Some(control2) = query(control, &IID_IAUDIO_SESSION_CONTROL2) {
-                if session_matches(control2, target) {
+                if session_matches(control2, pids) {
                     if let Some(volume) = query(control, &IID_ISIMPLE_AUDIO_VOLUME) {
                         // ISimpleAudioVolume::SetMute(BOOL, eventContext)
                         let set: extern "system" fn(Obj, i32, *const GUID) -> HRESULT = std::mem::transmute(method(volume, 5));
@@ -139,31 +131,12 @@ unsafe fn mute_on_device(device: Obj, target: &Target, mute: bool) -> usize {
     matched
 }
 
-unsafe fn session_matches(control2: Obj, target: &Target) -> bool {
-    match target {
-        Target::Pids(pids) => {
-            // IAudioSessionControl2::GetProcessId
-            let get_pid: extern "system" fn(Obj, *mut u32) -> HRESULT = std::mem::transmute(method(control2, 14));
-            let mut pid = 0u32;
-            get_pid(control2, &mut pid);
-            pid != 0 && pids.contains(&pid)
-        }
-        Target::Exe(exe) => {
-            // IAudioSessionControl2::GetSessionIdentifier: "...|\Device\...\<exe>%b{...}"
-            let get_id: extern "system" fn(Obj, *mut *mut u16) -> HRESULT = std::mem::transmute(method(control2, 12));
-            let mut p: *mut u16 = std::ptr::null_mut();
-            if get_id(control2, &mut p) < 0 || p.is_null() {
-                return false;
-            }
-            let mut len = 0;
-            while *p.add(len) != 0 {
-                len += 1;
-            }
-            let id = String::from_utf16_lossy(std::slice::from_raw_parts(p, len)).to_lowercase();
-            CoTaskMemFree(p as *mut c_void);
-            id.contains(&format!("\\{}%", exe.to_lowercase()))
-        }
-    }
+unsafe fn session_matches(control2: Obj, pids: &[u32]) -> bool {
+    // IAudioSessionControl2::GetProcessId
+    let get_pid: extern "system" fn(Obj, *mut u32) -> HRESULT = std::mem::transmute(method(control2, 14));
+    let mut pid = 0u32;
+    get_pid(control2, &mut pid);
+    pid != 0 && pids.contains(&pid)
 }
 
 /// Every audio session Windows lists: (device number, process id, session identifier). For
@@ -254,20 +227,17 @@ pub fn list() -> Result<Vec<(u32, u32, String)>, String> {
     Ok(out)
 }
 
-/// The multiplayer test's exe: both test windows run it.
-pub const TEST_EXE: &str = "teardown_modtest.exe";
-
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
-/// Keep the test windows' mute switch at `mute` for `secs` seconds, in the background: a game
-/// opens its audio a few seconds after it starts, and a window that joins later gets a new
-/// session. A newer call replaces an older one.
-pub fn hold(mute: bool, secs: u64) {
+/// Keep these windows' mute switch at `mute` for `secs` seconds, in the background: a game
+/// opens its audio a few seconds after it starts. A newer call replaces an older one, so give
+/// it every window of the test.
+pub fn hold(mute: bool, pids: Vec<u32>, secs: u64) {
     let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     std::thread::spawn(move || {
         let end = Instant::now() + Duration::from_secs(secs);
         while Instant::now() < end && GENERATION.load(Ordering::SeqCst) == generation {
-            let _ = set_mute(&Target::Exe(TEST_EXE), mute);
+            let _ = set_mute(&pids, mute);
             std::thread::sleep(Duration::from_millis(250));
         }
     });

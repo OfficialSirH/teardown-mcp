@@ -12,17 +12,22 @@ overwritten on the game's next save).
 
 | Direction                             | Channel                                                                                                                                                                                                                                                                                        |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| server → game                         | `%LOCALAPPDATA%\Teardown\mcp_inbox.lua`, a Lua table the mod polls with `loadfile` every 0.1 s                                                                                                                                                                                                 |
+| server → game | a command file for each running game, `%LOCALAPPDATA%\Teardown\mcp_inbox_<name>.lua`: a Lua table that game's mod polls with `loadfile` every 0.1 s |
 | game → server, normal game            | `savegame.mod.mcp_*` registry keys; the game writes them to `%LOCALAPPDATA%\Teardown\savegame.xml` within ~0.5 s and the server reads them there                                                                                                                                               |
 | game → server, local multiplayer test | the test windows (`teardown_modtest.exe`) never write `savegame.xml`, so the mod puts each result into the window's log file (`log_0.txt`): a failed `LoadSound("MOD/<data>.ogg")` logs its path, and the path carries the result as hex. Padding lines push it through the log's write buffer |
 
-The server picks the reply channel per call: the log when a window titled "TD - Host" exists,
+The name is made up by the mod's client half when its script starts and told the way results go: as
+`mcp_inst` in the savegame, or as a line `mcpi_<name>` in the window's log. The server reads only
+the logs of its own session's test, so it writes only to that test's games.
+
+The server picks the reply channel per call: the log when its session has a test window open,
 otherwise the savegame. `TEARDOWN_MCP_REPLY=log` or `=save` forces one.
 
 Save keys (under `<mod><local-mcp-bridge>` in the file):
 
 | Key                            | Meaning                                                                  |
 | ------------------------------ | ------------------------------------------------------------------------ |
+| `mcp_inst`                     | this game's name: which command file it reads (new with every scene)     |
 | `mcp_session`                  | id of the server session the mod accepted                                |
 | `mcp_ack`                      | id of the last executed command                                          |
 | `mcp_r<id>_n`, `mcp_r<id>_<i>` | result of command `<id>`: chunk count and chunks (percent-encoded JSON)  |
@@ -36,7 +41,7 @@ A reload command carries `wait_scene=true` in the inbox. The mod acknowledges it
 `mcp_scene` on its third server tick. The server waits for that (default 1800 s, `timeout_secs`
 per call, up to 7200). In the multiplayer test the new scene announces itself in the log instead.
 
-Every joined test client reads the same inbox. A `side="remote"` command for one of several clients
+Every game of a test gets the same commands. A `side="remote"` command for one of several clients
 carries `client=<player id>`; the other clients look past it (each answers in its own log file,
 `log_1.txt`, `log_2.txt`, ...). With more than one client window open the server refuses a remote
 command without it.
@@ -48,14 +53,65 @@ command without it.
    (here: a directory junction). Enable "MCP Bridge" in the game's mod manager.
 3. Register the server with your MCP client (`.mcp.json` here is an example).
 
-The server writes `mod/mcp_config.lua` (the absolute path of the command file, which `loadfile`
-needs). The file is not in the repository, and the mod's script does not load without it, so
-start the server once before loading a level. The command file is kept outside the mod folder on
+The server writes `mod/mcp_paths.lua` (where the command files are, as an absolute path, which
+`loadfile` needs). The file is not in the repository, and the mod's script does not load without it, so
+start the server once before loading a level. The command files are kept outside the mod folder on
 purpose: a multiplayer session hashes each mod on host and client, and a file changing inside the
 folder gets the client kicked for a mod mismatch.
 
 Environment variables: `TEARDOWN_DIR` (game folder), `TEARDOWN_MCP_MOD_DIR`, `TEARDOWN_SAVEGAME`,
-`TEARDOWN_MCP_RESPONSE_TIMEOUT` (seconds without any answer before giving up, default 20).
+`TEARDOWN_MCP_RESPONSE_TIMEOUT` (seconds without any answer before giving up, default 20),
+`TEARDOWN_MCP_SESSION` (below).
+
+## Several sessions at once
+
+Every MCP client starts its own server. They share the PC through one broker (`server/src/broker.rs`:
+the same exe, started by the first server that needs it, gone after 10 minutes without work):
+
+- **Line.** `mp_test_start`, `mp_test_join`, `dedicated_start` and `dedicated_join` ask it for room.
+  When there is none the call waits, first come first served, says why (as progress), and goes on
+  within about a second of the room being free. `queue_secs` (default 600) limits the wait; the
+  place is kept for 2 minutes after that. `test_queue` shows all tests and who waits.
+- **Room** is free memory, commit memory and video memory, less a reserve for the user, less what
+  tests that are still loading will take. What a level really took is kept in `mcp_costs.json` and
+  used the next time. A test that would run alone is let in with less.
+- **Its own things.** Each test has a slot: log files (`log_0.txt` ... in slot 1, `log_s2_0.txt` ...
+  in slot 2; `read_log` takes the plain names in every slot), command files, screen quarters. A server sees and
+  closes only its own session's windows, and the normal game.
+- **Routing.** A test client always connects to this PC's first address, port 8000, whatever its
+  command line says. While a dedicated-server test runs, the broker listens there, looks up which
+  process a connection comes from and passes it on to that test's host, which got an address of its
+  own (127.0.77.<slot>). The game's own host always takes port 8000 on every address, and of several the one that
+  listened first gets the connections: so one test at a time can have the game's host **with
+  clients**. Hosts alone (`players: 1`) and dedicated tests run next to it.
+- **Keyboard and mouse** exist once: `send_input`, `aim`, and `record` with input take turns.
+- **Alone.** `exclusive: true` on a start, or `quiet_pc` for work outside the game (a benchmark, a
+  heavy build), waits for all other tests to end and holds new ones back.
+- **Clean-up.** A test ends with its processes. When its session has ended, it is closed: after a
+  minute if somebody waits, else after 30. A living session's test is never closed for another one, so
+  stop a test when you are done.
+- Tests run at a priority below normal, unless `exclusive`.
+
+A session is the `claude.exe` above the server, so `tools/mcp_call.py` run from a session's shell shares its test.
+A script that wants a test of its own calls `own_session("name")` from `mcp_call.py` (it sets
+`TEARDOWN_MCP_SESSION=name@pid`; the test ends with that process).
+
+Limits: `%LOCALAPPDATA%\Teardown\mcp_limits.json`, read anew for each decision; every field is optional
+(these are the defaults, MB):
+
+```json
+{ "max_windows": 4, "max_tests": 6,
+  "reserve": { "ram_mb": 2500, "commit_mb": 3000, "vram_mb": 700 },
+  "window":  { "ram_mb": 2400, "commit_mb": 5500, "vram_mb": 2900 },
+  "host":    { "ram_mb": 2000, "commit_mb": 2500, "vram_mb": 0 } }
+```
+
+`window` and `host` count for levels that have not run yet. The broker writes what it does to `mcp_broker.log`, and
+its tests to `mcp_leases.json`, from which a new broker takes over should it die (joined dedicated clients lose their
+connection then).
+
+Measured 2026-12-24 (16 GB, RTX 4070 laptop): on the playground a game window takes about 0.9 GB of memory, 2.2 GB commit
+and 1 GB video memory, tdserver under 0.1 GB; two dedicated tests and a two-window game test ran at once, each client at its own host, with 1.1 to 1.9 GB of memory left.
 
 ### Input block (optional)
 

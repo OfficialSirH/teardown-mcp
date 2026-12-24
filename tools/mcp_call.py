@@ -6,6 +6,11 @@
 Arguments come in pairs: tool name, JSON arguments. Prints each result; with --out, writes the
 list of results (text parsed as JSON where possible) to a file instead, and each image (screenshot)
 to <out>.<call index>.<n>.jpg.
+
+As a module: `call([(tool, args), ...])`. Several sessions share the PC (server/src/broker.rs): a call belongs to the
+Claude session above this process, and so does the test it starts. A script that starts a test of its own says
+`own_session("name")` first: then it has its own place in line, its own command files and logs, can run next to
+other scripts of the same session, and its test ends with it. `my_test()` tells the test's processes and logs.
 """
 import base64
 import json
@@ -14,6 +19,25 @@ import subprocess
 import sys
 
 EXE = os.path.join(os.path.dirname(__file__), "..", "server", "target", "release", "teardown-mcp.exe")
+
+
+def own_session(name):
+    """From now on this process is a session of its own to the server."""
+    os.environ["TEARDOWN_MCP_SESSION"] = f"{name}-{os.getpid()}@{os.getpid()}"
+
+
+def my_test():
+    """This session's running test: test_queue's entry (host_pid, client_pids, slot, host_addr, ...) with `logs`,
+    the paths of its log files by their plain names (log_0.txt, log_1.txt, log_d1.txt, log_dedicated_host.txt).
+    None when there is none."""
+    status = call([("test_queue", {})])[0]["data"] or {}
+    t = next((t for t in status.get("tests", []) if t["mine"]), None)
+    if t:
+        folder = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Teardown")
+        names = ["log_dedicated_host.txt"] + [f"log_{k}.txt" for k in range(5)] + [f"log_d{k}.txt" for k in range(1, 5)]
+        first = "log_" if t["slot"] == 1 else f"log_s{t['slot']}_"
+        t["logs"] = {n: os.path.join(folder, first + n[len("log_"):]) for n in names}
+    return t
 
 
 def call(calls, exe=EXE, env=None):

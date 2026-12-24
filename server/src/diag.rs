@@ -140,6 +140,45 @@ pub fn dedicated() -> bool {
     DEDICATED.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// Whose windows this server may look at. `mine`: the test windows of this session's test (None:
+/// it has none); `foreign`: every process of other sessions' tests.
+struct Scope {
+    mine: Option<Vec<u32>>,
+    foreign: Vec<u32>,
+}
+static SCOPE: Mutex<Scope> = Mutex::new(Scope { mine: None, foreign: Vec::new() });
+
+pub fn set_scope(mine: Option<Vec<u32>>, foreign: Vec<u32>) {
+    *SCOPE.lock().unwrap() = Scope { mine, foreign };
+}
+
+/// Other sessions' windows never; with a test of its own, no other test window either. The
+/// normal game belongs to everybody.
+fn in_scope(pid: u32, exe: &str) -> bool {
+    let s = SCOPE.lock().unwrap();
+    if s.foreign.contains(&pid) {
+        return false;
+    }
+    let test = exe.eq_ignore_ascii_case("teardown_modtest.exe");
+    s.mine.as_ref().is_none_or(|m| !test || m.contains(&pid))
+}
+
+/// When a process was started (100 ns units); None when it has ended or never was.
+pub fn running_since(pid: u32) -> Option<u64> {
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if h.is_null() {
+            return None;
+        }
+        let mut code = 0;
+        let ok = GetExitCodeProcess(h, &mut code);
+        let t = times(h);
+        CloseHandle(h);
+        // An ended process can still be opened while somebody holds a handle to it.
+        t.filter(|_| ok != 0 && code == STILL_ACTIVE).map(|t| t.1)
+    }
+}
+
 /// A game window: its title, process id and handle.
 pub struct Game {
     pub title: String,
@@ -195,7 +234,7 @@ pub fn one(spec: Option<&str>, defaults: &[&str]) -> Result<Game, String> {
             }
         }
         return match gs.len() {
-            0 => Err(format!("no Teardown window \"{w}\" is open")),
+            0 => Err(format!("no Teardown window \"{w}\" of this session's test (or of the normal game) is open")),
             1 => Ok(gs.remove(0)),
             _ => Err(format!(
                 "{} windows are titled \"{w}\" (pids {:?}): pick one with client: <player id> (mp_test_start / mp_test_join list them) or window: \"pid:N\"",
@@ -361,7 +400,7 @@ pub fn games(only: Option<&str>) -> Vec<Game> {
                 continue;
             }
             let exe = exe_name(pid);
-            if !exe.to_lowercase().starts_with("teardown") {
+            if !exe.to_lowercase().starts_with("teardown") || !in_scope(pid, &exe) {
                 continue;
             }
             remember(pid, title, &exe);

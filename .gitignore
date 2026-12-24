@@ -2,6 +2,7 @@ server/target/
 server/target-test/
 savegame-backup-*.xml
 mod/mcp_config.lua
+mod/mcp_paths.lua
 tools/probe/*.json
 tools/probe/unavailable_*.txt
 tools/probe/getters.lua

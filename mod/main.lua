@@ -1,14 +1,18 @@
 #version 2
-#include "mcp_config.lua"
+#include "mcp_paths.lua"
 
 -- MCP Bridge
 --
--- Commands in : the file named by MCP_INBOX (mcp_config.lua), kept next to the savegame, polled with loadfile
---               (the game never re-reads savegame.xml, so commands cannot come through it).
+-- Commands in : a file next to the savegame, polled with loadfile (the game never re-reads
+--               savegame.xml, so commands cannot come through it). Every running game has its own:
+--               MCP_INBOXES (mcp_paths.lua) .. mcp_inst .. ".lua". The client half makes the name up
+--               when the script starts and tells it through the savegame and the log (mcpi_<name>), so
+--               several games run side by side and each server writes only to its own session's.
 -- Results out : savegame.mod.mcp_* registry keys, which the game writes to savegame.xml within
 --               about half a second; the server reads them from that file.
 --
 -- Keys (all under savegame.mod.):
+--   mcp_inst      this game's name: which command file it reads (new with every scene)
 --   mcp_session   session id of the server whose inbox was last accepted
 --   mcp_ack       id of the last executed command
 --   mcp_r<id>_n   number of result chunks of command <id>
@@ -22,7 +26,7 @@
 --                 client.render, client commands only)
 
 local P = "savegame.mod.mcp_"
-local INBOX = MCP_INBOX
+local INBOXES = MCP_INBOXES
 local CHUNK = 4000
 local MAXLEN = 240000
 local POLL = 0.1
@@ -109,6 +113,24 @@ local function hex(s)
 	return (string.gsub(s, ".", function(c) return string.format("%02x", string.byte(c)) end))
 end
 
+-- Push the lines before out of the log's 4 KB block.
+local function padLog()
+	local pad = string.rep("p", 200)
+	local tag = "mcpp_" .. GetInt(P .. "scene") .. "_" .. math.random(100000, 999999) .. "_"
+	for _ = 1, 16 do
+		padCount = padCount + 1
+		logLine(tag .. padCount .. "_" .. pad)
+	end
+end
+
+-- Client half, once per scene. A table's address differs between games running at one time.
+local function nameThisGame()
+	local name = string.gsub(tostring({}), "%W", "") .. math.random(100000, 999999)
+	SetString(P .. "inst", name)
+	logLine("mcpi_" .. name)
+	padLog()
+end
+
 local function relayToLog()
 	if GetInt(P .. "log") ~= 1 then return end
 	local wrote = false
@@ -136,14 +158,7 @@ local function relayToLog()
 		end
 	end
 	if ack ~= relayed then SetInt(P .. "relayed", ack) end
-	if wrote then
-		local pad = string.rep("p", 200)
-		local tag = "mcpp_" .. GetInt(P .. "scene") .. "_" .. math.random(100000, 999999) .. "_"
-		for _ = 1, 16 do
-			padCount = padCount + 1
-			logLine(tag .. padCount .. "_" .. pad)
-		end
-	end
+	if wrote then padLog() end
 end
 
 local function clearResults(upTo)
@@ -724,13 +739,13 @@ local PAUSED_MSG = "the game is paused (single-player pause menu): only side=cli
 
 -- side: "server" / "client" (the host's two halves), "draw" (the host's client.draw, the only
 -- place Ui* functions exist), "remote" (a joined client's game; local multiplayer test only,
--- where it can read the same command file and answers through its own log file).
+-- which has a command file of its own and answers through its own log file).
 -- paused: called from client.render while the single-player pause menu stops every other
 -- callback; commands for the other sides are answered with an error instead of waiting.
 local function pump(side, paused)
-	if not INBOX then return end -- no path in mcp_config.lua
+	if not INBOXES then return end -- no path in mcp_paths.lua
 	installGuards(side)
-	local f = loadfile(INBOX)
+	local f = loadfile(INBOXES .. GetString(P .. "inst") .. ".lua")
 	if not f then return end
 	local ok, box = pcall(f)
 	if not ok or type(box) ~= "table" or type(box.session) ~= "string" then return end
@@ -922,6 +937,7 @@ function client.tick(dt)
 	fDt[fN % FRING] = dt
 	if not reported then
 		reported = true
+		nameThisGame()
 		ServerCall("server.mcpReady", GetLocalPlayer())
 	end
 	if CAM then

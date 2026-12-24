@@ -1,7 +1,11 @@
 //! File bridge to the in-game mod.
 //!
-//! Commands go out as a Lua file in the mod folder (`mcp_inbox.lua`), which the mod polls.
-//! Results come back as `savegame.mod.mcp_*` registry keys, read here from savegame.xml.
+//! Every running game has a command file of its own, `mcp_inbox_<name>.lua` next to the
+//! savegame. The bridge mod makes up the name when its script starts and tells it the way its
+//! answers go: in the savegame (the normal game) or in the window's log file (test windows). So
+//! a server writes only to the games whose answers it reads: its own session's.
+//! Results come back as `savegame.mod.mcp_*` registry keys, read here from savegame.xml, or as
+//! lines in the log.
 
 use regex::Regex;
 use serde_json::{json, Value};
@@ -51,6 +55,13 @@ pub struct Bridge {
     log_mode: bool,
     log_re: Regex,
     log_offsets: HashMap<PathBuf, u64>,
+    /// Which log files are this session's games' (file name).
+    pub own_log: Box<dyn Fn(&str) -> bool>,
+    /// Each log's game: the name of its command file, the newest it told (a reload changes it).
+    names: HashMap<PathBuf, String>,
+    name_re: Regex,
+    /// The command files written last.
+    written: Vec<PathBuf>,
     log_state: State,
     /// Last "<fn> is not available in <side> script" line seen in the game's logs: the engine
     /// stops that half of the calling script, which is the usual reason a half goes quiet.
@@ -184,6 +195,11 @@ impl Bridge {
             // mcps_<session>_<ack>_<hex level path>_<n>         a scene started running
             log_re: Regex::new(r"mcp([rs])_([0-9a-f]+-[0-9a-f]+)_(\d+)_(?:(\d+)_(\d+)_)?([0-9a-f]*)(?:_\d+)?\.ogg").unwrap(),
             log_offsets: HashMap::new(),
+            own_log: Box::new(|_| true),
+            names: HashMap::new(),
+            // mcpi_<name>   a game's bridge started and reads mcp_inbox_<name>.lua
+            name_re: Regex::new(r"mcpi_([0-9a-zA-Z]+)\.ogg").unwrap(),
+            written: Vec::new(),
             log_state: State::new(),
             last_side_error: None,
             alive_check: || Ok(()),
@@ -203,8 +219,7 @@ impl Bridge {
         }
     }
 
-    /// Write the mod's path config. Fails if the mod folder is missing. The inbox is only
-    /// written when a command is sent, so an idle server never disturbs another one.
+    /// Write the mod's path config. Fails if the mod folder is missing.
     pub fn install(&self) -> Result<(), String> {
         if !self.mod_dir.join("main.lua").exists() {
             return Err(format!(
@@ -212,29 +227,46 @@ impl Bridge {
                 self.mod_dir.display()
             ));
         }
-        // The inbox lives outside the mod folder: a multiplayer session compares the mods of
-        // host and client, and a file changing in the folder gets the client kicked.
+        // The command files live outside the mod folder: a multiplayer session compares the mods
+        // of host and client, and a file changing in the folder gets the client kicked. (Not
+        // mcp_config.lua, which servers from before 2026-12-24 write.)
         let mut cfg = String::from(
-            "-- Written by the MCP server: the file the mod reads its commands from.\nMCP_INBOX = ",
+            "-- Written by the MCP server: the files the mod reads its commands from start with this.\nMCP_INBOXES = ",
         );
-        lua_str(&self.inbox_path().to_string_lossy().replace('\\', "/"), &mut cfg);
+        lua_str(&self.log_dir.join("mcp_inbox_").to_string_lossy().replace('\\', "/"), &mut cfg);
         cfg.push('\n');
-        for stale in ["mcp_inbox.lua", "mcp_inbox.tmp"] {
-            let _ = std::fs::remove_file(self.mod_dir.join(stale));
-        }
-        let path = self.mod_dir.join("mcp_config.lua");
+        let path = self.mod_dir.join("mcp_paths.lua");
         if std::fs::read_to_string(&path).ok().as_deref() != Some(cfg.as_str()) {
             std::fs::write(&path, cfg).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
         }
         Ok(())
     }
 
-    /// The command file, next to the savegame.
-    pub fn inbox_path(&self) -> PathBuf {
-        self.log_dir.join("mcp_inbox.lua")
+    /// The command files of the games this server talks to now.
+    pub fn inbox_paths(&self) -> Vec<PathBuf> {
+        let file = |name: &String| self.log_dir.join(format!("mcp_inbox_{name}.lua"));
+        let mut v: Vec<PathBuf> = if self.log_mode {
+            self.names.values().map(file).collect()
+        } else {
+            self.read_state().and_then(|s| s.get("inst").cloned()).filter(|n| n.chars().all(|c| c.is_ascii_alphanumeric()) && !n.is_empty()).iter().map(file).collect()
+        };
+        v.sort();
+        v.dedup();
+        v
     }
 
-    fn write_inbox(&self) -> Result<(), String> {
+    /// Forget the games (their test was closed or another one starts) and remove their files.
+    pub fn forget_games(&mut self) {
+        for p in self.written.drain(..) {
+            let _ = std::fs::remove_file(p);
+        }
+        self.names.clear();
+        self.log_offsets.clear();
+        self.log_state.clear();
+        self.set_alive(false);
+    }
+
+    fn write_inbox(&mut self) -> Result<(), String> {
         let mut s = String::from("return {session=");
         lua_str(&self.session, &mut s);
         let _ = write!(s, ",log={},done={},cmds={{\n", self.log_mode, self.done);
@@ -261,17 +293,27 @@ impl Bridge {
         s.push_str("}}\n");
 
         // Write beside, then rename over: the mod never sees a half-written file.
-        let dst = self.inbox_path();
-        let tmp = dst.with_extension("tmp");
-        let mut last = String::new();
-        for _ in 0..40 {
-            match std::fs::write(&tmp, &s).and_then(|_| std::fs::rename(&tmp, &dst)) {
-                Ok(()) => return Ok(()),
-                Err(e) => last = e.to_string(),
-            }
-            std::thread::sleep(Duration::from_millis(25));
+        let now = self.inbox_paths();
+        for old in self.written.iter().filter(|p| !now.contains(p)) {
+            let _ = std::fs::remove_file(old); // of a scene that is gone
         }
-        Err(format!("cannot write {}: {last}", dst.display()))
+        self.written = now;
+        for dst in &self.written {
+            let tmp = dst.with_extension("tmp");
+            let mut last = String::new();
+            let done = (0..40).any(|_| match std::fs::write(&tmp, &s).and_then(|_| std::fs::rename(&tmp, dst)) {
+                Ok(()) => true,
+                Err(e) => {
+                    last = e.to_string();
+                    std::thread::sleep(Duration::from_millis(25));
+                    false
+                }
+            });
+            if !done {
+                return Err(format!("cannot write {}: {last}", dst.display()));
+            }
+        }
+        Ok(())
     }
 
     /// All `mcp_*` keys the mod has saved. None if the file could not be read right now.
@@ -292,7 +334,7 @@ impl Bridge {
         let Ok(dir) = std::fs::read_dir(&self.log_dir) else { return };
         for entry in dir.flatten() {
             let name = entry.file_name().to_string_lossy().to_lowercase();
-            if !name.starts_with("log") || !name.ends_with(".txt") {
+            if !name.starts_with("log") || !name.ends_with(".txt") || !(self.own_log)(&name) {
                 continue;
             }
             let path = entry.path();
@@ -312,7 +354,10 @@ impl Bridge {
             // Only whole lines; the rest is picked up next time.
             let Some(end) = buf.iter().rposition(|&b| b == b'\n') else { continue };
             let text = String::from_utf8_lossy(&buf[..=end]).into_owned();
-            self.log_offsets.insert(path, off + end as u64 + 1);
+            self.log_offsets.insert(path.clone(), off + end as u64 + 1);
+            if let Some(c) = self.name_re.captures_iter(&text).last() {
+                self.names.insert(path, c[1].to_string());
+            }
             if let Some(c) = self.side_re.captures_iter(&text).last() {
                 self.last_side_error = Some(c[0].to_string());
             }
@@ -417,6 +462,7 @@ impl Bridge {
         // mp_test_start the windows have no titles yet).
         let watch_host = (self.windows_check)(false).is_ok();
         self.log_mode = (self.detect_log)();
+        self.tail_logs(); // which games there are
         let scene0 = self.read_state().map(|s| int(&s, "scene")).unwrap_or(0);
 
         let mut ids = Vec::new();
@@ -450,6 +496,10 @@ impl Bridge {
             std::thread::sleep(Duration::from_millis(60));
             let now = Instant::now();
             self.tail_logs();
+            // A game that came up or loaded its scene anew reads a new file.
+            if self.inbox_paths() != self.written {
+                self.write_inbox()?;
+            }
             let st = if self.log_mode {
                 self.log_state.clone()
             } else {
