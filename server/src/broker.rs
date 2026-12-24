@@ -1525,8 +1525,9 @@ fn serve(conn: u64, pipe: std::fs::File) {
         let req: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
         if req["op"] == json!("hello") {
             let quiet = {
-                let i = b.lock();
-                i.leases.is_empty() && !i.queue.iter().any(Waiting::asking)
+                let mut i = b.lock();
+                i.end_input(Instant::now());
+                i.leases.is_empty() && !i.queue.iter().any(Waiting::asking) && i.input.is_none() && i.input_hold.is_none()
             };
             if req["build"].as_u64().unwrap_or(0) > build() && quiet {
                 let _ = write.write_all(b"{\"error\": \"replaced\"}\n");
