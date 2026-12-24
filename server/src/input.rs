@@ -89,7 +89,6 @@ extern "system" {
     fn DispatchMessageW(msg: *const Msg) -> isize;
     fn RegisterRawInputDevices(devices: *const RawInputDevice, count: u32, size: u32) -> i32;
     fn GetAsyncKeyState(vk: i32) -> i16;
-    fn AllowSetForegroundWindow(pid: u32) -> i32;
     fn GetRawInputData(raw: isize, command: u32, data: *mut c_void, size: *mut u32, header_size: u32) -> u32;
 }
 
@@ -398,16 +397,10 @@ pub fn let_go() {
     }
 }
 
-/// Let this process bring its windows to the front by itself, which Windows refuses a program in
-/// the background; in a block it cannot tap Alt for it either. `tap`: tap Alt first, as `focus` does.
-pub fn allow_front(pid: u32, tap: bool) -> bool {
-    unsafe {
-        if tap {
-            key(0xA4, false, false);
-            key(0xA4, false, true);
-        }
-        AllowSetForegroundWindow(pid) != 0
-    }
+/// Bring a process's window to the front, as `send` does with the game's. Whether it is there.
+/// (`AllowSetForegroundWindow`, to let the process do it by itself, is refused here: 2026-12-24.)
+pub fn bring_to_front(pid: u32) -> bool {
+    crate::diag::window_of(pid).is_some_and(|w| unsafe { focus(w) })
 }
 
 /// Wait after the window had to be brought to the front (it already was: SETTLE_MS).

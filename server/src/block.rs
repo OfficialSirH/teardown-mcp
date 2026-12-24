@@ -61,11 +61,6 @@ impl Blocks {
         self.test.as_ref().is_some_and(|t| t.from <= now)
     }
 
-    /// The process a test's block is for.
-    pub fn test_process(&self) -> Option<u32> {
-        self.test.as_ref().and_then(|t| t.processes.first()).map(|p| p.0)
-    }
-
     /// Something here outlives the servers' connections.
     pub fn busy(&self, now: u64) -> bool {
         self.test.is_some() || self.theirs(now).is_some()
@@ -116,7 +111,7 @@ impl Blocks {
 
     // ------------------------------------------------------------ a test's block
 
-    /// Begin a test's block, or prolong the one the session has. The first process is the test's.
+    /// Begin a test's block, or prolong the one the session has.
     pub fn test_start(&mut self, key: &str, what: &str, processes: Vec<Process>, ms: u64, now: u64) -> Result<(), String> {
         if let Some((_, ago, left)) = self.theirs(now) {
             return Err(format!(
@@ -293,7 +288,8 @@ mod tests {
         // Without another wait.
         assert!(b.wanted(50_000));
         assert_eq!(b.test_state("a", 50_000)["left_ms"], json!(60_000));
-        assert_eq!(b.test_process(), Some(11));
+        b.tick(50_000, &|p| (p == 11).then_some(1));
+        assert!(b.wanted(50_000));
         // Before it has begun it still begins when the notice said.
         let mut b = started();
         b.test_start("a", "more", vec![(11, 1)], 60_000, 2_000).unwrap();

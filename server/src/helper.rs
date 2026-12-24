@@ -29,7 +29,7 @@
 //!   {"op": "send", "actions": [...], "window": ..., "restore": bool, "key"}  -> {"ok", "report"|"error"}
 //!   {"op": "hold", "ms": N, "key"}  block now, until "release" or N ms
 //!   {"op": "release", "linger_ms": N}  end the block (or keep it N ms more for a following call)
-//!   {"op": "test_start", "key", "what", "pids": [the test's, ...], "ms": N}  a test's block
+//!   {"op": "test_start", "key", "what", "pids": [the test's, ...], "ms": N, "front": pid}  a test's block
 //!   {"op": "test_state", "key"}  -> {"state": "soon" | "on" | "off", ...}
 //!   {"op": "test_done", "key"}
 
@@ -207,8 +207,10 @@ struct Blocker {
     granted: bool,
     /// The test's block has begun and its first steps are done.
     test_on: bool,
-    /// The test's process may bring its windows to the front.
-    front: bool,
+    /// The process whose window is to come to the front once the test's block is on.
+    front: Option<u32>,
+    /// Whether it did.
+    in_front: Option<bool>,
     /// Until when to lift the block again: behind another desktop the first time may do nothing.
     lift_until: u64,
 }
@@ -239,7 +241,11 @@ impl Blocker {
         }
         if test_on && !self.test_on {
             crate::input::let_go();
-            self.front = self.blocks.test_process().is_some_and(|p| crate::input::allow_front(p, true));
+        }
+        if test_on {
+            if let Some(p) = self.front.take() {
+                self.in_front = Some(crate::input::bring_to_front(p));
+            }
         }
         self.test_on = test_on;
         let notice = self.blocks.notice(now);
@@ -283,11 +289,6 @@ impl Blocker {
                 STUCK_AT.store(now_ms() + ms + 5_000, Ordering::SeqCst);
                 crate::input::ESCAPED.store(false, Ordering::SeqCst);
                 let r = crate::input::send(actions, req["window"].as_str(), restore);
-                if self.test_on {
-                    if let Some(p) = self.blocks.test_process() {
-                        self.front = crate::input::allow_front(p, false);
-                    }
-                }
                 self.blocks.send_ends(!restore, now_ms());
                 if !self.blocks.wanted(now_ms()) {
                     std::thread::sleep(FOCUS_GONE);
@@ -312,6 +313,8 @@ impl Blocker {
                 let ms = req["ms"].as_u64().unwrap_or(60_000);
                 match self.blocks.test_start(key, req["what"].as_str().unwrap_or(""), processes, ms, now) {
                     Ok(()) => {
+                        self.front = req["front"].as_u64().map(|p| p as u32);
+                        self.in_front = None;
                         self.apply();
                         json!({"ok": true})
                     }
@@ -321,7 +324,7 @@ impl Blocker {
             "test_state" => {
                 let mut v = self.blocks.test_state(key, now);
                 v["ok"] = json!(true);
-                v["front"] = json!(self.front);
+                v["in_front"] = json!(self.in_front);
                 v
             }
             "test_done" => {

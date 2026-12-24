@@ -41,8 +41,9 @@ def my_test():
     return t
 
 
-def call(calls, exe=EXE, env=None):
-    """calls: list of (tool, args dict). Returns list of dicts {ok, text, data}."""
+def call(calls, exe=None, env=None):
+    """calls: list of (tool, args dict). Returns list of dicts {ok, text, data}. `exe`: another server than `EXE`, the
+    one built in this checkout; a script in a checkout without one can set `mcp_call.EXE` for all calls."""
     lines = [json.dumps({"jsonrpc": "2.0", "id": 0, "method": "initialize",
                          "params": {"protocolVersion": "2025-06-18", "capabilities": {},
                                     "clientInfo": {"name": "mcp_call", "version": "0"}}})]
@@ -51,7 +52,7 @@ def call(calls, exe=EXE, env=None):
                                  "params": {"name": tool, "arguments": args}}))
     e = dict(os.environ)
     e.update(env or {})
-    p = subprocess.run([exe], input="\n".join(lines) + "\n", capture_output=True, text=True,
+    p = subprocess.run([exe or EXE], input="\n".join(lines) + "\n", capture_output=True, text=True,
                        encoding="utf-8", env=e)
     out = []
     for line in p.stdout.splitlines():
@@ -72,15 +73,17 @@ def call(calls, exe=EXE, env=None):
 
 
 @contextlib.contextmanager
-def blocked_input(what, secs=300, queue_secs=600):
+def blocked_input(what, secs=300, queue_secs=600, front=None):
     """The user's own keyboard and mouse are blocked while this runs (block_input), for `secs` at most and never
     longer than this process lives. `what`: what is tested, for the notice on their screen. For a test that plays by
-    a gamepad or needs its own window in front; send_input and aim work in it. The user can end it with Ctrl+Alt+Del."""
-    r = call([("block_input", {"pid": os.getpid(), "what": what, "secs": secs, "queue_secs": queue_secs})])[0]
+    a gamepad or needs its own window in front (`front`: the process whose window it is); send_input and aim work in
+    it. The user can end it with Ctrl+Alt+Del. Gives the server's answer, which says whether that window came."""
+    args = {"pid": os.getpid(), "what": what, "secs": secs, "queue_secs": queue_secs, "front": front}
+    r = call([("block_input", args)])[0]
     if not r["ok"]:
         raise RuntimeError(r["text"])
     try:
-        yield
+        yield r["text"]
     finally:
         call([("block_input", {"done": True})])
 

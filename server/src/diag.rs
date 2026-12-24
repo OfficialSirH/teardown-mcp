@@ -205,6 +205,15 @@ fn top_windows() -> Vec<(HANDLE, String)> {
     out
 }
 
+/// The first visible window with a title that this process has, whatever program it is.
+pub fn window_of(pid: u32) -> Option<HANDLE> {
+    top_windows().into_iter().map(|w| w.0).find(|h| {
+        let mut of = 0;
+        unsafe { GetWindowThreadProcessId(*h, &mut of) };
+        of == pid
+    })
+}
+
 /// `pid:N` in a window argument: that process's game window.
 fn pid_spec(spec: &str) -> Option<u32> {
     spec.strip_prefix("pid:").and_then(|n| n.trim().parse().ok())

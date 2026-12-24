@@ -155,7 +155,9 @@ stay in front. It needs the task above.
 - Keys and buttons the user holds as it begins are let go, or they would stay down for the game.
 - `send_input`, `aim` and `record` work in it as always, from any server of the session. What another
   program sends with `SendInput` is lost like the user's own input. A gamepad, a virtual one too, is not
-  blocked. The process `pid` may bring its windows to the front with a plain `SetForegroundWindow`.
+  blocked.
+- It does not need the game's window in front. `front: <pid>` brings the window of a test's own program
+  there as the block begins; the answer says whether it came.
 - Another session's test window can still come to the front when it starts: use `exclusive: true` or
   `quiet_pc` as well when that matters.
 
