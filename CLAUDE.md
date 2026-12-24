@@ -28,6 +28,7 @@ facts, `references/bridge.md` for the tools.
 | `server/src/audio.rs` | Mutes / unmutes game windows through Windows Core Audio (raw COM): per-program session mute, matched by exe name or pid; `hold` keeps test windows at the chosen state while they start |
 | `server/src/input.rs` | Key presses, clicks, drags and mouse movement in the game window (`SendInput`) |
 | `server/src/helper.rs` | The input block: an elevated helper (same exe, `--input-helper`, started by the scheduled task "Teardown MCP input") holds Windows' `BlockInput` and sends the input; pipe per server, Ctrl+Alt+Del and deadlines end a block |
+| `server/src/own_exe.rs` | Lets a new build take the place of the running program's file: server, broker and helper each move to a file of their own name (`teardown-mcp.running-<pid>.exe`) and leave a copy; when this program was built |
 | `server/src/block.rs` | When there is a block: a call's, or a test's from call to call (`block_input`). Rules only, no Windows calls, so its tests run anywhere |
 | `server/src/notice.rs` | The notice on the user's screen during a test's block |
 | `mod/main.lua` | The bridge: polls the command file, runs actions, writes results |
@@ -76,10 +77,12 @@ facts, `references/bridge.md` for the tools.
 
 ## Working here
 
-- Build: `cargo build --release` in `server/`. A running server locks its exe: build with
-  `--target-dir target-test`, rename the old `target/release/teardown-mcp.exe`, copy the new
-  one in. Sessions keep the old binary until their `teardown` MCP server is reconnected. A running
-  broker makes way for a newer build by itself once no test runs. Servers from before 2026-12-24
+- Build: `cargo build --release` in `server/`, also while servers run: each leaves a copy in the place of its
+  own file 2 s after its start (`own_exe.rs`). A session uses the new build once its `teardown` MCP server is
+  reconnected; the broker and the input helper make way when a server of a newer build comes to them while no
+  test runs and nothing is blocked. If a build still says "Access is denied", a server from before 2026-12-25 runs: rename
+  `target/release/teardown-mcp.exe` and `target/release/deps/teardown_mcp.exe`, build, reconnect (and end such
+  a helper: `schtasks /end /tn "Teardown MCP input"`). Servers from before 2026-12-24
   cannot reach a game with today's mod (another command file) and close every test window on a
   stop: reconnect them.
 - The mod is linked into the game as `Documents\Teardown\mods\mcp-bridge` (a junction to

@@ -53,6 +53,11 @@ command without it.
    (here: a directory junction). Enable "MCP Bridge" in the game's mod manager.
 3. Register the server with your MCP client (`.mcp.json` here is an example).
 
+After a change to the server, build it again and reconnect it in your client (Claude Code: `/mcp`,
+`teardown`, Reconnect). Nothing has to be closed for that: a running server gives its file another
+name (`teardown-mcp.running-<pid>.exe`, deleted by a later start) and leaves a copy, which the build
+replaces. Every session goes on with the build it has until its own server is reconnected.
+
 The server writes `mod/mcp_paths.lua` (where the command files are, as an absolute path, which
 `loadfile` needs). The file is not in the repository, and the mod's script does not load without it, so
 start the server once before loading a level. The command files are kept outside the mod folder on

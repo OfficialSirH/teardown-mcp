@@ -26,6 +26,7 @@
 //!   a virtual one too, is not a matter of `BlockInput`.
 //!
 //! Protocol: one JSON object per line each way. `key` is the session's (broker.rs, "Owner").
+//!   {"op": "ping", "build": N}    the first one; an idle helper of an older build answers "replaced" and ends
 //!   {"op": "send", "actions": [...], "window": ..., "restore": bool, "key"}  -> {"ok", "report"|"error"}
 //!   {"op": "hold", "ms": N, "key"}  block now, until "release" or N ms
 //!   {"op": "release", "linger_ms": N}  end the block (or keep it N ms more for a following call)
@@ -37,6 +38,7 @@
 
 use crate::block::Blocks;
 use crate::input::Front;
+use crate::own_exe::build;
 use serde_json::{json, Value};
 use std::ffi::c_void;
 use std::io::{BufRead, BufReader, Write};
@@ -71,6 +73,8 @@ extern "system" {
 const INVALID: HANDLE = -1isize as HANDLE;
 pub const TASK: &str = "Teardown MCP input";
 const PIPE_PREFIX: &str = "teardown-mcp-input-";
+/// The answer of a helper that makes way for the server's newer build: the task starts that one.
+const REPLACED: &str = "replaced";
 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -85,8 +89,15 @@ pub struct Helper {
 }
 
 impl Helper {
-    /// Create this server's pipe, start the task, and wait up to 5 s for the helper.
     pub fn connect() -> Result<Helper, String> {
+        match Self::connect_once() {
+            Err(e) if e == REPLACED => Self::connect_once(),
+            r => r,
+        }
+    }
+
+    /// Create this server's pipe, start the task, and wait up to 5 s for the helper.
+    fn connect_once() -> Result<Helper, String> {
         let name = format!(r"\\.\pipe\{PIPE_PREFIX}{}", std::process::id());
         let wname = wide(&name);
         // Duplex, first instance only (nobody else may own this name), byte mode, one instance.
@@ -121,7 +132,12 @@ impl Helper {
         let file = unsafe { std::fs::File::from_raw_handle(pipe as _) };
         let read = BufReader::new(file.try_clone().map_err(|e| e.to_string())?);
         let mut h = Helper { write: file, read };
-        let pong = h.call(&json!({"op": "ping"}))?;
+        let pong = h.call(&json!({"op": "ping", "build": build()}))?;
+        if pong["error"] == json!(REPLACED) {
+            // The pipe closes when that helper has ended.
+            let _ = h.read.read_line(&mut String::new());
+            return Err(REPLACED.into());
+        }
         if pong["ok"] != json!(true) {
             return Err(format!("the input helper answered {pong}"));
         }
@@ -458,6 +474,11 @@ pub fn run_helper() {
             Ok(Job::Closed(id)) => {
                 open -= 1;
                 b.blocks.closed(id);
+            }
+            Ok(Job::Req(_, req, answer)) if req["op"] == json!("ping") && req["build"].as_u64() > Some(build()) && !b.blocks.busy(now_ms()) => {
+                let _ = answer.send(json!({"ok": false, "error": REPLACED}));
+                std::thread::sleep(Duration::from_millis(100)); // for the answer to go out
+                break;
             }
             Ok(Job::Req(_, req, answer)) if req["op"] == json!("ping") => {
                 open += 1;
