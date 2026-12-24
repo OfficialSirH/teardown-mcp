@@ -13,6 +13,7 @@ Claude session above this process, and so does the test it starts. A script that
 other scripts of the same session, and its test ends with it. `my_test()` tells the test's processes and logs.
 """
 import base64
+import contextlib
 import json
 import os
 import subprocess
@@ -68,6 +69,20 @@ def call(calls, exe=EXE, env=None):
         images = [c["data"] for c in res.get("content", []) if c.get("type") == "image"]
         out.append({"ok": not res.get("isError", False), "text": text, "data": data, "images": images})
     return out
+
+
+@contextlib.contextmanager
+def blocked_input(what, secs=300, queue_secs=600):
+    """The user's own keyboard and mouse are blocked while this runs (block_input), for `secs` at most and never
+    longer than this process lives. `what`: what is tested, for the notice on their screen. For a test that plays by
+    a gamepad or needs its own window in front; send_input and aim work in it. The user can end it with Ctrl+Alt+Del."""
+    r = call([("block_input", {"pid": os.getpid(), "what": what, "secs": secs, "queue_secs": queue_secs})])[0]
+    if not r["ok"]:
+        raise RuntimeError(r["text"])
+    try:
+        yield
+    finally:
+        call([("block_input", {"done": True})])
 
 
 def main():

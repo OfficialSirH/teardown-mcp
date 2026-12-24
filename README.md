@@ -85,6 +85,7 @@ the same exe, started by the first server that needs it, gone after 10 minutes w
   listened first gets the connections: so one test at a time can have the game's host **with
   clients**. Hosts alone (`players: 1`) and dedicated tests run next to it.
 - **Keyboard and mouse** exist once: `send_input`, `aim`, and `record` with input take turns.
+  `block_input` keeps them for one session from call to call ("Input block" below).
 - **Alone.** `exclusive: true` on a start, or `quiet_pc` for work outside the game (a benchmark, a
   heavy build), waits for all other tests to end and holds new ones back.
 - **Clean-up.** A test ends with its processes. When its session has ended, it is closed: after a
@@ -132,13 +133,38 @@ Register-ScheduledTask -TaskName 'Teardown MCP input' -Force `
 
 Remove it with `Unregister-ScheduledTask -TaskName 'Teardown MCP input'`.
 
-- Ctrl+Alt+Del always ends a block (Windows enforces it). A block also ends with its call, at
-  its deadline (the call's length plus 5 s; after a call with `restore_focus: false`, at the next
-  call or after 15 s), when the server's pipe closes, and with the helper process (a watchdog
-  exits it if a call outlives its deadline by 5 s).
+- Ctrl+Alt+Del always ends a block (Windows enforces it), and no other key does: what is pressed in
+  a block reaches no program. A block also ends with its call, at its deadline (the call's length
+  plus 5 s; after a call with `restore_focus: false`, at the next call or after 15 s), when the
+  server's pipe closes, and with the helper process (a watchdog ends it when it is stuck).
 - The helper serves only a server run from its own folder, and sends input only to game windows.
 - Without the task the server blocks with low-level hooks instead, which let part of the user's
   raw mouse and key input through (the game reads raw input); the result of each call says which.
+  Pause ends such a block.
+
+**For a whole test** there is `block_input`: the user's keyboard and mouse stay blocked between calls
+too, for a test in several steps, one with a gamepad, or a program of its own whose window has to
+stay in front. It needs the task above.
+
+- A notice at the top of the screen counts down 5 s, then stays there with the time that is left. It
+  takes no clicks and is left out of screen captures.
+- It ends with `done: true`, when the process it is for ends (`pid`; by default this session's test),
+  when the session ends, after `secs` (default 300, at most 1800; calling again prolongs it), or with
+  Ctrl+Alt+Del. After Ctrl+Alt+Del no such block begins for 5 minutes, and that session's input calls
+  send nothing and say why.
+- Keys and buttons the user holds as it begins are let go, or they would stay down for the game.
+- `send_input`, `aim` and `record` work in it as always, from any server of the session. What another
+  program sends with `SendInput` is lost like the user's own input. A gamepad, a virtual one too, is not
+  blocked. The process `pid` may bring its windows to the front with a plain `SetForegroundWindow`.
+- Another session's test window can still come to the front when it starts: use `exclusive: true` or
+  `quiet_pc` as well when that matters.
+
+From a script, `mcp_call.py` has it as a `with` block, which ends it whatever happens:
+
+```python
+with mcp_call.blocked_input("a crane with the gamepad", secs=120):
+    ...
+```
 
 ## Tools
 
@@ -146,7 +172,7 @@ Remove it with `Unregister-ScheduledTask -TaskName 'Teardown MCP input'`.
 `batch`, `registry_get`, `registry_set`, `registry_clear`, `player_get`, `player_set`, `look_at`, `aim`,
 `spawn`,
 `delete_entities`, `find_entities`, `describe_entity`, `raycast`, `debug_print`, `screenshot`,
-`read_log`, `script_errors`, `check_mod`, `send_input`, `mp_test_start`, `mp_test_stop`, `mp_test_join`, `wait_for_players`,
+`read_log`, `script_errors`, `check_mod`, `send_input`, `block_input`, `mp_test_start`, `mp_test_stop`, `mp_test_join`, `wait_for_players`,
 `game_health`, `game_audio`,
 `crash_report`, `dump_game`, `perf_sample`, `profiler_read`, `profiler_ab`. Each is described in
 `skill/teardown-modding/references/bridge.md`.

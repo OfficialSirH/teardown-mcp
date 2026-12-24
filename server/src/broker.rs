@@ -19,7 +19,9 @@
 //!   listens on 0.0.0.0:8000. Several can (they share the port), but a connection goes to the one
 //!   that has listened longest (measured 2026-12-24), so only one of them can have clients: any
 //!   others are hosts alone (players 1), started after it.
-//! - **Input**: keyboard, mouse and focus exist once: `input` / `input_done` give turns.
+//! - **Input**: keyboard, mouse and focus exist once: `input` / `input_done` give turns, a call
+//!   each. `input_hold` / `input_free` keep them for one session until a process ends
+//!   (`block_input`); its calls take turns within that.
 //! - **Clean-up**: a lease whose processes are all gone ends by itself. When the owner's session
 //!   has ended, its test is closed: after a minute if somebody waits, else after half an hour. A
 //!   test of a living session is never closed.
@@ -598,14 +600,25 @@ struct InputTurn {
     until: Instant,
 }
 
+/// Keyboard and mouse are one session's from call to call.
+struct InputHold {
+    key: String,
+    label: String,
+    what: String,
+    /// It ends with any of them: the test's process, the session's.
+    processes: Vec<Proc>,
+    until: Instant,
+}
+
 #[derive(Default)]
 struct Inner {
     leases: Vec<Lease>,
     queue: Vec<Waiting>,
     next_ticket: u64,
     input: Option<InputTurn>,
-    /// Connections waiting for the input turn, in order.
-    input_queue: Vec<u64>,
+    input_hold: Option<InputHold>,
+    /// Who waits for the input turn, in order: connection, session key.
+    input_queue: Vec<(u64, String)>,
     /// Free video memory in MB, as last read (None: no NVIDIA tool).
     vram: Option<(u64, Instant)>,
     /// The same per process.
@@ -639,6 +652,19 @@ struct Outside {
 }
 
 impl Inner {
+    /// Forget a turn and a hold that are over.
+    fn end_input(&mut self, now: Instant) {
+        self.input = self.input.take().filter(|t| t.until > now);
+        self.input_hold = self.input_hold.take().filter(|h| h.until > now && h.processes.iter().all(Proc::alive));
+    }
+
+    /// May this connection have the turn now? Those whom another session's hold keeps out do not
+    /// stand in the way of the session that has it.
+    fn input_is_free(&self, conn: u64) -> bool {
+        let may = |key: &str| self.input_hold.as_ref().is_none_or(|h| h.key == key);
+        self.input.is_none() && self.input_queue.iter().find(|w| may(&w.1)).is_some_and(|w| w.0 == conn)
+    }
+
     fn lease_of(&mut self, key: &str) -> Option<&mut Lease> {
         self.leases.iter_mut().find(|l| l.key == key)
     }
@@ -981,30 +1007,48 @@ impl Broker {
         }
     }
 
-    /// The turn for keyboard, mouse and focus.
+    /// The turn for keyboard, mouse and focus; for `input_hold`, with `pid`, all turns until that
+    /// process ends.
     fn input(&self, conn: u64, who: &Owner, req: &Value, out: &mut dyn FnMut(&Value) -> bool) -> Result<Value, String> {
-        let hold = Duration::from_secs_f64(req["hold_secs"].as_f64().unwrap_or(60.0).clamp(1.0, 600.0));
+        let hold_for = match req["pid"].as_u64() {
+            Some(p) if req["op"] == json!("input_hold") => Some(Proc::new(p as u32).ok_or(format!("no process {p} is running"))?),
+            _ => None,
+        };
+        let hold = Duration::from_secs_f64(req["hold_secs"].as_f64().unwrap_or(60.0).clamp(1.0, 7200.0));
         let limit = Duration::from_secs_f64(req["wait_secs"].as_f64().unwrap_or(300.0).clamp(0.0, 7200.0));
         let start = Instant::now();
         let mut told: Option<Instant> = None;
         let mut inner = self.lock();
-        inner.input_queue.retain(|c| *c != conn);
-        inner.input_queue.push(conn);
+        inner.input_queue.retain(|w| w.0 != conn);
+        inner.input_queue.push((conn, who.key.clone()));
         loop {
             let now = Instant::now();
-            if inner.input.as_ref().is_some_and(|t| t.until <= now) {
-                inner.input = None;
-            }
+            inner.end_input(now);
             // The holder itself goes on at once (a chain of calls with restore_focus false).
             let mine = inner.input.as_ref().is_some_and(|t| t.key == who.key && t.conn == conn);
-            if mine || (inner.input.is_none() && inner.input_queue.first() == Some(&conn)) {
-                inner.input_queue.retain(|c| *c != conn);
-                inner.input = Some(InputTurn { conn, key: who.key.clone(), label: who.label.clone(), until: now + hold });
+            if mine || inner.input_is_free(conn) {
+                inner.input_queue.retain(|w| w.0 != conn);
+                if let Some(p) = hold_for {
+                    inner.input = None;
+                    inner.input_hold = Some(InputHold {
+                        key: who.key.clone(),
+                        label: who.label.clone(),
+                        what: req["what"].as_str().unwrap_or("a test").to_string(),
+                        processes: std::iter::once(p).chain(Proc::new(who.pid)).collect(),
+                        until: now + hold,
+                    });
+                } else {
+                    inner.input = Some(InputTurn { conn, key: who.key.clone(), label: who.label.clone(), until: now + hold });
+                }
                 return Ok(json!({"ok": true, "waited_ms": start.elapsed().as_millis() as u64}));
             }
-            let why = inner.input.as_ref().map_or("others are ahead in line".to_string(), |t| format!("{} is using keyboard and mouse", t.label));
+            let why = match (&inner.input, &inner.input_hold) {
+                (_, Some(h)) if h.key != who.key => format!("{} has keyboard and mouse for a test ({})", h.label, h.what),
+                (Some(t), _) => format!("{} is using keyboard and mouse", t.label),
+                _ => "others are ahead in line".to_string(),
+            };
             if start.elapsed() >= limit {
-                inner.input_queue.retain(|c| *c != conn);
+                inner.input_queue.retain(|w| w.0 != conn);
                 return Err(format!("no turn for keyboard and mouse after {} s: {why}. No input was sent.", limit.as_secs()));
             }
             if told.is_none_or(|t| t.elapsed() > Duration::from_secs(3)) {
@@ -1013,7 +1057,7 @@ impl Broker {
                 let there = out(&json!({"wait": format!("waiting for keyboard and mouse: {why}")}));
                 inner = self.lock();
                 if !there {
-                    inner.input_queue.retain(|c| *c != conn);
+                    inner.input_queue.retain(|w| w.0 != conn);
                     return Err("the asking server went away".into());
                 }
             }
@@ -1024,7 +1068,14 @@ impl Broker {
     fn handle(&self, conn: u64, who: &Owner, req: &Value, out: &mut dyn FnMut(&Value) -> bool) -> Result<Value, String> {
         match req["op"].as_str().unwrap_or("") {
             "acquire" | "grow" => self.acquire(who, req, out),
-            "input" => self.input(conn, who, req, out),
+            "input" | "input_hold" => self.input(conn, who, req, out),
+            "input_free" => {
+                let mut inner = self.lock();
+                inner.input_hold = inner.input_hold.take().filter(|h| h.key != who.key);
+                drop(inner);
+                self.changed.notify_all();
+                Ok(json!({"ok": true}))
+            }
             "input_done" => {
                 let mut inner = self.lock();
                 if inner.input.as_ref().is_some_and(|t| t.conn == conn) {
@@ -1051,7 +1102,9 @@ impl Broker {
                     l.last_used = Instant::now();
                     lease_json(l)
                 });
-                Ok(json!({"lease": lease, "foreign_pids": foreign, "foreign_slots": slots, "waiting": waiting}))
+                inner.end_input(Instant::now());
+                let held = inner.input_hold.as_ref().is_some_and(|h| h.key == who.key);
+                Ok(json!({"lease": lease, "foreign_pids": foreign, "foreign_slots": slots, "waiting": waiting, "input_held": held}))
             }
             // The server's news about its test: processes, notes, another way in for its clients.
             "update" => {
@@ -1135,7 +1188,8 @@ impl Broker {
                 Ok(json!({"released": !gone.is_empty()}))
             }
             "status" => {
-                let inner = self.lock();
+                let mut inner = self.lock();
+                inner.end_input(Instant::now());
                 let (ram, commit) = free_memory();
                 let limits = Limits::from_json(&read_json("mcp_limits.json"));
                 let mem = |m: Mem| json!({"ram_mb": m.ram, "commit_mb": m.commit, "vram_mb": m.vram});
@@ -1153,7 +1207,8 @@ impl Broker {
                     "waiting": inner.queue.iter().map(|w| json!({
                         "session": w.label, "what": w.want.what, "mine": w.key == who.key, "waiting_seconds": w.since.elapsed().as_secs(), "gave_up": !w.asking(),
                     })).collect::<Vec<_>>(),
-                    "input_turn": inner.input.as_ref().filter(|t| t.until > Instant::now()).map(|t| t.label.clone()),
+                    "input_turn": inner.input.as_ref().map(|t| t.label.clone()),
+                    "input_held_by": inner.input_hold.as_ref().map(|h| json!({"session": h.label, "what": h.what, "mine": h.key == who.key})),
                     "free": {"ram_mb": ram, "commit_mb": commit, "vram_mb": inner.vram.map(|v| v.0)},
                     "limits": {"max_windows": limits.max_windows, "max_tests": limits.max_tests, "reserve": mem(limits.reserve),
                                "window": mem(limits.window), "host": mem(limits.host)},
@@ -1235,6 +1290,7 @@ impl Broker {
             *peak = Mem { ram: peak.ram.max(m.ram), commit: peak.commit.max(m.commit), vram: peak.vram.max(m.vram) };
         };
         inner.queue.retain(|w| now.saturating_duration_since(w.seen) < KEEP_PLACE);
+        inner.end_input(now);
         let waiting = !inner.queue.is_empty();
         let mut ended = Vec::new();
         for l in &mut inner.leases {
@@ -1277,7 +1333,7 @@ impl Broker {
         // Only leases that have clients to route keep the address.
         let routed = inner.leases.iter().any(|l| !l.want.game_host || l.host_addr != SocketAddr::from((Ipv4Addr::LOCALHOST, GAME_PORT)));
         let quiet = inner.leases.is_empty() && inner.queue.is_empty() && inner.input.as_ref().is_none_or(|t| t.until < now);
-        if quiet {
+        if quiet && inner.input_hold.is_none() {
             inner.idle_since.get_or_insert(now);
         } else {
             inner.idle_since = None;
@@ -1478,7 +1534,7 @@ fn serve(conn: u64, pipe: std::fs::File) {
         }
     }
     let mut inner = b.lock();
-    inner.input_queue.retain(|c| *c != conn);
+    inner.input_queue.retain(|w| w.0 != conn);
     if inner.input.as_ref().is_some_and(|t| t.conn == conn) {
         inner.input = None;
     }
@@ -1658,6 +1714,31 @@ mod tests {
         assert_eq!(estimate(&want(false, 0), &l, &costs), l.host);
         let lim = Limits::from_json(&json!({"max_windows": 2, "reserve": {"ram_mb": 5}}));
         assert_eq!((lim.max_windows, lim.reserve.ram, lim.reserve.commit), (2, 5, l.reserve.commit));
+    }
+
+    #[test]
+    fn a_hold_keeps_others_from_keyboard_and_mouse() {
+        let now = Instant::now();
+        let me = Proc::new(std::process::id()).unwrap();
+        let hold = |processes, until| Some(InputHold { key: "a".into(), label: "a".into(), what: "t".into(), processes, until });
+        let turn = |conn, until| Some(InputTurn { conn, key: "a".into(), label: "a".into(), until });
+        let mut i = Inner { input_queue: vec![(1, "b".into()), (2, "a".into()), (3, "a".into())], ..Default::default() };
+        // In order while nobody has them.
+        assert!(i.input_is_free(1) && !i.input_is_free(2));
+        // Those of the session that has them, in their own order; the other waits.
+        i.input_hold = hold(vec![me.clone()], now + Duration::from_secs(9));
+        assert!(!i.input_is_free(1) && i.input_is_free(2) && !i.input_is_free(3));
+        i.input = turn(2, now + Duration::from_secs(1));
+        assert!(!i.input_is_free(3));
+        // The turn's time is up, the hold's is not.
+        i.end_input(now + Duration::from_secs(2));
+        assert!(i.input.is_none() && i.input_hold.is_some());
+        i.end_input(now + Duration::from_secs(9));
+        assert!(i.input_hold.is_none() && i.input_is_free(1));
+        // It ends with any of its processes.
+        i.input_hold = hold(vec![me.clone(), Proc { born: 1, ..me }], now + Duration::from_secs(9));
+        i.end_input(now);
+        assert!(i.input_hold.is_none());
     }
 
     #[test]
