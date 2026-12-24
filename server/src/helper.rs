@@ -40,11 +40,12 @@ use crate::block::Blocks;
 use crate::input::Front;
 use crate::own_exe::build;
 use serde_json::{json, Value};
+use std::collections::HashSet;
 use std::ffi::c_void;
 use std::io::{BufRead, BufReader, Write};
 use std::os::windows::io::FromRawHandle;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::mpsc;
+use std::sync::{mpsc, LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 type HANDLE = *mut c_void;
@@ -381,7 +382,14 @@ fn exe_dir_of(pid: u32) -> Option<std::path::PathBuf> {
     }
 }
 
-fn serve_pipe(id: usize, name: String, jobs: mpsc::Sender<Job>) {
+/// The pipes being served. A name comes again: a server whose helper has ended asks the next one by
+/// the same name, and its old pipe may still be there when that one starts, though nobody can open it.
+fn served() -> MutexGuard<'static, HashSet<String>> {
+    static SERVED: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Default::default);
+    SERVED.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn serve_pipe(id: usize, name: &str, jobs: mpsc::Sender<Job>) {
     let wname = wide(&format!(r"\\.\pipe\{name}"));
     let h = unsafe { CreateFileW(wname.as_ptr(), 0xC000_0000, 0, std::ptr::null_mut(), 3, 0, std::ptr::null_mut()) };
     if h == INVALID {
@@ -434,16 +442,18 @@ pub fn run_helper() {
     {
         let jobs_tx = jobs_tx.clone();
         std::thread::spawn(move || {
-            let mut seen = std::collections::HashSet::new();
             let mut next = 0usize;
             loop {
                 if let Ok(rd) = std::fs::read_dir(r"\\.\pipe\") {
                     for e in rd.flatten() {
                         let n = e.file_name().to_string_lossy().to_string();
-                        if n.starts_with(PIPE_PREFIX) && seen.insert(n.clone()) {
+                        if n.starts_with(PIPE_PREFIX) && served().insert(n.clone()) {
                             next += 1;
                             let tx = jobs_tx.clone();
-                            std::thread::spawn(move || serve_pipe(next, n, tx));
+                            std::thread::spawn(move || {
+                                serve_pipe(next, &n, tx);
+                                served().remove(&n);
+                            });
                         }
                     }
                 }
