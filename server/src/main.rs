@@ -2257,9 +2257,10 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
             let v = ask(json!({"op": "test_state", "key": key}))?;
             match v["state"].as_str() {
                 Some("on") => {
-                    let front = match (front, v["in_front"].as_bool()) {
+                    let front = match (front, v["in_front"].as_str()) {
                         (None, _) => String::new(),
-                        (Some(p), Some(true)) => format!(" The window of process {p} is in front."),
+                        (Some(p), Some("there")) => format!(" The window of process {p} is in front."),
+                        (Some(p), Some("coming")) => format!(" Windows gave the window of process {p} the front, but it is not there yet: it comes when its program handles its window's messages."),
                         (Some(p), _) => format!(" The window of process {p} did NOT come to the front (it has none, or Windows refused)."),
                     };
                     return Ok(format!(

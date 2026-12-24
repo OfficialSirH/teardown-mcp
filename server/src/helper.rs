@@ -36,6 +36,7 @@
 #![allow(non_snake_case)]
 
 use crate::block::Blocks;
+use crate::input::Front;
 use serde_json::{json, Value};
 use std::ffi::c_void;
 use std::io::{BufRead, BufReader, Write};
@@ -209,8 +210,8 @@ struct Blocker {
     test_on: bool,
     /// The process whose window is to come to the front once the test's block is on.
     front: Option<u32>,
-    /// Whether it did.
-    in_front: Option<bool>,
+    /// What came of that.
+    in_front: Option<Front>,
     /// Until when to lift the block again: behind another desktop the first time may do nothing.
     lift_until: u64,
 }
@@ -324,7 +325,11 @@ impl Blocker {
             "test_state" => {
                 let mut v = self.blocks.test_state(key, now);
                 v["ok"] = json!(true);
-                v["in_front"] = json!(self.in_front);
+                v["in_front"] = json!(self.in_front.map(|f| match f {
+                    Front::There => "there",
+                    Front::Coming => "coming",
+                    Front::No => "no",
+                }));
                 v
             }
             "test_done" => {
