@@ -61,7 +61,7 @@ folder gets the client kicked for a mod mismatch.
 
 Environment variables: `TEARDOWN_DIR` (game folder), `TEARDOWN_MCP_MOD_DIR`, `TEARDOWN_SAVEGAME`,
 `TEARDOWN_MCP_RESPONSE_TIMEOUT` (seconds without any answer before giving up, default 20),
-`TEARDOWN_MCP_SESSION` (below).
+`TEARDOWN_MCP_SESSION` (below), `TEARDOWN_MCP_ADDONS` (the file with the add-ons, "Add-ons").
 
 ## Several sessions at once
 
@@ -103,10 +103,11 @@ Limits: `%LOCALAPPDATA%\Teardown\mcp_limits.json`, read anew for each decision; 
 { "max_windows": 4, "max_tests": 6,
   "reserve": { "ram_mb": 2500, "commit_mb": 3000, "vram_mb": 700 },
   "window":  { "ram_mb": 2400, "commit_mb": 5500, "vram_mb": 2900 },
-  "host":    { "ram_mb": 2000, "commit_mb": 2500, "vram_mb": 0 } }
+  "host":    { "ram_mb": 2000, "commit_mb": 2500, "vram_mb": 0 },
+  "program": { "ram_mb": 3000, "commit_mb": 3500, "vram_mb": 0 } }
 ```
 
-`window` and `host` count for levels that have not run yet. The broker writes what it does to `mcp_broker.log`, and
+`window`, `host` and `program` (an add-on's, "Add-ons") count for levels that have not run yet. The broker writes what it does to `mcp_broker.log`, and
 its tests to `mcp_leases.json`, from which a new broker takes over should it die (joined dedicated clients lose their
 connection then).
 
@@ -180,6 +181,31 @@ in the Volume Mixer) on their audio sessions, so the game's volume settings stay
 sound on for running test windows and for later starts, `game_audio {}` reports each window's
 state, and `window` picks one window (the normal game too). `TEARDOWN_MCP_MUTE=0` in the
 server's environment makes sound the default.
+
+## Add-ons
+
+The server can pass on the tools of other programs on this PC, for work that needs something only some PCs have. An
+add-on is an MCP server itself, over its own standard input and output. `mcp_addons.json` in the log folder
+(`%LOCALAPPDATA%\Teardown`; `TEARDOWN_MCP_ADDONS` names another file) says which there are:
+
+```json
+{ "<name>": { "command": ["C:/path/program.exe", "argument"], "env": { "NAME": "value" } } }
+```
+
+- **Only where it is.** Without the file, or without the program, its tools are not listed, so no session tries to
+  use them. Where they are, each description begins with `INTERNAL (<name>)`, and what the program says of itself in its
+  `instructions` stands at the end of this server's. A session that was open when an add-on was registered has to
+  reconnect the server.
+- **It runs only while it is needed.** The program is started to ask for its tools and for each call, and ended
+  after it unless it holds something open. Its error output goes to `mcp_addon_<name>.log` in the log folder; when it
+  ends by itself, the call's error has the last lines.
+- **It waits in line** like a test when it needs much memory ("Several sessions at once"): it has room of its own
+  beside the session's test, `test_queue` lists it, and what it really took is used the next time.
+- Progress and cancellation go through. A name that this server or an earlier add-on has already is left out.
+
+What an add-on can say in `_meta` (both optional): of a tool, `"teardown-mcp/room": ["argument", ...]`, which means that a call
+may take much memory, and that these arguments decide how much; of a result, `"teardown-mcp/open": true | false`, whether it holds something for
+the next call. Without the second one the program stays until this server ends.
 
 ## Diagnostics
 

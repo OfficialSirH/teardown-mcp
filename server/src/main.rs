@@ -1,5 +1,6 @@
 //! Teardown MCP server (stdio). Drives a running Teardown through the "MCP Bridge" mod.
 
+mod addons;
 mod bridge;
 #[cfg(windows)]
 mod broker;
@@ -241,6 +242,11 @@ fn tools() -> Value {
         }
     }
     list
+}
+
+/// The names of this server's own tools.
+fn own_names() -> Vec<String> {
+    tool_list().as_array().into_iter().flatten().filter_map(|t| t["name"].as_str().map(String::from)).collect()
 }
 
 fn tool_list() -> Value {
@@ -516,7 +522,15 @@ fn unwrap_result(action: &str, r: &Value) -> Result<Value, String> {
     Ok(res)
 }
 
+#[cfg(windows)]
+type AddonRoom = addons::Leases;
+#[cfg(not(windows))]
+type AddonRoom = addons::Always;
+
 struct Server {
+    /// Other programs whose tools are passed on, and what they have of this PC's memory.
+    addons: addons::Addons,
+    addon_room: AddonRoom,
     bridge: Bridge,
     log_dir: PathBuf,
     game_dir: PathBuf,
@@ -948,6 +962,13 @@ impl Server {
 
     fn call(&mut self, name: &str, a: &Value, progress: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
         self.sync();
+        // A script asks for no list first; and an add-on may be there only since then.
+        if !self.addons.has(name) && !own_names().iter().any(|n| n == name) {
+            self.addons.refresh(&own_names());
+        }
+        if self.addons.has(name) {
+            return self.addons.call(name, a, &mut self.addon_room, &cancelled, progress);
+        }
         let a = &self.with_client(a);
         // Tools that press keys, move the mouse or take the focus go one session at a time.
         #[cfg(windows)]
@@ -2857,7 +2878,14 @@ fn main() {
 
     let game_dir = env_path("TEARDOWN_DIR")
         .unwrap_or_else(|| PathBuf::from(r"C:\Program Files (x86)\Steam\steamapps\common\Teardown"));
+    #[cfg(windows)]
+    let owner = broker::owner();
     let mut server = Server {
+        addons: addons::Addons::new(&log_dir),
+        #[cfg(windows)]
+        addon_room: addons::Leases::new(owner.clone()),
+        #[cfg(not(windows))]
+        addon_room: addons::Always,
         bridge: Bridge::new(mod_dir, savegame),
         log_dir,
         game_dir,
@@ -2865,7 +2893,7 @@ fn main() {
         lease: None,
         waiting: 0,
         #[cfg(windows)]
-        owner: broker::owner(),
+        owner,
         #[cfg(windows)]
         broker: None,
         client_pid: None,
@@ -2920,15 +2948,25 @@ fn main() {
         match method {
             "initialize" => {
                 script = params["clientInfo"]["name"] == json!("mcp_call");
+                if !script {
+                    server.addons.refresh(&own_names());
+                }
                 reply(json!({
                 "protocolVersion": params["protocolVersion"].as_str().unwrap_or("2025-06-18"),
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": "teardown-mcp", "version": env!("CARGO_PKG_VERSION")},
-                "instructions": INSTRUCTIONS
+                "instructions": format!("{INSTRUCTIONS}{}", server.addons.instructions())
             }))
             }
             "ping" => reply(json!({})),
-            "tools/list" => reply(json!({"tools": tools()})),
+            "tools/list" => {
+                server.addons.refresh(&own_names());
+                let mut list = tools();
+                if let Some(all) = list.as_array_mut() {
+                    all.extend(server.addons.tools());
+                }
+                reply(json!({"tools": list}));
+            }
             "tools/call" => {
                 let name = params["name"].as_str().unwrap_or("");
                 let empty = json!({});
@@ -2946,6 +2984,10 @@ fn main() {
                     Ok(mut content) => {
                         if server.waiting > 0 && server.lease.is_some() && !script {
                             content.extend(text(format!("({} other session(s) wait for room on this PC: stop this test as soon as you are done with it.)", server.waiting)));
+                        }
+                        let open = server.addons.open().join(", ");
+                        if server.waiting > 0 && !open.is_empty() && !script {
+                            content.extend(text(format!("({} other session(s) wait for room on this PC: close what you have open in {open} as soon as you are done with it.)", server.waiting)));
                         }
                         reply(json!({"content": content, "isError": false}))
                     }
