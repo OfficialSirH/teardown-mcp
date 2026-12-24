@@ -15,6 +15,7 @@ facts, `references/bridge.md` for the tools.
 | `server/src/main.rs` | MCP protocol (hand-written JSON-RPC over stdio), tool list and dispatch |
 | `server/src/bridge.rs` | Command file writing, reading replies from savegame.xml or the game logs, waiting logic |
 | `server/src/broker.rs` | One broker per PC (`--broker`) that lets several sessions test at once: line and memory limits, slots, the router for test clients, turns for keyboard and mouse (README, "Several sessions at once") |
+| `server/src/addons.rs` | Add-ons: other programs on this PC whose tools the server passes on, listed only where they are registered and there (README, "Add-ons"). This repository is public: what an add-on is and does is not written down here |
 | `server/src/mptest.rs` | Starting / stopping the local multiplayer test windows |
 | `server/src/shot.rs` | Window screenshot (raw Win32 FFI) |
 | `server/src/diag.rs` | Diagnostics from outside the game: process health, exit codes, crash reports, thread stacks and minidumps (dbghelp), GPU via nvidia-smi |

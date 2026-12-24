@@ -24,6 +24,9 @@ Several sessions can test at once (README of Teardown-MCP, "Several sessions at 
 session's test and the normal game. A start waits in line when there is no room, so it can take minutes; stop your
 test as soon as you are done with it, as others may be waiting.
 
+Tools whose description begins with `INTERNAL (<name>)` belong to an add-on program that is on this PC only (README, "Add-ons").
+They are listed where they work: when you see none, there are none, so do not look for them or tell others to use them.
+
 | Tool | What it does |
 |---|---|
 | `mp_test_join` / `mp_test_stop` `client_only` | A late join: start a client window to join a running host (e.g. one started with `players: 1`), waiting until its player is in (about 10 s). Clients already in stay: each call adds one, with its own log file (`log_<n>.txt`), and the answer gives its player id and pid. `client_only` closes one client window (with several: `client` or `window: "pid:N"`), so its player leaves. A rejoining player gets a new id (3, 4, ...) |

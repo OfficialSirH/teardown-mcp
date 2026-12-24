@@ -18,7 +18,7 @@ import os
 import subprocess
 import sys
 
-EXE = os.path.join(os.path.dirname(__file__), "..", "server", "target", "release", "teardown-mcp.exe")
+EXE = os.path.join(os.path.dirname(__file__), "..", "server", "target", "release", "teardown-mcp.exe" if os.name == "nt" else "teardown-mcp")
 
 
 def own_session(name):
@@ -31,7 +31,7 @@ def my_test():
     the paths of its log files by their plain names (log_0.txt, log_1.txt, log_d1.txt, log_dedicated_host.txt).
     None when there is none."""
     status = call([("test_queue", {})])[0]["data"] or {}
-    t = next((t for t in status.get("tests", []) if t["mine"]), None)
+    t = next((t for t in status.get("tests", []) if t["mine"] and not t.get("program")), None)
     if t:
         folder = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Teardown")
         names = ["log_dedicated_host.txt"] + [f"log_{k}.txt" for k in range(5)] + [f"log_d{k}.txt" for k in range(1, 5)]
