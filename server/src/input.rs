@@ -88,6 +88,7 @@ extern "system" {
     fn DestroyWindow(hwnd: HANDLE) -> i32;
     fn DispatchMessageW(msg: *const Msg) -> isize;
     fn RegisterRawInputDevices(devices: *const RawInputDevice, count: u32, size: u32) -> i32;
+    fn GetAsyncKeyState(vk: i32) -> i16;
     fn GetRawInputData(raw: isize, command: u32, data: *mut c_void, size: *mut u32, header_size: u32) -> u32;
 }
 
@@ -110,7 +111,7 @@ extern "system" {
 }
 
 #[repr(C)]
-struct Msg {
+pub struct Msg {
     hwnd: HANDLE,
     message: u32,
     wparam: usize,
@@ -154,8 +155,8 @@ const VK_PAUSE: u32 = 0x13;
 /// Block the user's own keyboard and mouse while input is sent (default true; send_input's
 /// `block_user`). Set by the caller before `send`.
 pub static BLOCK_USER: AtomicBool = AtomicBool::new(true);
-/// Set when the user pressed Pause during a block: the call stops.
-static ESCAPED: AtomicBool = AtomicBool::new(false);
+/// Set when the user ended a block (Pause with the hooks, Ctrl+Alt+Del in the helper): the call stops.
+pub static ESCAPED: AtomicBool = AtomicBool::new(false);
 static HOOK_THREAD: AtomicU32 = AtomicU32::new(0);
 /// A block is in place (a caller's `hold`, or a `send` of its own): `send` then starts none.
 static ACTIVE: AtomicBool = AtomicBool::new(false);
@@ -375,6 +376,27 @@ unsafe fn focus(hwnd: HANDLE) -> bool {
     GetForegroundWindow() == hwnd
 }
 
+/// Let go every key and mouse button that is down. What the user holds when a long block begins
+/// would stay down for the game: their letting go is blocked too.
+pub fn let_go() {
+    for vk in 1..0xFFu32 {
+        // Shift, Ctrl and Alt: their left and right have codes of their own.
+        if matches!(vk, 3 | 7 | 0x10..=0x12) || unsafe { GetAsyncKeyState(vk as i32) } >= 0 {
+            continue;
+        }
+        unsafe {
+            match vk {
+                1 => mouse(0x0004, 0, 0, 0),
+                2 => mouse(0x0010, 0, 0, 0),
+                4 => mouse(0x0040, 0, 0, 0),
+                5 | 6 => mouse(0x0100, 0, 0, vk - 4),
+                // Page keys and arrows, Insert, Delete, the Windows keys, Divide, right Ctrl and Alt.
+                _ => key(vk, matches!(vk, 0x21..=0x28 | 0x2D | 0x2E | 0x5B..=0x5D | 0x6F | 0xA3 | 0xA5), true),
+            }
+        }
+    }
+}
+
 /// Wait after the window had to be brought to the front (it already was: SETTLE_MS).
 const FOCUS_SETTLE_MS: u64 = 400;
 const SETTLE_MS: u64 = 60;
@@ -456,7 +478,7 @@ pub fn send_hooked(
         let mut held: Vec<(String, Box<dyn Fn()>)> = Vec::new();
         for a in actions {
             if ESCAPED.load(Ordering::SeqCst) {
-                failure = Some("stopped: the user pressed Pause, which ends the input block".to_string());
+                failure = Some("stopped: the user ended the input block (Pause or Ctrl+Alt+Del)".to_string());
                 break;
             }
             // Never type into another window: stop the moment the game loses focus.

@@ -14,6 +14,10 @@ mod name_tables;
 mod input;
 #[cfg(windows)]
 mod helper;
+#[cfg(any(windows, test))]
+mod block;
+#[cfg(windows)]
+mod notice;
 #[cfg(windows)]
 mod profiler;
 #[cfg(windows)]
@@ -34,6 +38,7 @@ Scripts are #version 2: the host has a server half and a client half with separa
 World changes (spawn, delete, moving bodies, player health) belong on the server; Ui* and local-player camera/input belong on the client. \
 run_lua runs in the bridge mod's own script, so it sees the engine API and the registry but not other scripts' Lua globals. \
 Several sessions share this PC: a test start waits in line by itself when there is no room (test_queue shows who runs and waits), every tool sees only this session's test and the normal game, and a test you no longer need keeps others waiting, so stop it. \
+No test has to wait for the user to be away: one that needs no keyboard or mouse just runs, and send_input, aim and record keep the user's own out while they send. For a test that has to keep them out from call to call, or that uses a gamepad or a window of its own, use block_input for as long as it needs it. \
 reload_scene, mp_test_start and mp_test_join list the script errors they caused; script_errors looks again later. \
 The message of a Lua runtime error shows only as red text on screen: use screenshot to see it.";
 
@@ -313,7 +318,7 @@ fn tool_list() -> Value {
                    "tolerance_deg": {"type": "number", "description": "Largest yaw and pitch error accepted (default 0.5; one mouse pixel is 0.002 rad, 0.115 degrees, at default sensitivity)."},
                    "reach": {"type": "number", "description": "Pick reach from the eye in metres (default 3)."},
                    "px_per_degree": {"type": "number", "description": "First guess of mouse pixels per degree (default 8.73, the game's default sensitivity); corrected from the read-back."},
-                   "block_user": {"type": "boolean", "description": "Block the user's own keyboard and mouse while input is sent, so they cannot disturb it (default true). Pause/Break ends the block at once; it also ends with the call and after a hard limit."},
+                   "block_user": {"type": "boolean", "description": "Block the user's own keyboard and mouse while input is sent, so they cannot disturb it (default true). Ctrl+Alt+Del ends the block at once (Pause does only where the result says that hooks block); it also ends with the call and after a hard limit."},
                    "window": {"type": "string", "description": "Game window, as send_input (normally set through `client`)."},
                    "restore_focus": {"type": "boolean", "description": "Give focus back to the window that had it (default true)."}}), &["target"]),
         tool("debug_print", "Print a line in the game's on-screen debug console.", json!({"text": {"type": "string"}, "side": side}), &["text"]),
@@ -363,11 +368,17 @@ fn tool_list() -> Value {
                    "input_window": {"type": "string", "description": "Window for `input` (default as send_input; \"pid:N\" for one test client)."},
                    "input_client": {"type": "integer", "description": "Player id of the test client whose window gets `input` (with several clients of a dedicated-server test: default the first)."},
                    "file": {"type": "string", "description": "Output file (default %LOCALAPPDATA%/Teardown/mcp_records/record-<time>.jsonl)."}}), &["exprs"]),
-        tool("send_input", "Press keys and use the mouse in the game window, as a player would: for testing tools, vehicles driven by hand, and clickable UI. Brings the game window to the front for the duration (the user loses keyboard focus for that time) and sends nothing unless that window really has focus. Avoid esc unless you mean to open the pause menu: scripts stop while it is open. While it runs the user's own keyboard and mouse are blocked (block_user, default true; the Pause key ends the block).",
+        tool("send_input", "Press keys and use the mouse in the game window, as a player would: for testing tools, vehicles driven by hand, and clickable UI. Brings the game window to the front for the duration (the user loses keyboard focus for that time) and sends nothing unless that window really has focus. Avoid esc unless you mean to open the pause menu: scripts stop while it is open. While it runs the user's own keyboard and mouse are blocked (block_user, default true; Ctrl+Alt+Del ends the block). To keep them blocked between calls too, use block_input.",
             json!({"actions": {"type": "array", "description": "Run in order. Each is one of: {\"key\": \"w\", \"hold_ms\": 500} (letters, digits, space, enter, esc, tab, shift, ctrl, alt, arrows, f1-f12; combos held together with +, e.g. \"shift+alt+f3\"); {\"click\": \"left\"|\"right\"|\"middle\", \"x\": 0.5, \"y\": 0.5, \"hold_ms\": 60} (x, y are fractions of the window, as in a screenshot; omit them to click where the cursor or crosshair is); {\"drag\": [x0, y0], \"to\": [x1, y1], \"hold_ms\": 300} (press at one window fraction, move, release at the other: sliders); {\"move\": [dx, dy]} (relative mouse movement in pixels: turns the camera; about 0.115 degrees per pixel at default sensitivity); {\"scroll\": 1}; {\"wait_ms\": 200}; {\"down\": \"right\"} and later {\"up\": \"right\"} (a mouse button left / right / middle, or a key or combo as in key, held down across the actions between, e.g. hold grab while clicking usetool or scrolling; anything still down is let go at the end of the call, so grab, view change and throw go in one call); {\"action\": \"interact\", \"hold_ms\": 60} (a game input action: the key or mouse button the player has bound to it is read from the game's registry, game.input.<action>; e.g. up, down, left, right, jump, crouch, interact, usetool, grab, flashlight, map, handbrake, vehicle_raise, vehicle_lower, vehicle_action, camera_view, pause; add \"press\": \"down\" or \"up\" to hold it as with down / up).", "items": {"type": "object"}},
-                   "block_user": {"type": "boolean", "description": "Block the user's own keyboard and mouse while input is sent, so they cannot disturb it (default true). Pause/Break ends the block at once; it also ends with the call and after a hard limit."},
+                   "block_user": {"type": "boolean", "description": "Block the user's own keyboard and mouse while input is sent, so they cannot disturb it (default true). Ctrl+Alt+Del ends the block at once (Pause does only where the result says that hooks block); it also ends with the call and after a hard limit."},
                    "window": {"type": "string", "description": "Window title (default \"TD - Host\" if present, else \"Teardown\"), or \"pid:N\" for one process's window."},
                    "restore_focus": {"type": "boolean", "description": "Give focus back to the window that had it (default true)."}}), &["actions"]),
+        tool("block_input", "Keep the user's own keyboard and mouse blocked for a whole test, between calls too: for a test in several steps, one with a (virtual) gamepad, or a program of its own whose window has to stay in front. A notice counts down 5 s on the user's screen, then the block begins, and the call returns. It ends with done=true, when the process `pid` ends (default: this session's test, so mp_test_stop ends it), when this session ends, after `secs`, or when the user presses Ctrl+Alt+Del. Then they want their PC: the calls that send input say so and send nothing for 5 minutes. Meanwhile send_input, aim and record work as always, and other sessions wait for keyboard and mouse. Key presses and mouse moves that a program sends by itself (SendInput) are lost in the block, a gamepad's are not. The user cannot use their PC meanwhile: start the test first, block only while input matters, and end it as soon as it no longer does.",
+            json!({"secs": {"type": "number", "description": "The longest it may last (default 300, at most 1800). Calling again while it lasts prolongs it: `secs` from then on."},
+                   "what": {"type": "string", "description": "What is tested, in a few words: the user reads it on the notice."},
+                   "pid": {"type": "integer", "description": "The process it is for: the block ends with it (a script passes its own). Default: this session's test, else the open game."},
+                   "done": {"type": "boolean", "description": "End this session's block."},
+                   "queue_secs": {"type": "number", "description": "Seconds to wait while another session has keyboard and mouse (default 600)."}}), &[]),
         tool("screenshot", "Capture a Teardown window (shows the scene and red script-error text). By default the multiplayer test's host window (\"TD - Host\") if there is one, else the normal game window (\"Teardown\").",
             json!({"max_width": {"type": "integer", "description": "Downscale to this width (default 1280)."},
                    "window": {"type": "string", "description": "Exact window title, e.g. \"TD - Host\", \"TD - Client1\", \"Teardown\", or \"pid:N\" for one process's window."},
@@ -558,6 +569,9 @@ struct Server {
     helper_tried: Option<std::time::Instant>,
     #[cfg(windows)]
     helper_note: Option<String>,
+    /// This session has the user's input blocked from call to call (block_input).
+    #[cfg(windows)]
+    input_held: bool,
     /// Whether test windows started by this server are muted (Windows' per-program mute switch).
     /// Default on (TEARDOWN_MCP_MUTE=0 turns it off); mp_test_start's `mute` and game_audio change it.
     mute: bool,
@@ -603,9 +617,11 @@ impl Server {
     fn sync(&mut self) {
         // Without a broker nothing runs, unless it died: a new one takes over the tests it had.
         let Ok(v) = self.ask_broker(&json!({"op": "mine"}), broker::left_tests(), &mut |_| {}) else {
+            self.input_held = false;
             self.apply_lease(&Value::Null, vec![], vec![]);
             return;
         };
+        self.input_held = v["input_held"] == json!(true);
         let pids = v["foreign_pids"].as_array().into_iter().flatten().filter_map(|p| p.as_u64().map(|p| p as u32)).collect();
         let slots = v["foreign_slots"].as_array().into_iter().flatten().filter_map(|p| p.as_u64().map(|p| p as usize)).collect();
         self.waiting = v["waiting"].as_u64().unwrap_or(0);
@@ -1124,6 +1140,8 @@ impl Server {
                 done?;
                 Ok(text(format!("No other session's test runs, and none starts until process {pid} ends.{line_note}")))
             }
+            #[cfg(windows)]
+            "block_input" => self.block_input(a, progress),
             #[cfg(windows)]
             "mp_test_start" => {
                 let m = a["mod"].as_str().ok_or("mod is required")?;
@@ -2148,9 +2166,11 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         // By process: the helper does not know which windows are this session's.
         let window = format!("pid:{}", diag::one(window, &["TD - Host", "Teardown"])?.pid);
         let window = Some(window.as_str());
-        if input::BLOCK_USER.load(std::sync::atomic::Ordering::SeqCst) {
+        // In a test's block only the helper's input passes.
+        if input::BLOCK_USER.load(std::sync::atomic::Ordering::SeqCst) || self.input_held {
+            let key = self.owner.key.clone();
             if let Some(h) = self.helper_conn() {
-                match h.call(&json!({"op": "send", "actions": actions, "window": window, "restore": restore})) {
+                match h.call(&json!({"op": "send", "actions": actions, "window": window, "restore": restore, "key": key})) {
                     Ok(v) if v["ok"] == json!(true) => {
                         let how = if v["blocked"] == json!(true) {
                             "user input blocked (BlockInput; Ctrl+Alt+Del ends it)"
@@ -2171,6 +2191,99 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
             return Ok(format!("{r} (blocked by hooks only, which let part of the user's raw mouse and key input through: {why})"));
         }
         input::send(actions, window, restore)
+    }
+
+    /// Input whose own way is this process, unless a test's block lets only the helper's pass.
+    #[cfg(windows)]
+    fn own_send(&mut self, actions: &[Value], window: &str, restore: bool) -> Result<(), String> {
+        if self.input_held { self.input_send(actions, Some(window), restore) } else { input::send(actions, Some(window), restore) }.map(|_| ())
+    }
+
+    /// The `block_input` tool. The broker gives this session keyboard and mouse, the helper blocks
+    /// the user's (block.rs); both let go by themselves when a process ends or the time is up.
+    #[cfg(windows)]
+    fn block_input(&mut self, a: &Value, progress: &mut dyn FnMut(&str)) -> Result<Vec<Value>, String> {
+        self.helper_tried = None;
+        if a["done"].as_bool().unwrap_or(false) {
+            let was = self.end_block();
+            return Ok(text(match (was["state"].as_str(), was["why"].as_str()) {
+                (Some("on" | "soon"), _) => "The user has keyboard and mouse again.".into(),
+                (_, Some(why)) => format!("The block had already ended: {why}."),
+                _ => "This session had no block.".into(),
+            }));
+        }
+        let pid = match a["pid"].as_u64() {
+            Some(p) => p as u32,
+            None => match self.lease.as_ref().and_then(|l| l.host_pid) {
+                Some(p) => p,
+                None => diag::one(None, &["TD - Host", "Teardown"]).map_err(|_| "no test of this session and no game is running: start it first, or pass `pid`, the process the block is for")?.pid,
+            },
+        };
+        let secs = a["secs"].as_f64().unwrap_or(300.0).clamp(1.0, block::MOST_MS as f64 / 1000.0);
+        let what = a["what"].as_str().unwrap_or("input for a test");
+        // A little longer than the block, so that nobody else begins in it.
+        let turn = json!({"op": "input_hold", "pid": pid, "what": what, "hold_secs": secs + 15.0, "wait_secs": a["queue_secs"].as_f64().unwrap_or(600.0)});
+        self.ask_broker(&turn, true, progress)?;
+        let begun = self.begin_block(pid, what, secs, progress);
+        if begun.is_err() {
+            self.end_block();
+        }
+        begun.map(text)
+    }
+
+    #[cfg(windows)]
+    fn begin_block(&mut self, pid: u32, what: &str, secs: f64, progress: &mut dyn FnMut(&str)) -> Result<String, String> {
+        let (key, session) = (self.owner.key.clone(), self.owner.pid);
+        if self.helper_conn().is_none() {
+            return Err(format!("only the input helper can block for longer than a call: {}", self.helper_note.clone().unwrap_or_default()));
+        }
+        let Some(h) = self.helper.as_mut() else { return Err("no input helper".into()) };
+        let mut ask = |req: Value| match h.call(&req) {
+            Ok(v) if v["ok"] == json!(true) => Ok(v),
+            Ok(v) => Err(v["error"].as_str().unwrap_or("the input helper failed").to_string()),
+            Err(e) => Err(e),
+        };
+        let start = json!({"op": "test_start", "key": key, "what": what, "pids": [pid, session], "ms": (secs * 1000.0) as u64});
+        ask(start).map_err(|e| {
+            if e.starts_with("unknown op") {
+                format!("the input helper that runs is from an older build and cannot do this. End it with: schtasks /end /tn \"{}\" (the next call starts the new one)", helper::TASK)
+            } else {
+                e
+            }
+        })?;
+        let mut told = u64::MAX;
+        loop {
+            let v = ask(json!({"op": "test_state", "key": key}))?;
+            match v["state"].as_str() {
+                Some("on") => {
+                    return Ok(format!(
+                        "The user's keyboard and mouse are blocked until process {pid} ends, for {secs:.0} s at most; Ctrl+Alt+Del gives them back. Call block_input with done=true as soon as the input is over."
+                    ));
+                }
+                Some("soon") => {
+                    let left = v["in_ms"].as_u64().unwrap_or(0).div_ceil(1000);
+                    if left != told {
+                        told = left;
+                        progress(&format!("the user's keyboard and mouse are blocked in {left} s"));
+                    }
+                }
+                _ => return Err(format!("the block did not begin: {}", v["why"].as_str().unwrap_or("the input helper forgot it"))),
+            }
+            if cancelled() {
+                return Err("the call was cancelled; nothing is blocked".into());
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    /// Give keyboard and mouse back to the user and to other sessions. How the block stood before.
+    #[cfg(windows)]
+    fn end_block(&mut self) -> Value {
+        let key = self.owner.key.clone();
+        let was = self.helper_conn().and_then(|h| h.call(&json!({"op": "test_done", "key": key})).ok()).map(|v| v["was"].clone());
+        let _ = self.ask_broker(&json!({"op": "input_free"}), false, &mut |_| {});
+        self.input_held = false;
+        was.unwrap_or(Value::Null)
     }
 
     /// The helper connection, made on first use; after a failure tried again a minute later.
@@ -2285,9 +2398,14 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         // included, so nothing they do can turn the view or move the player meanwhile.
         let blocking = input::BLOCK_USER.load(std::sync::atomic::Ordering::SeqCst);
         let mut by_helper = false;
+        let key = self.owner.key.clone();
         if blocking {
             if let Some(h) = self.helper_conn() {
-                by_helper = h.call(&json!({"op": "hold", "ms": 120_000})).is_ok_and(|v| v["ok"] == json!(true));
+                by_helper = match h.call(&json!({"op": "hold", "ms": 120_000, "key": key})) {
+                    Ok(v) if v["ok"] == json!(true) => true,
+                    Ok(v) => return Err(v["error"].as_str().unwrap_or("the input helper failed").to_string()),
+                    Err(_) => false,
+                };
             }
         }
         // Without the helper, the hooks (the server's own sends pass them).
@@ -2519,7 +2637,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
     /// screen (a short window shows only part of it): Esc (the panel takes the mouse only while
     /// the game is paused), drag the scrollbar thumb, check, Esc. Returns a note of what it did.
     #[cfg(windows)]
-    fn fit_profiler(&self, window: Option<&str>) -> Result<String, String> {
+    fn fit_profiler(&mut self, window: Option<&str>) -> Result<String, String> {
         let read = || -> Result<(profiler::Layout, shot::Raw), String> {
             let raw = shot::grab_raw(window)?;
             let f = profiler::read_frame(&raw.bgra, raw.width, raw.height).ok_or_else(|| profiler::not_open(&raw.title))?;
@@ -2544,7 +2662,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
             }
         }
         if !frozen {
-            input::send(&[json!({"key": "esc"})], Some(&title), false)?;
+            self.own_send(&[json!({"key": "esc"})], &title, false)?;
             std::thread::sleep(Duration::from_millis(400));
         }
         let mut drags = 0;
@@ -2560,9 +2678,9 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
                 // At least one pixel, so a small correction still moves it.
                 let to = mid + if dy.abs() < 1.0 { dy.signum() } else { dy.round() };
                 let f = |px: f64, size: f64| (px + 0.5) / size;
-                input::send(
+                self.own_send(
                     &[json!({"drag": [f(x as f64, w), f(mid, h)], "to": [f(x as f64, w), f(to, h)], "hold_ms": 300})],
-                    Some(&title),
+                    &title,
                     false,
                 )?;
                 drags += 1;
@@ -2577,9 +2695,9 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         })();
         // Resume the game, unless it was paused before.
         let resumed = if frozen {
-            input::send(&[json!({"move": [0, 0]})], Some(&title), true).map(|_| ())
+            self.own_send(&[json!({"move": [0, 0]})], &title, true)
         } else {
-            let r = input::send(&[json!({"key": "esc"})], Some(&title), true).map(|_| ());
+            let r = self.own_send(&[json!({"key": "esc"})], &title, true);
             std::thread::sleep(Duration::from_millis(400));
             r
         };
@@ -2598,7 +2716,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
     /// Check the profiler panel is on screen; with `open`, press Shift+Alt+F3 when it is not.
     /// Returns a note when it had to be opened.
     #[cfg(windows)]
-    fn ensure_profiler(&self, window: Option<&str>, open: bool) -> Result<String, String> {
+    fn ensure_profiler(&mut self, window: Option<&str>, open: bool) -> Result<String, String> {
         let raw = shot::grab_raw(window)?;
         if profiler::read_frame(&raw.bgra, raw.width, raw.height).is_some() {
             return Ok(String::new());
@@ -2606,7 +2724,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         if !open {
             return Err(profiler::not_open(&raw.title));
         }
-        input::send(&[json!({"key": "shift+alt+f3"})], Some(&raw.title), true)?;
+        self.own_send(&[json!({"key": "shift+alt+f3"})], &raw.title, true)?;
         for _ in 0..30 {
             std::thread::sleep(Duration::from_millis(100));
             let r = shot::grab_raw(Some(&raw.title))?;
@@ -2905,6 +3023,8 @@ fn main() {
         helper_tried: None,
         #[cfg(windows)]
         helper_note: None,
+        #[cfg(windows)]
+        input_held: false,
         // A fresh server (or tools/mcp_call.py): everything the running test has logged.
         reload_mark: errors::Mark::default(),
         check_mark: errors::Mark::default(),
