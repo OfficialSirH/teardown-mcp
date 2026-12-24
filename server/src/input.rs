@@ -361,46 +361,19 @@ unsafe fn mouse(flags: u32, dx: i32, dy: i32, data: u32) {
     SendInput(1, &input as *const _ as *const c_void, std::mem::size_of::<InputMouse>() as i32);
 }
 
-/// What came of bringing a window to the front.
-#[derive(Clone, Copy, PartialEq)]
-pub enum Front {
-    There,
-    /// Windows agreed, but nothing is to be seen of it yet: a window gets there only once its own
-    /// program handles its messages, which it does not while it waits for our answer.
-    Coming,
-    No,
-}
-
 /// Bring `hwnd` to the front. Windows refuses a plain SetForegroundWindow from a background
-/// process; a tap of Alt lifts that restriction. `there`: whether it is in front now.
-unsafe fn focus(hwnd: HANDLE, there: impl Fn() -> bool) -> Front {
-    let mut agreed = false;
+/// process; a tap of Alt lifts that restriction.
+unsafe fn focus(hwnd: HANDLE) -> bool {
     for _ in 0..4 {
-        if there() {
-            return Front::There;
+        if GetForegroundWindow() == hwnd {
+            return true;
         }
         key(0xA4, false, false);
         key(0xA4, false, true);
-        agreed = SetForegroundWindow(hwnd) != 0;
+        SetForegroundWindow(hwnd);
         std::thread::sleep(Duration::from_millis(120));
     }
-    // Not there yet, but one was seen to come after this (2026-12-24): just late, or when the next
-    // input came. So a little longer, with a nudge of the mouse now and then.
-    for i in 0..50 {
-        if there() {
-            return Front::There;
-        }
-        if i % 10 == 0 {
-            mouse(0x0001, 1, 0, 0);
-            mouse(0x0001, -1, 0, 0);
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    match (there(), agreed) {
-        (true, _) => Front::There,
-        (_, true) => Front::Coming,
-        _ => Front::No,
-    }
+    GetForegroundWindow() == hwnd
 }
 
 /// Let go every key and mouse button that is down. What the user holds when a long block begins
@@ -422,14 +395,6 @@ pub fn let_go() {
             }
         }
     }
-}
-
-/// Bring a process's window to the front, as `send` does with the game's.
-/// (`AllowSetForegroundWindow`, to let the process do it by itself, is refused here: 2026-12-24.)
-pub fn bring_to_front(pid: u32) -> Front {
-    // Any window of it counts: a program may hand the front on to another of its own.
-    let there = || crate::diag::process_of(unsafe { GetForegroundWindow() }) == pid;
-    crate::diag::window_of(pid).map_or(Front::No, |w| unsafe { focus(w, there) })
 }
 
 /// Wait after the window had to be brought to the front (it already was: SETTLE_MS).
@@ -483,7 +448,7 @@ pub fn send_hooked(
                 previous = o as HANDLE;
             }
         }
-        if focus(hwnd, || GetForegroundWindow() == hwnd) != Front::There {
+        if !focus(hwnd) {
             return Err("could not bring the game window to the front; no input was sent".into());
         }
         sleep_ms(if already { SETTLE_MS } else { FOCUS_SETTLE_MS });

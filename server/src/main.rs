@@ -377,7 +377,6 @@ fn tool_list() -> Value {
             json!({"secs": {"type": "number", "description": "The longest it may last (default 300, at most 1800). Calling again while it lasts prolongs it: `secs` from then on."},
                    "what": {"type": "string", "description": "What is tested, in a few words: the user reads it on the notice."},
                    "pid": {"type": "integer", "description": "The process it is for: the block ends with it (a script passes its own). Default: this session's test, else the open game."},
-                   "front": {"type": "integer", "description": "A process whose window comes to the front as the block begins, for a test's own program that has to be there (for the game send_input does it). The answer says whether it did; the block holds either way."},
                    "done": {"type": "boolean", "description": "End this session's block."},
                    "queue_secs": {"type": "number", "description": "Seconds to wait while another session has keyboard and mouse (default 600)."}}), &[]),
         tool("screenshot", "Capture a Teardown window (shows the scene and red script-error text). By default the multiplayer test's host window (\"TD - Host\") if there is one, else the normal game window (\"Teardown\").",
@@ -2225,7 +2224,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
         // A little longer than the block, so that nobody else begins in it.
         let turn = json!({"op": "input_hold", "pid": pid, "what": what, "hold_secs": secs + 15.0, "wait_secs": a["queue_secs"].as_f64().unwrap_or(600.0)});
         self.ask_broker(&turn, true, progress)?;
-        let begun = self.begin_block(pid, what, secs, a["front"].as_u64(), progress);
+        let begun = self.begin_block(pid, what, secs, progress);
         if begun.is_err() {
             self.end_block();
         }
@@ -2233,7 +2232,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
     }
 
     #[cfg(windows)]
-    fn begin_block(&mut self, pid: u32, what: &str, secs: f64, front: Option<u64>, progress: &mut dyn FnMut(&str)) -> Result<String, String> {
+    fn begin_block(&mut self, pid: u32, what: &str, secs: f64, progress: &mut dyn FnMut(&str)) -> Result<String, String> {
         let (key, session) = (self.owner.key.clone(), self.owner.pid);
         if self.helper_conn().is_none() {
             return Err(format!("only the input helper can block for longer than a call: {}", self.helper_note.clone().unwrap_or_default()));
@@ -2244,7 +2243,7 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
             Ok(v) => Err(v["error"].as_str().unwrap_or("the input helper failed").to_string()),
             Err(e) => Err(e),
         };
-        let start = json!({"op": "test_start", "key": key, "what": what, "pids": [pid, session], "ms": (secs * 1000.0) as u64, "front": front});
+        let start = json!({"op": "test_start", "key": key, "what": what, "pids": [pid, session], "ms": (secs * 1000.0) as u64});
         ask(start).map_err(|e| {
             if e.starts_with("unknown op") {
                 format!("the input helper that runs is from an older build and cannot do this. End it with: schtasks /end /tn \"{}\" (the next call starts the new one)", helper::TASK)
@@ -2257,14 +2256,8 @@ Audio sessions Windows lists: {}", if seen.is_empty() { "none".into() } else { s
             let v = ask(json!({"op": "test_state", "key": key}))?;
             match v["state"].as_str() {
                 Some("on") => {
-                    let front = match (front, v["in_front"].as_str()) {
-                        (None, _) => String::new(),
-                        (Some(p), Some("there")) => format!(" The window of process {p} is in front."),
-                        (Some(p), Some("coming")) => format!(" Windows gave the window of process {p} the front, but it is not there yet: it comes when its program handles its window's messages."),
-                        (Some(p), _) => format!(" The window of process {p} did NOT come to the front (it has none, or Windows refused)."),
-                    };
                     return Ok(format!(
-                        "The user's keyboard and mouse are blocked until process {pid} ends, for {secs:.0} s at most; Ctrl+Alt+Del gives them back. Call block_input with done=true as soon as the input is over.{front}"
+                        "The user's keyboard and mouse are blocked until process {pid} ends, for {secs:.0} s at most; Ctrl+Alt+Del gives them back. Call block_input with done=true as soon as the input is over."
                     ));
                 }
                 Some("soon") => {

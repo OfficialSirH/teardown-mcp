@@ -73,17 +73,16 @@ def call(calls, exe=None, env=None):
 
 
 @contextlib.contextmanager
-def blocked_input(what, secs=300, queue_secs=600, front=None):
+def blocked_input(what, secs=300, queue_secs=600):
     """The user's own keyboard and mouse are blocked while this runs (block_input), for `secs` at most and never
     longer than this process lives. `what`: what is tested, for the notice on their screen. For a test that plays by
-    a gamepad or needs its own window in front (`front`: the process whose window it is); send_input and aim work in
-    it. The user can end it with Ctrl+Alt+Del. Gives the server's answer, which says whether that window came."""
-    args = {"pid": os.getpid(), "what": what, "secs": secs, "queue_secs": queue_secs, "front": front}
-    r = call([("block_input", args)])[0]
+    a gamepad or needs its own window in front (bring it there before); send_input and aim work in it. The user can
+    end it with Ctrl+Alt+Del."""
+    r = call([("block_input", {"pid": os.getpid(), "what": what, "secs": secs, "queue_secs": queue_secs})])[0]
     if not r["ok"]:
         raise RuntimeError(r["text"])
     try:
-        yield r["text"]
+        yield
     finally:
         call([("block_input", {"done": True})])
 
